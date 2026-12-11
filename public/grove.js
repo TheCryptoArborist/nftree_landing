@@ -175,6 +175,9 @@ export async function setGroveWallet(address, force = false) {
 }
 if (root) {
   initCollector();initArtworkCards();
+  $('groveToolsOpen').addEventListener('click',()=>$('groveToolsDialog').showModal());
+  $('groveToolsClose').addEventListener('click',()=>$('groveToolsDialog').close());
+  for(const id of ['collectorEdit','groveRefresh'])$(id).addEventListener('click',()=>$('groveToolsDialog').close(),{capture:true});
   $('collectorSearchForm').addEventListener('submit',async event=>{
     event.preventDefault();const button=event.submitter;button.disabled=true;$('collectorSearchStatus').textContent='Finding this collector…';
     try{const result=await resolveGalleryName($('collectorSearchInput').value);location.assign(galleryLink(result.name,'gallery',location.origin));}
@@ -206,8 +209,8 @@ if (root) {
     $('grovePermanentLink').href=galleryLink(owner,prefs.layout);
     $('groveShareUrl').value = url;
     $('groveShareHelp').hidden = false;
-    try { await navigator.clipboard.writeText(url); $('groveShareMessage').textContent = 'Link copied! Anyone can view these NFTrees without connecting a wallet.'; }
-    catch { $('groveShareMessage').textContent = 'Copy this link to share your NFTrees:'; $('groveShareUrl').focus(); $('groveShareUrl').select(); }
+    try { await navigator.clipboard.writeText(url);$('groveShare').textContent='Copied!';setTimeout(()=>{$('groveShare').textContent='Copy Link';},2000); $('groveShareMessage').textContent = 'Link copied! Anyone can view these NFTrees without connecting a wallet.'; }
+    catch { if(!$('groveToolsDialog').open)$('groveToolsDialog').showModal();$('groveShareMessage').textContent = 'Copy this link to share your NFTrees:'; $('groveShareUrl').focus(); $('groveShareUrl').select(); }
   });
   $('artworkCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('artworkShareLink').value);$('artworkShareStatus').textContent='Artwork link copied!';}catch{$('artworkShareLink').hidden=false;$('artworkShareLink').focus();$('artworkShareLink').select();$('artworkShareStatus').textContent='Select and copy your artwork link.';}});
   $('groveConnect').addEventListener('click', () => $('walletConnectButton').click());

@@ -170,7 +170,7 @@ if (root) {
     catch(error){$('collectorSearchStatus').textContent=error.message;}
     finally{button.disabled=false;}
   });
-  $('collectorCard').addEventListener('click',()=>openArtworkCard({owner,items:galleryItems.filter(x=>x.nftree),name:collectorIdentity()}));
+  $('collectorCard').addEventListener('click',()=>openArtworkCard({owner,items:[...galleryItems.filter(x=>x.nftree),...items.filter(x=>x.nftree&&!galleryItems.includes(x))],name:collectorIdentity()}));
   $('groveArtworkCard').addEventListener('click',()=>{const item=items.find(x=>x.id===selectedId);if(item?.nftree)openArtworkCard({owner,items:[item],name:collectorIdentity()});});
   root.querySelectorAll('[data-grove-layout]').forEach(button => button.addEventListener('click', () => {
     prefs.layout = button.dataset.groveLayout; savePreferences(); render();

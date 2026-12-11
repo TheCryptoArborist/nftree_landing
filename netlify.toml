@@ -9,6 +9,27 @@
   directory = "netlify/functions"
   node_bundler = "esbuild"
 
+[functions."nftree-social-image"]
+  external_node_modules = ["sharp"]
+
+[functions."nftree-gallery"]
+  included_files = ["public/index.html"]
+
+[[redirects]]
+  from = "/grove/:collector"
+  to = "/.netlify/functions/nftree-gallery?collector=:collector"
+  status = 200
+
+[[redirects]]
+  from = "/grove/:collector/"
+  to = "/.netlify/functions/nftree-gallery?collector=:collector"
+  status = 200
+
+[[redirects]]
+  from = "/api/nftree-social-image"
+  to = "/.netlify/functions/nftree-social-image"
+  status = 200
+
 [[redirects]]
   from = "/api/nftree-name"
   to = "/.netlify/functions/nftree-name"

@@ -1886,3 +1886,12 @@ window.NFTreeSetSuinsAvatar = async (owner,name,avatar) => {
   if(state.connectedAddress!==owner||!state.connectedWallet)throw new Error("Connect the name owner's wallet first.");
   return window.NFTreeWalletMint.setSuinsAvatar({walletName:state.connectedWallet,accountAddress:owner,name,avatar});
 };
+
+window.NFTreeReviewTransfer = async (owner,id,recipient) => {
+ if(state.connectedAddress!==owner||!state.connectedWallet)throw Error('Connect the NFTree owner’s wallet first.');
+ return window.NFTreeWalletMint.reviewNFTreeTransfer({walletName:state.connectedWallet,accountAddress:owner,id,recipient});
+};
+window.NFTreeSendTransfer = async (owner,review) => {
+ if(state.connectedAddress!==owner||!state.connectedWallet)throw Error('Wallet changed. Review the transfer again.');
+ return window.NFTreeWalletMint.sendNFTreeTransfer({walletName:state.connectedWallet,accountAddress:owner,review});
+};

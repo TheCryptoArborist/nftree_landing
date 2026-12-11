@@ -1,3 +1,4 @@
+import {initSend,openSend,resetSend} from '/nftree-send.js';
 import {artworkLink,shareMessage,socialLinks} from '/social-sharing.js';
 import {normalizeName,resolveGalleryName} from '/suins-names.js';
 import {resetCollector,loadCollector,initCollector,collectorIdentity} from "/collector-profile.js";
@@ -70,6 +71,8 @@ function showArtwork(index) {
   $('groveDescription').textContent = item.description;
   $('groveExplorer').href = `https://suiscan.xyz/mainnet/object/${encodeURIComponent(item.id)}`;
   $('groveArtworkCard').hidden = !item.nftree;
+  $('groveSend').hidden=!!shared||!item.nftree||!!item.kiosk||!!item.listed;
+  $('groveSendReason').hidden=!!shared||!item.nftree||(!item.kiosk&&!item.listed);$('groveSendReason').textContent='This NFTree is held in a kiosk or listed for sale. This send flow supports only NFTrees held directly in your wallet.';
   $('groveFeature').hidden = !!shared || !item.nftree;
   $('groveFeature').textContent = prefs.featured === item.id ? 'Remove from featured' : 'Feature this NFTree';
   $('groveHolderLinks').hidden = !!shared || !item.nftree;
@@ -141,6 +144,7 @@ export async function setGroveWallet(address, force = false) {
   }
   address = shared ? shared.address : address;
   if (!force && owner === address) return;
+  if(owner!==(address||''))resetSend();
   owner = address || ''; resetCollector(owner,!!shared); curation=emptyProfile(); const current = ++sequence; request?.abort(); request = new AbortController();
   $('groveShareHelp').hidden = true;
   items = []; prefs = preferences(); visibleCount = 24;
@@ -174,7 +178,7 @@ export async function setGroveWallet(address, force = false) {
   } finally { if (current === sequence) root.setAttribute('aria-busy','false'); }
 }
 if (root) {
-  initCollector();initArtworkCards();
+  initCollector();initArtworkCards();initSend();
   $('groveToolsOpen').addEventListener('click',()=>$('groveToolsDialog').showModal());
   $('groveToolsClose').addEventListener('click',()=>$('groveToolsDialog').close());
   for(const id of ['collectorEdit','groveRefresh'])$(id).addEventListener('click',()=>$('groveToolsDialog').close(),{capture:true});
@@ -185,6 +189,7 @@ if (root) {
     finally{button.disabled=false;}
   });
   $('collectorCard').addEventListener('click',()=>openArtworkCard({owner,items:[...galleryItems.filter(x=>x.nftree),...items.filter(x=>x.nftree&&!galleryItems.includes(x))],name:collectorIdentity()}));
+  $('groveSend').addEventListener('click',()=>{const item=items.find(x=>x.id===selectedId);if(shared||!item?.nftree||item.kiosk||item.listed)return;closeDetail();openSend({owner,item,onConfirmed:()=>setGroveWallet(owner,true)});});
   $('groveArtworkCard').addEventListener('click',()=>{const item=items.find(x=>x.id===selectedId);if(item?.nftree)openArtworkCard({owner,items:[item],name:collectorIdentity()});});
   root.querySelectorAll('[data-grove-layout]').forEach(button => button.addEventListener('click', () => {
     prefs.layout = button.dataset.groveLayout; savePreferences(); render();

@@ -1,3 +1,4 @@
+import {reviewTransfer,buildReviewedTransfer} from './nftree-transfer.js';
 import {buildAvatarTransaction} from './suins-avatar.js';
 import { SuiGrpcClient } from "@mysten/sui/grpc";
 import { Transaction } from "@mysten/sui/transactions";
@@ -121,6 +122,28 @@ async function setSuinsAvatar({walletName,accountAddress,name,avatar}) {
     if(confirmed.$kind==='FailedTransaction')throw Object.assign(new Error('The avatar transaction failed. Check the transaction in your wallet.'),{failed:true});
     return {digest:result.digest,confirmed:true};
   }catch(error){if(error.failed)throw error;return {digest:result.digest,confirmed:false};}
+}
+
+function transferAccount(walletName,owner){
+ const wallet=findWallet(walletName),account=wallet&&getConnectedAccount(wallet,owner);
+ if(!wallet||account?.address!==owner||activeConnection.accountAddress!==owner)throw Error('Wallet changed. Connect the NFTree owner’s wallet and review again.');
+ return {wallet,account};
+}
+async function reviewNFTreeTransfer({walletName,accountAddress,id,recipient}){
+ transferAccount(walletName,accountAddress);
+ const review=await reviewTransfer({client,owner:accountAddress,id,recipient});
+ transferAccount(walletName,accountAddress);return review;
+}
+async function sendNFTreeTransfer({walletName,accountAddress,review}){
+ if(review.owner!==accountAddress)throw Error('Reconnect the NFTree owner’s wallet.');
+ transferAccount(walletName,accountAddress);
+ const transaction=await buildReviewedTransfer({client,review});
+ const {wallet,account}=transferAccount(walletName,accountAddress);
+ const result=await signAndExecute(wallet,account,transaction);
+ if(result?.effects?.status?.status==='failure')return {digest:result.digest,status:'failed'};
+ if(!result?.digest)throw Error('No receipt was returned. Check your wallet’s transaction history before trying again.');
+ try{const confirmed=await client.waitForTransaction({digest:result.digest,include:{effects:true},timeout:20000});return {digest:result.digest,status:confirmed.$kind==='FailedTransaction'?'failed':'confirmed'};}
+ catch{return {digest:result.digest,status:'pending'};}
 }
 
 function hasConnectFeature(wallet) {
@@ -647,4 +670,6 @@ window.NFTreeWalletMint = {
   signReferralClaim,
   signCollectorProfile,
   setSuinsAvatar,
+  reviewNFTreeTransfer,
+  sendNFTreeTransfer,
 };

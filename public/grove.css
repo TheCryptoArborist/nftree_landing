@@ -34,7 +34,7 @@
 .grove-card { display:block; padding:0; border:0; background:transparent; color:inherit; text-align:left; min-width:0; cursor:pointer; font:inherit; }
 .grove-art { position:relative; display:flex; justify-content:center; align-items:center; aspect-ratio:1; background:#0a110d; overflow:hidden; }
 .grove-tree .grove-art { border:8px solid #7e6840; outline:1px solid #d2b67988; outline-offset:2px; box-shadow:inset 0 0 0 3px #e6d39e,0 12px 32px #0007; padding:12px; background:linear-gradient(135deg,#243226,#111a13); }
-.grove-art img { width:100%; height:100%; min-height:0; object-fit:contain; position:relative; z-index:1; }
+.grove-art img,.grove-art video { width:100%; height:100%; min-height:0; object-fit:contain; position:relative; z-index:1; }
 .grove-art-fallback { position:absolute; padding:20px; text-align:center; color:#9baf93; font-size:13px; }
 .grove-other .grove-art { border:1px solid #43553b; padding:7px; border-radius:6px; }
 .grove-card:hover .grove-art { outline:2px solid #d4c08d; outline-offset:3px; }

@@ -29,3 +29,11 @@ test('partial kiosk failures remain visible as warnings, not complete empty gall
   const result=await loadGrove({listOwnedObjects:async()=>({objects:[nft(1),{type:'0x2::kiosk::KioskOwnerCap',json:{for:id(8)}}],hasNextPage:false}),listDynamicFields:async()=>{throw Error('offline')}},id(7));
   assert.equal(result.items.length,1); assert.equal(result.warnings.length,1);
 });
+
+test('media fallbacks preserve the original IPFS content and reject script URLs', async () => {
+  const {artworkSources}=await import('../public/grove-media.js');
+  const path='bafybeia7ouohy5yngo6og7tftun7ukoi6pisywerqaygkvwq6qeeitv4wa';
+  assert.deepEqual(artworkSources(`https://ipfs.io/ipfs/${path}`),[`https://ipfs.io/ipfs/${path}`,`https://gateway.pinata.cloud/ipfs/${path}`,`https://dweb.link/ipfs/${path}`]);
+  assert.deepEqual(artworkSources('javascript:alert(1)'),[]);
+  assert.deepEqual(artworkSources('https://example.com/art.png'),['https://example.com/art.png']);
+});

@@ -37,3 +37,13 @@ test('media fallbacks preserve the original IPFS content and reject script URLs'
   assert.deepEqual(artworkSources('javascript:alert(1)'),[]);
   assert.deepEqual(artworkSources('https://example.com/art.png'),['https://example.com/art.png']);
 });
+
+test('kiosk enrichment requests listing values and preserves restricted price data', async()=>{
+ const price=Buffer.alloc(8);price.writeBigUInt64LE(25000000000n);
+ const result=await loadGrove({
+  listOwnedObjects:async()=>({objects:[{type:'0x2::kiosk::KioskOwnerCap',json:{for:id(8)}}],hasNextPage:false}),
+  listDynamicFields:async({include})=>{assert.equal(include.value,true);return {hasNextPage:false,dynamicFields:[{$kind:'DynamicObject',childId:id(2),name:{type:'item'}},{$kind:'DynamicField',name:{type:'0x2::kiosk::Listing',bcs:Buffer.concat([Buffer.from(id(2).slice(2),'hex'),Buffer.from([1])])},value:{type:'u64',bcs:price}}]};},
+  getObjects:async()=>({objects:[nft(2)]})
+ },id(7));
+ assert.equal(result.items[0].listed,true);assert.equal(result.items[0].market.status,'restricted');assert.equal(result.items[0].market.priceMist,'25000000000');
+});

@@ -211,3 +211,10 @@
 @media(max-width:520px){.grove-header-row{grid-template-columns:95px minmax(0,1fr);gap:8px;padding:4px 0}.grove-header-row .grove-title-art{width:95px}.grove-identity-block .collector-profile h2{font-size:19px}.grove-identity-block #groveOwner{font-size:10px}.grove-identity-block .grove-public-notice{display:none}.grove-action-block{gap:6px}.grove-intro .grove-header-row .button{font-size:10px;padding:9px 11px}.grove-title-my{font-size:9px}.grove-identity-block .collector-profile{gap:6px}.grove-route .grove-identity-block #collectorAvatar{width:36px;flex-basis:36px}}
 
 .transfer-art{max-width:240px;margin:16px auto}.transfer-art .grove-art{border:2px solid var(--gold)}#nftreeSendName{font-size:20px;font-weight:700;text-align:center}#nftreeSendRarity{text-align:center;color:var(--gold)}#nftreeSendRecipient{display:block;width:100%;box-sizing:border-box;padding:12px;margin:8px 0 14px;background:var(--bg-soft);color:var(--text);border:1px solid var(--border);border-radius:8px}#nftreeSendAddress{display:block;overflow-wrap:anywhere;padding:12px;background:#08141d;border:1px solid var(--border);font-size:14px}.transfer-confirm{display:flex;align-items:flex-start;gap:12px;margin:18px 0}.transfer-confirm input{width:22px;height:22px;flex-shrink:0}#nftreeSendClose{display:block;margin-top:16px}#groveSendReason{color:var(--muted);font-size:13px}
+
+.grove-traits { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; margin:16px 0; }
+.grove-traits > div { padding:10px 14px; border:1px solid #88712e; border-radius:10px; background:#142621; }
+.grove-traits dt { color:#a4cdbb; font-size:12px; }
+.grove-traits dd { margin:4px 0 0; color:#ffdc79; font-weight:700; }
+.grove-metadata-note { font-size:12px; line-height:1.5; color:#b9c9cf; }
+.grove-object-id { display:block; overflow-wrap:anywhere; margin:12px 0; }

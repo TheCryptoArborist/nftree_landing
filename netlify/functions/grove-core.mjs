@@ -10,6 +10,14 @@ export function kioskId(object) {
   if (object.type?.endsWith('::personal_kiosk::PersonalKioskCap')) return object.json?.cap?.for;
   return null;
 }
+export function kioskListing(field) {
+  if (!systemType(field.name?.type, 'kiosk::Listing') || field.name.bcs?.length !== 33) return null;
+  const bytes = field.name.bcs;
+  if (bytes[32] > 1) return null;
+  const price = field.value?.type === 'u64' && field.value.bcs?.length === 8
+    ? Buffer.from(field.value.bcs).readBigUInt64LE().toString() : null;
+  return { id: `0x${Buffer.from(bytes.slice(0, 32)).toString('hex')}`, status: bytes[32] ? 'restricted' : 'listed', priceMist: price, currency: 'SUI' };
+}
 export function galleryItem(object, kiosk = '', listed = false) {
   if (!object || object instanceof Error || !object.objectId || !object.type) return null;
   const fields = object.json || {};
@@ -26,6 +34,12 @@ export function galleryItem(object, kiosk = '', listed = false) {
     image, rarity: nftree ? text(fields.rarity, 'Unranked') : '',
     collection: nftree ? 'NFTree' : text(display.collection_name, object.type.split('::').slice(-2).join(' · ')),
     description: text(display.description || fields.description), kiosk, listed,
+    number: nftree && /^\d+$/.test(String(fields.number)) ? String(fields.number) : null,
+    traits: nftree ? [
+      ...(typeof fields.rarity === 'string' ? [{name:'Rarity',value:text(fields.rarity)}] : []),
+      ...(/^\d+$/.test(String(fields.number)) ? [{name:'NFT number',value:String(fields.number)}] : []),
+    ] : [],
+    market: {status: kiosk ? 'unknown' : 'wallet', priceMist:null},
   };
 }
 export async function loadGrove(client, owner, signal) {
@@ -52,16 +66,14 @@ export async function loadGrove(client, owner, signal) {
   if (!ownedComplete) warnings.push('Some wallet items could not be loaded. Refresh to try again.');
   for (const kiosk of kiosks) {
     try {
-      const children = [], listings = new Set();
+      const children = [], listings = new Map();
       let cursor, complete = false;
       for (let page = 0; page < 60; page++) {
-        const result = await client.listDynamicFields({ parentId: kiosk, limit: 100, cursor, signal });
+        const result = await client.listDynamicFields({ parentId: kiosk, limit: 100, cursor, include: {value:true}, signal });
         for (const field of result.dynamicFields) {
           if (field.$kind === 'DynamicObject' && field.childId) children.push(field.childId);
-          if (systemType(field.name.type, 'kiosk::Listing')) {
-            const bytes = field.name.bcs;
-            if (bytes?.length >= 32) listings.add(`0x${Buffer.from(bytes.slice(0, 32)).toString('hex')}`);
-          }
+          const listing = kioskListing(field);
+          if (listing && (!listings.has(listing.id) || listing.status === 'listed')) listings.set(listing.id, listing);
         }
         if (!result.hasNextPage) { complete = true; break; }
         if (!result.cursor || result.cursor === cursor) throw new Error('Invalid kiosk pagination');
@@ -73,7 +85,11 @@ export async function loadGrove(client, owner, signal) {
         for (const object of result.objects) {
           if (object instanceof Error) { warnings.push('Some kiosk artwork could not be loaded.'); continue; }
           const item = galleryItem(object, kiosk, listings.has(object.objectId));
-          if (item) items.set(item.id, item);
+          if (item) {
+            item.market = listings.get(item.id) || {status: complete ? 'unlisted' : 'unknown', priceMist:null};
+            item.market.checkedAt = new Date().toISOString();
+            items.set(item.id, item);
+          }
         }
       }
     } catch { warnings.push('A kiosk could not be fully loaded. Refresh to try again.'); }

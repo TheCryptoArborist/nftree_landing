@@ -1,3 +1,4 @@
+import {tradeportLink,marketLabel,compareArt} from '/grove-market.js';
 import {initSend,openSend,resetSend} from '/nftree-send.js';
 import {artworkLink,shareMessage,socialLinks} from '/social-sharing.js';
 import {normalizeName,resolveGalleryName} from '/suins-names.js';
@@ -36,7 +37,7 @@ function card(item) {
   button.append(artwork(item));
   const caption = el('div', '', 'grove-caption');
   caption.append(el('strong', item.name), el('span', item.nftree ? item.rarity : item.collection));
-  if (item.listed) caption.append(el('small', 'Listed for sale', 'grove-badge'));
+  if (item.listed) caption.append(el('small', marketLabel(item), 'grove-badge'));
   else if (item.kiosk) caption.append(el('small', 'In kiosk', 'grove-badge'));
   if (prefs.featured === item.id) caption.append(el('small', 'Featured', 'grove-badge'));
   button.append(caption); button.addEventListener('click', () => openDetail(item));
@@ -67,8 +68,16 @@ function showArtwork(index) {
   $('groveNext').disabled = index === viewerItems.length - 1;
   if (document.activeElement === $('groveNext') && $('groveNext').disabled && viewerItems.length > 1) $('grovePrevious').focus();
   if (document.activeElement === $('grovePrevious') && $('grovePrevious').disabled && viewerItems.length > 1) $('groveNext').focus();
-  $('groveDetailMeta').textContent = [item.collection, item.rarity, item.listed ? 'Listed for sale' : item.kiosk ? 'Held in kiosk' : 'Held in wallet'].filter(Boolean).join(' · ');
+  $('groveDetailMeta').textContent = [item.collection, item.rarity, item.listed ? marketLabel(item) : item.kiosk ? 'Held in kiosk' : 'Held in wallet'].filter(Boolean).join(' · ');
   $('groveDescription').textContent = item.description;
+  $('groveMarket').textContent = marketLabel(item);
+  $('groveMarketNote').textContent = item.market?.checkedAt
+    ? `Checked on Sui ${new Date(item.market.checkedAt).toLocaleString()}. Kiosk asking price only; fees and availability are confirmed on TradePort.${item.market.status === 'restricted' ? ' This listing uses restricted purchasing; check TradePort for availability.' : ''}`
+    : 'Marketplace availability is confirmed on TradePort.';
+  $('groveTraits').replaceChildren(...(item.traits || []).map(trait => { const box=el('div');box.append(el('dt',trait.name),el('dd',trait.value));return box; }));
+  $('groveTraitsNote').textContent = item.nftree ? 'Traits supplied by the NFTree collection on Sui.' : 'Additional traits are not available for this collection.';
+  $('groveObjectId').textContent = item.id;
+  const marketUrl=tradeportLink(item);$('groveTradeport').hidden=!marketUrl;if(marketUrl)$('groveTradeport').href=marketUrl;
   $('groveExplorer').href = `https://suiscan.xyz/mainnet/object/${encodeURIComponent(item.id)}`;
   $('groveArtworkCard').hidden = !item.nftree;
   $('groveSend').hidden=!!shared||!item.nftree||!!item.kiosk||!!item.listed;
@@ -113,9 +122,10 @@ function render() {
   updateSocial();
   applyLayout();
   const query = $('groveSearch').value.trim().toLowerCase(), rarity = $('groveRarity').value, collection = $('groveCollection').value;
-  const matches = x => `${x.name} ${x.rarity} ${x.collection}`.toLowerCase().includes(query);
+  const status = $('groveListingFilter').value;
+  const matches = x => `${x.name} ${x.rarity} ${x.collection}`.toLowerCase().includes(query) && (!status || (status==='unlisted' ? ['wallet','unlisted'].includes(x.market?.status) : x.market?.status===status));
   const trees = items.filter(x => x.nftree && matches(x) && (!rarity || x.rarity.toLowerCase() === rarity));
-  trees.sort((a,b) => (prefs.layout === 'rarity' ? rarityRank(b) - rarityRank(a) : 0) || a.name.localeCompare(b.name, undefined, {numeric:true}));
+  trees.sort(compareArt($('groveSort').value, prefs.layout));
   const showcase = curation.showcase.map(id=>trees.find(x=>x.id===id)).filter(Boolean);
   $('collectorShowcase').hidden = !showcase.length;
   $('collectorShowcaseArt').replaceChildren(...showcase.map(card));
@@ -149,7 +159,7 @@ export async function setGroveWallet(address, force = false) {
   $('groveShareHelp').hidden = true;
   items = []; prefs = preferences(); visibleCount = 24;
   if ($('groveDetail').open) closeDetail();
-  $('groveSearch').value = ''; $('groveRarity').value = ''; fillCollections(); render();
+  $('groveSearch').value = ''; $('groveRarity').value = ''; $('groveSort').value='layout'; $('groveListingFilter').value=''; fillCollections(); render();
   $('groveConnect').hidden = !!shared || !!owner; $('groveShare').hidden = !owner; $('groveRefresh').hidden = !owner;
   $('groveContents').hidden = true; $('groveWarning').hidden = true;
   $('groveOwner').hidden = !owner;
@@ -220,7 +230,7 @@ if (root) {
   $('artworkCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('artworkShareLink').value);$('artworkShareStatus').textContent='Artwork link copied!';}catch{$('artworkShareLink').hidden=false;$('artworkShareLink').focus();$('artworkShareLink').select();$('artworkShareStatus').textContent='Select and copy your artwork link.';}});
   $('groveConnect').addEventListener('click', () => $('walletConnectButton').click());
   $('groveRefresh').addEventListener('click', () => setGroveWallet(owner, true));
-  for (const id of ['groveSearch','groveRarity','groveCollection']) $(id).addEventListener('input', () => { visibleCount=24; render(); });
+  for (const id of ['groveSearch','groveRarity','groveCollection','groveSort','groveListingFilter']) $(id).addEventListener('input', () => { visibleCount=24; render(); });
   $('groveMore').addEventListener('click', () => { visibleCount+=24; render(); });
   $('groveClose').addEventListener('click', closeDetail);
   $('groveDetail').addEventListener('cancel', event => { event.preventDefault(); closeDetail(); });

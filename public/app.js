@@ -1881,3 +1881,8 @@ window.NFTreeSignCollectorProfile = async (owner, message) => {
   if (state.connectedAddress !== owner) throw new Error("Wallet changed. Reconnect before publishing.");
   return result;
 };
+
+window.NFTreeSetSuinsAvatar = async (owner,name,avatar) => {
+  if(state.connectedAddress!==owner||!state.connectedWallet)throw new Error("Connect the name owner's wallet first.");
+  return window.NFTreeWalletMint.setSuinsAvatar({walletName:state.connectedWallet,accountAddress:owner,name,avatar});
+};

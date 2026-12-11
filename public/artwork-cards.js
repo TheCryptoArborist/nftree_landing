@@ -1,3 +1,4 @@
+import {normalizeName} from '/suins-names.js';
 import {galleryLink} from '/grove-sharing.js';
 const animated=type=>type.startsWith('video/')||type==='image/gif';
 const $=id=>document.getElementById(id);
@@ -18,7 +19,7 @@ async function loadMedia(item,signal){
 }
 export async function openArtworkCard({owner,items,name}){
  const selected=items.slice(0,3);if(!selected.length)return;
- const current=++generation;blob=null;$('artworkCardUrl').value=galleryLink(owner);lastFocus=document.activeElement;
+ const current=++generation;blob=null;$('artworkCardUrl').value=galleryLink(normalizeName(name)||owner);lastFocus=document.activeElement;
  $('artworkCardSave').hidden=true;$('artworkCardNativeShare').hidden=true;$('artworkCardPreview').hidden=true;
  $('artworkCardStatus').textContent='Preparing your card from the original NFT artwork…';$('artworkCardDialog').showModal();
  const media=[];
@@ -38,7 +39,7 @@ export async function openArtworkCard({owner,items,name}){
   if(current!==generation)return;
   blob=nextBlob;if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=URL.createObjectURL(blob);
   $('artworkCardSave').href=downloadUrl;$('artworkCardSave').download=selected.length===1?'my-nftree-artwork.png':'my-nftrees-collection.png';$('artworkCardSave').hidden=false;
-  $('artworkCardUrl').value=galleryLink(owner);$('artworkCardPreview').hidden=false;
+  $('artworkCardUrl').value=galleryLink(normalizeName(name)||owner);$('artworkCardPreview').hidden=false;
   $('artworkCardNativeShare').hidden=!navigator.canShare?.({files:[new File([blob],'nftrees.png',{type:'image/png'})]});
   $('artworkCardStatus').textContent='Your artwork is preserved in full—no cropping or replacements. Download the card and include your collection link in the post.';
  }catch(error){if(current===generation)$('artworkCardStatus').textContent=error.message||'Could not create the card. Please try again.';}

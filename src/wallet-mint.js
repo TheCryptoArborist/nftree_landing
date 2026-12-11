@@ -1,3 +1,4 @@
+import {buildAvatarTransaction} from './suins-avatar.js';
 import { SuiGrpcClient } from "@mysten/sui/grpc";
 import { Transaction } from "@mysten/sui/transactions";
 import {
@@ -102,6 +103,24 @@ async function signCollectorProfile({ walletName, accountAddress, message }) {
   const result = await feature.signPersonalMessage({ account, message: new TextEncoder().encode(message) });
   if (!result?.signature) throw new Error("The wallet did not return a profile signature.");
   return { signature: result.signature };
+}
+
+async function setSuinsAvatar({walletName,accountAddress,name,avatar}) {
+  const wallet=findWallet(walletName),account=wallet&&getConnectedAccount(wallet,accountAddress);
+  if(!wallet||account?.address!==accountAddress)throw new Error("Connect the name owner's wallet first.");
+  const transaction=await buildAvatarTransaction({client,owner:accountAddress,name,avatar,loadCollection:async owner=>{
+    const response=await fetch(`/api/nftree-grove?owner=${encodeURIComponent(owner)}`,{cache:'no-store'});const data=await response.json();
+    if(!response.ok)throw new Error('NFTree ownership lookup unavailable. Try again.');return data;
+  }});
+  if(activeConnection.accountAddress!==accountAddress||getConnectedAccount(wallet,accountAddress)?.address!==accountAddress)throw new Error('Wallet changed. Reconnect before updating your avatar.');
+  const result=await signAndExecute(wallet,account,transaction);
+  if(result?.effects?.status?.status==='failure')throw new Error('The avatar transaction failed. Your SuiNS avatar was not updated.');
+  if(!result?.digest)throw new Error('No transaction receipt was returned. Check your wallet before retrying.');
+  try{
+    const confirmed=await client.waitForTransaction({digest:result.digest,include:{effects:true},timeout:20000});
+    if(confirmed.$kind==='FailedTransaction')throw Object.assign(new Error('The avatar transaction failed. Check the transaction in your wallet.'),{failed:true});
+    return {digest:result.digest,confirmed:true};
+  }catch(error){if(error.failed)throw error;return {digest:result.digest,confirmed:false};}
 }
 
 function hasConnectFeature(wallet) {
@@ -627,4 +646,5 @@ window.NFTreeWalletMint = {
   restoreWalletConnection,
   signReferralClaim,
   signCollectorProfile,
+  setSuinsAvatar,
 };

@@ -196,3 +196,5 @@
 .collector-preview .grove-art{border:2px solid #bda44d;border-radius:6px}
 #artworkCardPreview{width:100%;height:auto;border-radius:10px;margin:16px 0}
 @media(max-width:480px){.collector-dialog{padding:18px}#collectorAvatar{width:72px;flex-basis:72px}.collector-profile{gap:12px}}
+
+.collector-search{max-width:620px;margin:24px auto;text-align:left}.collector-search label{display:block;margin-bottom:8px}.collector-search>div{display:flex;gap:12px}.collector-search input{flex:1;min-width:0}.collector-search input,.collector-suins input{padding:12px;border:1px solid #27545a;border-radius:10px;background:#06141b;color:#fff;font:inherit}.collector-suins{padding:16px;border:1px solid #27545a;border-radius:12px;margin:16px 0}.collector-suins summary{cursor:pointer;color:#ffda70}.collector-suins input{display:block;width:100%;box-sizing:border-box;margin:8px 0 16px}#grovePermanentLink{display:block;margin:10px} @media(max-width:500px){.collector-search>div{flex-direction:column}}

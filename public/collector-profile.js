@@ -43,9 +43,23 @@ export function initCollector(){
    for(const item of trees)select.add(new Option(`${item.name} · ${item.rarity}`,item.id));
    select.value=index===0?profile.avatar:profile.showcase[index-1]||'';
   }
-  $('collectorSaveStatus').textContent='';selectionPreview();$('collectorEditor').showModal();
+  $('collectorSaveStatus').textContent='';$('collectorSuinsName').value=identity;$('collectorSuinsStatus').textContent='';$('collectorSuinsTx').hidden=true;selectionPreview();$('collectorEditor').showModal();
  });
  for(const id of ['collectorFirst','collectorSecond','collectorThird'])$(id).addEventListener('change',selectionPreview);
+ $('collectorSuinsSave').addEventListener('click',async()=>{
+  if(!ready||shared)return;
+  const owner=activeOwner,current=generation,avatar=$('collectorAvatarInput').value,name=$('collectorSuinsName').value;
+  if(!trees.some(x=>x.id===avatar)){$('collectorSuinsStatus').textContent='Choose an owned NFTree in the avatar selector first.';return;}
+  const button=$('collectorSuinsSave');button.disabled=true;$('collectorSuinsTx').hidden=true;
+  $('collectorSuinsStatus').textContent='Checking name and NFTree ownership before opening your wallet…';
+  try{
+   const result=await window.NFTreeSetSuinsAvatar(owner,name,avatar);
+   if(current!==generation)return;
+   $('collectorSuinsTx').href='https://suiscan.xyz/mainnet/tx/'+encodeURIComponent(result.digest);$('collectorSuinsTx').hidden=false;
+   $('collectorSuinsStatus').textContent=result.confirmed?'SuiNS avatar updated. Other apps may take a little time to refresh.':'Transaction submitted. Check its status before trying again.';
+  }catch(error){if(current===generation)$('collectorSuinsStatus').textContent=error.message||'Avatar update was not completed.';}
+  finally{button.disabled=false;}
+ });
  $('collectorCancel').addEventListener('click',()=>$('collectorEditor').close());
  $('collectorForm').addEventListener('submit',async event=>{
   event.preventDefault();if(!ready||shared)return;

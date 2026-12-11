@@ -1,3 +1,4 @@
+import {normalizeName,resolveGalleryName} from '/suins-names.js';
 import {resetCollector,loadCollector,initCollector,collectorIdentity} from "/collector-profile.js";
 import {openArtworkCard,initArtworkCards} from "/artwork-cards.js";
 import {emptyProfile} from "/collector-protocol.js";
@@ -6,6 +7,7 @@ import { artwork } from "/grove-media.js";
 const root = document.documentElement.classList.contains('grove-route') ? document.querySelector('#myGrove') : null;
 const $ = (id) => document.getElementById(id);
 const shared = sharedGallery(location.pathname);
+let nameLookup;
 let owner = '', items = [], request, sequence = 0, visibleCount = 24, selectedId = '', focusBeforeDialog;
 const preferences = () => {
   if (shared) return {layout:layouts.includes(new URL(location.href).searchParams.get("layout")) ? new URL(location.href).searchParams.get("layout") : "gallery",hidden:[]};
@@ -121,7 +123,13 @@ function render() {
 }
 export async function setGroveWallet(address, force = false) {
   if (!root) return;
-  if (shared?.invalid) { $('groveConnect').hidden = true; $('groveStatus').textContent = 'This gallery link has an invalid Sui address. Check the link or open My NFTrees.'; return; }
+  if (shared?.invalid) { $('groveConnect').hidden = true; $('groveStatus').textContent = 'This gallery link has an invalid wallet address or SuiNS name. Check the link or open My NFTrees.'; return; }
+  if(shared?.name && (!shared.address || force)){
+    $('groveConnect').hidden=true;$('groveRefresh').hidden=false;$('groveStatus').textContent='Resolving '+shared.name+'…';
+    try{nameLookup ||= resolveGalleryName(shared.name);const resolved=await nameLookup;shared.address=resolved.address;}
+    catch(error){$('groveStatus').textContent=error.message;return;}
+    finally{nameLookup=null;}
+  }
   address = shared ? shared.address : address;
   if (!force && owner === address) return;
   owner = address || ''; resetCollector(owner,!!shared); curation=emptyProfile(); const current = ++sequence; request?.abort(); request = new AbortController();
@@ -156,6 +164,12 @@ export async function setGroveWallet(address, force = false) {
 }
 if (root) {
   initCollector();initArtworkCards();
+  $('collectorSearchForm').addEventListener('submit',async event=>{
+    event.preventDefault();const button=event.submitter;button.disabled=true;$('collectorSearchStatus').textContent='Finding this collector…';
+    try{const result=await resolveGalleryName($('collectorSearchInput').value);location.assign(galleryLink(result.name,'gallery',location.origin));}
+    catch(error){$('collectorSearchStatus').textContent=error.message;}
+    finally{button.disabled=false;}
+  });
   $('collectorCard').addEventListener('click',()=>openArtworkCard({owner,items:galleryItems.filter(x=>x.nftree),name:collectorIdentity()}));
   $('groveArtworkCard').addEventListener('click',()=>{const item=items.find(x=>x.id===selectedId);if(item?.nftree)openArtworkCard({owner,items:[item],name:collectorIdentity()});});
   root.querySelectorAll('[data-grove-layout]').forEach(button => button.addEventListener('click', () => {
@@ -177,7 +191,8 @@ if (root) {
   }
   $('groveShare').addEventListener('click', async () => {
     if (!owner) return;
-    const url = galleryLink(owner, prefs.layout);
+    const url = galleryLink(normalizeName(collectorIdentity())||shared?.name||owner, prefs.layout);
+    $('grovePermanentLink').href=galleryLink(owner,prefs.layout);
     $('groveShareUrl').value = url;
     $('groveShareHelp').hidden = false;
     try { await navigator.clipboard.writeText(url); $('groveShareMessage').textContent = 'Link copied! Anyone can view these NFTrees without connecting a wallet.'; }

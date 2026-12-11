@@ -162,6 +162,17 @@ export async function setGroveWallet(address, force = false) {
   $('groveSearch').value = ''; $('groveRarity').value = ''; $('groveSort').value='layout'; $('groveListingFilter').value=''; fillCollections(); render();
   $('groveConnect').hidden = !!shared || !!owner; $('groveShare').hidden = !owner; $('groveRefresh').hidden = !owner;
   $('groveContents').hidden = true; $('groveWarning').hidden = true;
+  const community = $('groveCommunity');
+  community.hidden = !owner || !!shared;
+  community.textContent = 'TREE Community ↗';
+  if(owner) fetch('/.netlify/functions/tree-community',{signal:request.signal})
+    .then(response => response.ok ? response.json() : null).then(data=>{
+      if(current!==sequence || !data) return;
+      const member = data.members.find(row=>row.address===owner);
+      community.hidden = !!shared && !member;
+      if(member) community.textContent = '✓ ' + member.name;
+      else if(data.open) community.textContent = 'Join TREE Community ↗';
+    }).catch(()=>{});
   $('groveOwner').hidden = !owner;
   $('groveOwner').textContent = owner ? `${owner.slice(0, 8)}…${owner.slice(-6)} · Sui mainnet` : '';
   $('groveStatus').textContent = owner ? (shared ? 'Finding this collection’s NFTrees…' : 'Finding your artwork in your wallet and kiosks…') : 'Connect your Sui wallet to step inside. No transaction or signature is needed to view your art.';

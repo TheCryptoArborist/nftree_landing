@@ -21,6 +21,15 @@ async function load(){
    link.append(heading,previews,el('span','View collection →','holder-open'));return link;
   });
   $('holdersList').replaceChildren(...cards);
+  // Keep the rankings available even if SuiNS is offline.
+  fetch('/.netlify/functions/tree-community').then(r=>r.ok?r.json():null).then(directory=>{
+   if(!directory)return;
+   const names=new Map(directory.members.filter(m=>m.address).map(m=>[m.address,m.name]));
+   cards.forEach((card,index)=>{
+    const name=names.get(data.holders[index].owner);
+    if(name)card.querySelector('.holder-identity').append(el('small','✓ '+name,'grove-community'));
+   });
+  }).catch(()=>{});
   $('holdersStatus').textContent=`Snapshot: ${new Date(data.snapshotTime).toLocaleString()} · ${data.totalHolders.toLocaleString()} ranked wallets · Sui mainnet`;
   const namesUnavailable=data.holders.some(h=>h.nameStatus==='unavailable');
   const stale=Date.now()-Date.parse(data.snapshotTime)>3*60*60*1000;

@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {rarityStyle} from '../public/card-design.js';
+test('badges use recognized metadata tiers and omit unknown or missing rarity',()=>{for(const tier of ['Common','Rare','Epic','Legendary','Mythic','One of One'])assert.equal(rarityStyle(tier).label,tier);assert.equal(rarityStyle('one-of-one').label,'One of One');for(const value of ['',null,'Unranked','Super Mythic','__proto__','constructor'])assert.equal(rarityStyle(value),null);});

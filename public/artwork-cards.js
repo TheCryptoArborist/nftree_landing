@@ -1,3 +1,4 @@
+import {artworkLink} from '/social-sharing.js';
 import {artwork} from '/grove-media.js';
 import {normalizeName} from '/suins-names.js';
 import {galleryLink} from '/grove-sharing.js';
@@ -54,7 +55,7 @@ async function renderArtworkCard(){
   if(current!==generation)return;
   blob=nextBlob;if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=URL.createObjectURL(blob);
   $('artworkCardSave').href=downloadUrl;$('artworkCardSave').download=selected.length===1?'my-nftree-artwork.png':'my-nftrees-collection.png';$('artworkCardSave').hidden=false;
-  $('artworkCardUrl').value=galleryLink(normalizeName(name)||owner);$('artworkCardPreview').hidden=false;
+  $('artworkCardUrl').value=selected.length===1?artworkLink(owner,selected[0].id):galleryLink(normalizeName(name)||owner);$('artworkCardPreview').hidden=false;
   $('artworkCardNativeShare').hidden=!navigator.canShare?.({files:[new File([blob],'nftrees.png',{type:'image/png'})]});
   $('artworkCardStatus').textContent='Your artwork is preserved in full—no cropping or replacements. Download the card and include your collection link in the post.';
  }catch(error){if(current===generation)$('artworkCardStatus').textContent=error.message||'Could not create the card. Please try again.';}

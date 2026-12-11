@@ -23,8 +23,10 @@ export default async request=>{
     const owner=route.name?(await client.resolveNameServiceAddress({name:route.name,signal})).address:route.address;if(!owner)return base;
     const [collection,identity,profile]=await Promise.all([loadGrove(client,owner,signal),holderName(client,owner,signal),profileFor(owner)]);
     if(collection.warnings?.length)return base;
-    const artwork=selectPreview(collection.items,profile?.showcase||[]),name=identity.suinsName||route.name||`${owner.slice(0,8)}…${owner.slice(-6)}`;
-    return {...base,title:`${name} | NFTree artwork gallery`,description:`Explore ${name}’s collection of ${collection.items.filter(x=>x.nftree).length} NFTrees. View the original artwork and collector showcase.`,image:artwork?`https://nftree.net/api/nftree-social-image?id=${artwork.id}`:null,alt:artwork?`${artwork.name} — original NFTree artwork (still image)`:''};
+    const requestedArt=url.searchParams.get('art'),specific=collection.items.find(x=>x.nftree&&x.id===requestedArt);
+    const artwork=selectPreview(collection.items,specific?[specific.id]:(profile?.showcase||[])),name=identity.suinsName||route.name||`${owner.slice(0,8)}…${owner.slice(-6)}`;
+    if(specific)base.url+='?art='+encodeURIComponent(specific.id);
+    return {...base,title:specific?`${specific.name} | ${name} | NFTree`:`${name} | NFTree artwork gallery`,description:`Explore ${name}’s collection of ${collection.items.filter(x=>x.nftree).length} NFTrees. View the original artwork and collector showcase.`,image:artwork?`https://nftree.net/api/nftree-social-image?id=${artwork.id}`:null,alt:artwork?`${artwork.name} — original NFTree artwork (still image)`:''};
    };
    let timer;try{metadata=await Promise.race([work(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),21000);})]);complete=true;}finally{clearTimeout(timer);}
   }catch{/* The browser gallery can still load even when preview services are unavailable. */}

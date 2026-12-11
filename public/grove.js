@@ -1,3 +1,4 @@
+import {artworkLink,shareMessage,socialLinks} from '/social-sharing.js';
 import {normalizeName,resolveGalleryName} from '/suins-names.js';
 import {resetCollector,loadCollector,initCollector,collectorIdentity} from "/collector-profile.js";
 import {openArtworkCard,initArtworkCards} from "/artwork-cards.js";
@@ -46,6 +47,11 @@ function closeDetail() {
   document.documentElement.classList.remove('grove-viewer-open');
   $('groveDetail').close();
 }
+function updateSocial(){
+ $('groveSocial').hidden=!owner;if(!owner)return;
+ const links=socialLinks(galleryLink(normalizeName(collectorIdentity())||shared?.name||owner,prefs.layout),shareMessage());
+ $('groveShareX').href=links.x;$('groveShareTelegram').href=links.telegram;
+}
 function showArtwork(index) {
   if (index < 0 || index >= viewerItems.length) return;
   pauseDetail(); swipeStart = null;
@@ -53,6 +59,8 @@ function showArtwork(index) {
   const item = viewerItems[index]; selectedId = item.id;
   $('groveDetailArt').replaceChildren(artwork(item, true));
   $('groveDetailTitle').textContent = item.name;
+  $('artworkSocial').hidden=!item.nftree;$('artworkShareStatus').textContent='';$('artworkShareLink').hidden=true;
+  if(item.nftree){const link=artworkLink(owner,item.id),links=socialLinks(link,shareMessage(item));$('artworkShareX').href=links.x;$('artworkShareTelegram').href=links.telegram;$('artworkShareLink').value=link;}
   $('grovePosition').textContent = `Artwork ${index + 1} of ${viewerItems.length}`;
   $('grovePrevious').disabled = index === 0;
   $('groveNext').disabled = index === viewerItems.length - 1;
@@ -99,6 +107,7 @@ function applyLayout() {
   root.querySelectorAll('[data-grove-layout]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.groveLayout === layout)));
 }
 function render() {
+  updateSocial();
   applyLayout();
   const query = $('groveSearch').value.trim().toLowerCase(), rarity = $('groveRarity').value, collection = $('groveCollection').value;
   const matches = x => `${x.name} ${x.rarity} ${x.collection}`.toLowerCase().includes(query);
@@ -156,6 +165,8 @@ export async function setGroveWallet(address, force = false) {
       render();
     });
     $('groveStatus').textContent = `${items.length} artworks loaded. Select a frame to take a closer look.`;
+    const requestedArt=new URL(location.href).searchParams.get('art');
+    if(shared&&requestedArt){const selected=items.find(x=>x.id===requestedArt&&x.nftree);if(selected)openDetail(selected);else $('groveStatus').textContent='This artwork is not currently in this wallet. Explore the collection below.';}
     if (data.warnings?.length) { $('groveWarning').hidden = false; $('groveWarning').textContent = data.warnings.join(' '); }
   } catch (error) {
     if (current !== sequence || error.name === 'AbortError') return;
@@ -186,7 +197,7 @@ if (root) {
     document.querySelector('.grove-layout-picker p').textContent = 'Choose a viewing layout. This does not change the owner’s gallery.';
     document.querySelector('.grove-section-heading h2').textContent = 'This collection’s NFTrees';
     document.querySelector('.grove-section-heading .grove-eyebrow').textContent = 'A COLLECTION TO EXPLORE';
-    $('groveShare').textContent = 'Share collection';
+    $('groveShare').textContent = 'Copy Link';
     setGroveWallet(shared.address);
   }
   $('groveShare').addEventListener('click', async () => {
@@ -198,6 +209,7 @@ if (root) {
     try { await navigator.clipboard.writeText(url); $('groveShareMessage').textContent = 'Link copied! Anyone can view these NFTrees without connecting a wallet.'; }
     catch { $('groveShareMessage').textContent = 'Copy this link to share your NFTrees:'; $('groveShareUrl').focus(); $('groveShareUrl').select(); }
   });
+  $('artworkCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('artworkShareLink').value);$('artworkShareStatus').textContent='Artwork link copied!';}catch{$('artworkShareLink').hidden=false;$('artworkShareLink').focus();$('artworkShareLink').select();$('artworkShareStatus').textContent='Select and copy your artwork link.';}});
   $('groveConnect').addEventListener('click', () => $('walletConnectButton').click());
   $('groveRefresh').addEventListener('click', () => setGroveWallet(owner, true));
   for (const id of ['groveSearch','groveRarity','groveCollection']) $(id).addEventListener('input', () => { visibleCount=24; render(); });

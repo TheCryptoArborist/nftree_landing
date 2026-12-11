@@ -1,0 +1,4 @@
+import {galleryLink,validAddress} from './grove-sharing.js';
+export function artworkLink(owner,id){if(!validAddress(id))throw Error('Invalid artwork');const url=new URL(galleryLink(owner));url.searchParams.set('art',id);return url.href;}
+export function shareMessage(item){return item?`This NFTree deserves the spotlight! 🌳🔥\n\n${item.name} — bold artwork from the TREE ecosystem. Take a closer look and tell me what stands out to you.\n\n#NFTrees #Sui`:`The TREE ecosystem is growing, and the artwork deserves to be seen! 🌳🔥\n\nExplore this NFTree collection and tell me your favorite.\n\n#NFTrees #Sui`;}
+export function socialLinks(url,text){const x=new URL('https://twitter.com/intent/tweet');x.searchParams.set('text',text);x.searchParams.set('url',url);const telegram=new URL('https://t.me/share/url');telegram.searchParams.set('url',url);telegram.searchParams.set('text',text);return{x:x.href,telegram:telegram.href};}

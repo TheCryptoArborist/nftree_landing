@@ -56,15 +56,23 @@
 
     <main>
       <section id="myGrove" class="grove" aria-labelledby="groveTitle">
-        <div class="grove-intro"><p class="grove-eyebrow">THE ART YOU COLLECT. THE FOREST YOU GROW.</p>
-          <h1 id="groveTitle">My <em>NFTrees</em></h1>
-          <p class="grove-subtitle">A place for your NFTrees to shine.</p>
-          <p id="groveOwner">Your wallet. Your artwork. Your own little forest.</p>
+        <div class="grove-intro">
+          <h1 id="groveTitle"><span class="grove-title-my">My</span> <span class="grove-title-name">NFTrees</span></h1>
+          <p id="groveOwner" hidden></p>
           <div class="grove-actions"><button id="groveConnect" class="button button-primary" type="button">Connect wallet</button><button id="groveRefresh" class="button button-secondary" type="button" hidden>Refresh collection</button><a href="/#nfts" class="button button-secondary">Explore the shop ↗</a></div>
           <p id="groveStatus" role="status">Connect your Sui wallet to step inside. No transaction or signature is needed to view your art.</p>
           <p id="groveWarning" role="status" hidden></p>
         </div>
         <div id="groveContents" hidden>
+          <fieldset class="grove-layout-picker"><legend>Your gallery layout</legend>
+            <div class="grove-layout-options">
+              <button type="button" data-grove-layout="gallery" aria-pressed="true"><span class="grove-layout-icon" aria-hidden="true">▣ ▣ ▣</span><span><strong>Gallery</strong><small>Classic gold frames</small></span></button>
+              <button type="button" data-grove-layout="spotlight" aria-pressed="false"><span class="grove-layout-icon" aria-hidden="true">▣ ▣</span><span><strong>Spotlight</strong><small>Larger artwork</small></span></button>
+              <button type="button" data-grove-layout="mosaic" aria-pressed="false"><span class="grove-layout-icon" aria-hidden="true">▦</span><span><strong>Mosaic</strong><small>More art at a glance</small></span></button>
+              <button type="button" data-grove-layout="rarity" aria-pressed="false"><span class="grove-layout-icon" aria-hidden="true">✦</span><span><strong>By rarity</strong><small>Rare finds first</small></span></button>
+            </div>
+            <p>Saved in this browser for your wallet.</p>
+          </fieldset>
           <div class="grove-toolbar"><label>Find your art<input id="groveSearch" type="search" placeholder="Search name, number or collection" /></label><label>NFTree rarity<select id="groveRarity"><option value="">All rarities</option><option value="common">Common</option><option value="rare">Rare</option><option value="epic">Epic</option><option value="legendary">Legendary</option><option value="mythic">Mythic</option><option value="one of one">One of One</option></select></label></div>
           <div id="groveFeatured" hidden></div>
           <div class="grove-section-heading"><div><p class="grove-eyebrow">ROOTED IN YOUR COLLECTION</p><h2>Your NFTrees</h2></div><span id="groveTreeCount"></span></div>

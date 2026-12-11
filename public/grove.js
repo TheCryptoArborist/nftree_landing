@@ -5,7 +5,7 @@ let owner = '', items = [], request, sequence = 0, visibleCount = 24, selectedId
 const preferences = () => {
   try {
     const value = JSON.parse(localStorage.getItem(`nftree.grove.${owner}`) || '{}');
-    return { featured: typeof value?.featured === 'string' ? value.featured : '', hidden: Array.isArray(value?.hidden) ? value.hidden.filter(x => typeof x === 'string') : [] };
+    return { layout: ['gallery', 'spotlight', 'mosaic', 'rarity'].includes(value?.layout) ? value.layout : 'gallery', featured: typeof value?.featured === 'string' ? value.featured : '', hidden: Array.isArray(value?.hidden) ? value.hidden.filter(x => typeof x === 'string') : [] };
   } catch { return {}; }
 };
 let prefs = {};
@@ -16,8 +16,10 @@ const el = (tag, text, className) => {
   if (className) node.className = className;
   return node;
 };
+const rarityRank = item => ({common:0, rare:1, epic:2, legendary:3, mythic:4, 'one of one':5})[String(item.rarity || '').toLowerCase()] ?? -1;
 function card(item) {
   const button = el('button', '', `grove-card ${item.nftree ? 'grove-tree' : 'grove-other'}`);
+  if (item.nftree) button.dataset.rarityRank = rarityRank(item);
   button.type = 'button'; button.setAttribute('aria-label', `View ${item.name}`);
   button.append(artwork(item));
   const caption = el('div', '', 'grove-caption');
@@ -56,11 +58,17 @@ function fillCollections() {
   }
   $('groveManage').hidden = !groups.size;
 }
+function applyLayout() {
+  const layout = prefs.layout || 'gallery';
+  root.dataset.layout = layout;
+  root.querySelectorAll('[data-grove-layout]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.groveLayout === layout)));
+}
 function render() {
+  applyLayout();
   const query = $('groveSearch').value.trim().toLowerCase(), rarity = $('groveRarity').value, collection = $('groveCollection').value;
   const matches = x => `${x.name} ${x.rarity} ${x.collection}`.toLowerCase().includes(query);
   const trees = items.filter(x => x.nftree && matches(x) && (!rarity || x.rarity.toLowerCase() === rarity));
-  trees.sort((a,b) => a.name.localeCompare(b.name, undefined, {numeric:true}));
+  trees.sort((a,b) => (prefs.layout === 'rarity' ? rarityRank(b) - rarityRank(a) : 0) || a.name.localeCompare(b.name, undefined, {numeric:true}));
   const featured = trees.find(x => x.id === prefs.featured);
   $('groveFeatured').replaceChildren(); $('groveFeatured').hidden = !featured;
   if (featured) $('groveFeatured').append(el('p', 'YOUR CENTERPIECE', 'grove-eyebrow'), card(featured));
@@ -82,7 +90,8 @@ export async function setGroveWallet(address, force = false) {
   $('groveSearch').value = ''; $('groveRarity').value = ''; fillCollections(); render();
   $('groveConnect').hidden = !!owner; $('groveRefresh').hidden = !owner;
   $('groveContents').hidden = true; $('groveWarning').hidden = true;
-  $('groveOwner').textContent = owner ? `${owner.slice(0, 8)}…${owner.slice(-6)} · Sui mainnet` : 'Your wallet. Your artwork. Your own little forest.';
+  $('groveOwner').hidden = !owner;
+  $('groveOwner').textContent = owner ? `${owner.slice(0, 8)}…${owner.slice(-6)} · Sui mainnet` : '';
   $('groveStatus').textContent = owner ? 'Finding your artwork in your wallet and kiosks…' : 'Connect your Sui wallet to step inside. No transaction or signature is needed to view your art.';
   root.setAttribute('aria-busy', owner ? 'true' : 'false');
   if (!owner) return;
@@ -100,6 +109,9 @@ export async function setGroveWallet(address, force = false) {
   } finally { if (current === sequence) root.setAttribute('aria-busy','false'); }
 }
 if (root) {
+  root.querySelectorAll('[data-grove-layout]').forEach(button => button.addEventListener('click', () => {
+    prefs.layout = button.dataset.groveLayout; savePreferences(); render();
+  }));
   const skip = document.querySelector('.skip-link');
   if (skip) { skip.href = '#myGrove'; skip.textContent = 'Skip to My NFTrees'; }
   $('groveConnect').addEventListener('click', () => $('walletConnectButton').click());

@@ -10,7 +10,7 @@ export function createCollectorHandler({store,verify,loadCollection,resolveName,
     return json({owner,profile:record?normalizeProfile(record.profile):emptyProfile(),revision:record?.revision||0,...name});
    }
    if(request.method!=='POST')return json({error:'Use GET or POST.'},405);
-   if(!writable())throw fail('Profile publishing is only available on NFTree.net.',403);
+   if(!writable(request))throw fail('Profile publishing is only available on NFTree.net.',403);
    if(!['https://nftree.net','https://www.nftree.net'].includes(request.headers.get('origin')))throw fail('Publish from NFTree.net.',403);
    if(!request.headers.get('content-type')?.startsWith('application/json'))throw fail('Use JSON.',415);
    if(Number(request.headers.get('content-length'))>8192)throw fail('Profile request too large.',413);

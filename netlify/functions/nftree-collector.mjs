@@ -19,5 +19,5 @@ export default createCollectorHandler({
  verify:(message,signature,address)=>isValidPersonalMessageSignature(message,signature,{address,client}).catch(()=>false),
  loadCollection:owner=>loadGrove(client,owner,AbortSignal.timeout(20000)),
  resolveName:owner=>holderName(client,owner,AbortSignal.timeout(6000)),
- writable:()=>process.env.CONTEXT==='production',
+ writable:request=>['nftree.net','www.nftree.net'].includes(new URL(request.url).hostname),
 });

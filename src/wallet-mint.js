@@ -94,6 +94,16 @@ async function signReferralClaim({ walletName, accountAddress, message }) {
   return { signature: result.signature };
 }
 
+async function signCollectorProfile({ walletName, accountAddress, message }) {
+  const wallet = findWallet(walletName);
+  const account = wallet && getConnectedAccount(wallet, accountAddress);
+  const feature = wallet?.features?.[SUI_SIGN_PERSONAL_MESSAGE];
+  if (!wallet || account?.address !== accountAddress || !feature?.signPersonalMessage) throw new Error("Connect the profile owner's wallet to sign this message.");
+  const result = await feature.signPersonalMessage({ account, message: new TextEncoder().encode(message) });
+  if (!result?.signature) throw new Error("The wallet did not return a profile signature.");
+  return { signature: result.signature };
+}
+
 function hasConnectFeature(wallet) {
   return Boolean(wallet?.features?.[StandardConnect]);
 }
@@ -616,4 +626,5 @@ window.NFTreeWalletMint = {
   onWalletsChanged,
   restoreWalletConnection,
   signReferralClaim,
+  signCollectorProfile,
 };

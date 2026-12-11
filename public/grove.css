@@ -180,3 +180,19 @@
 .holder-identity{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1;overflow-wrap:anywhere}
 .holder-identity strong{font-size:17px;color:var(--text)}
 .holder-identity small{font-size:11px;color:var(--muted)}
+.collector-profile{display:flex;gap:20px;align-items:center;justify-content:center;margin:24px auto;max-width:760px;text-align:left}
+.collector-profile h2{margin:0 0 10px;font:800 clamp(22px,4vw,34px)/1.2 system-ui;color:var(--gold);overflow-wrap:anywhere}
+#collectorBio{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;margin:0}
+#collectorAvatar{width:100px;flex:0 0 100px;border:2px solid #bda44d;padding:5px;background:#081318;border-radius:12px;overflow:hidden}
+#collectorShowcase{margin:32px 0 48px;padding-bottom:32px;border-bottom:1px solid var(--border)}
+.collector-dialog{color:var(--text);background:#0c1722;border:1px solid #bda44d;border-radius:18px;width:min(720px,calc(100% - 28px));max-height:90dvh;overflow:auto;padding:24px;box-sizing:border-box}
+.collector-dialog::backdrop{background:#000b}
+.collector-dialog h2{font:800 27px/1.2 system-ui;color:var(--gold);margin:0 0 16px}
+.collector-dialog label{display:grid;gap:8px;margin:16px 0;color:var(--text)}
+.collector-dialog input,.collector-dialog textarea,.collector-dialog select{background:#071119;color:var(--text);border:1px solid var(--border);border-radius:8px;min-height:44px;padding:10px;width:100%;box-sizing:border-box;font:inherit}
+.collector-dialog fieldset{border:1px solid var(--border);border-radius:10px;margin:20px 0;padding:12px}
+.collector-dialog p{font-size:14px;line-height:1.6;color:var(--muted)}
+.collector-preview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.collector-preview .grove-art{border:2px solid #bda44d;border-radius:6px}
+#artworkCardPreview{width:100%;height:auto;border-radius:10px;margin:16px 0}
+@media(max-width:480px){.collector-dialog{padding:18px}#collectorAvatar{width:72px;flex-basis:72px}.collector-profile{gap:12px}}

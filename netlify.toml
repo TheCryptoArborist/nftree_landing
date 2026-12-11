@@ -10,6 +10,16 @@
   node_bundler = "esbuild"
 
 [[redirects]]
+  from = "/api/nftree-collector"
+  to = "/.netlify/functions/nftree-collector"
+  status = 200
+
+[[redirects]]
+  from = "/api/nftree-artwork"
+  to = "/.netlify/functions/nftree-artwork"
+  status = 200
+
+[[redirects]]
   from = "/api/nftree-grove"
   to = "/.netlify/functions/nftree-grove"
   status = 200

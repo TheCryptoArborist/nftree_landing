@@ -9,3 +9,7 @@ The Top 10 page uses artwork previews to invite collection exploration. Counts a
 Ownership scanner: adapted from tree-token.xyz/rewards-app/src/snapshotClient.ts (checkpoint pagination and kiosk capability verification). No signing, wallet secrets, transactions or payout functionality is used.
 
 Show holders’ default SuiNS names for recognition when reverse and forward lookup agree; keep the shortened wallet visible underneath. Never substitute an unverified custom name.
+
+Collector profiles persist in Netlify Database. Public edits require a wallet personal-message signature binding owner, content, revision and a five-minute expiry. Chosen avatar/showcase IDs must be NFTrees currently owned by that wallet. Profile rendering also filters transferred NFTs out of the current collection. SuiNS names remain verified, never user-entered aliases.
+
+Share cards are 1200×1200 PNGs drawn from original NFTree image files (or an explicitly labeled still from original animated media), contained in frames without cropping. Cards never replace unavailable artwork with generated illustrations. Image downloads are limited to metadata of the exact NFTree type and fixed HTTPS IPFS gateways.

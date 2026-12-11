@@ -1873,3 +1873,11 @@ if (document.readyState === "loading") {
 
 loadSalePools();
 loadListings();
+
+// Collector saves only sign an explicit profile message with the active account.
+window.NFTreeSignCollectorProfile = async (owner, message) => {
+  if (state.connectedAddress !== owner || !state.connectedWallet) throw new Error("Connect the profile owner's wallet first.");
+  const result = await window.NFTreeWalletMint.signCollectorProfile({walletName:state.connectedWallet,accountAddress:owner,message});
+  if (state.connectedAddress !== owner) throw new Error("Wallet changed. Reconnect before publishing.");
+  return result;
+};

@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="/grove.css" />
     <link rel="stylesheet" href="/holiday-lights.css" />
     <script defer src="/holiday-lights.js"></script>
-    <script>if (/^\/grove\/?$/.test(location.pathname)) { document.documentElement.classList.add("grove-route"); document.title = "My NFTrees | NFTree"; }</script>
+    <script>if (/^\/grove\/[^/]+\/?$/.test(location.pathname)) document.documentElement.classList.add("public-gallery-route"); if (/^\/holders\/?$/.test(location.pathname)) { document.documentElement.classList.add("holders-route"); document.title = "Top 10 NFTree Holders | NFTree"; } if (/^\/grove(?:\/[^/]+)?\/?$/.test(location.pathname)) { document.documentElement.classList.add("grove-route"); document.title = "My NFTrees | NFTree"; }</script>
   </head>
   <body>
     <a class="skip-link" href="#nfts">Skip to NFTree shop</a>
@@ -29,6 +29,7 @@
       <nav class="site-nav" aria-label="Primary">
         <a href="/#nfts">Shop</a>
         <a href="/grove" class="grove-nav-link">My NFTrees</a>
+        <a href="/holders" class="holders-nav-link">Top 10 holders</a>
         <a href="https://tree-token.xyz/play/" rel="noreferrer" target="_blank">TREE Arcade</a>
         <a href="https://treedrop.xyz" rel="noreferrer" target="_blank">Rewards</a>
         <a href="https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items" rel="noreferrer" target="_blank">TradePort</a>
@@ -60,8 +61,8 @@
       <section id="myGrove" class="grove" aria-labelledby="groveTitle">
         <div class="grove-intro">
           <h1 id="groveTitle"><span class="grove-title-my">My</span> <img class="grove-title-art" src="/assets/nftrees-wordmark.png" alt="NFTrees" width="1774" height="887" fetchpriority="high" /></h1>
-          <p id="groveOwner" hidden></p>
-          <div class="grove-actions"><button id="groveConnect" class="button button-primary" type="button">Connect wallet</button><button id="groveRefresh" class="button button-secondary" type="button" hidden>Refresh collection</button><a href="/#nfts" class="button button-secondary">Explore the shop ↗</a></div>
+          <p id="grovePublicNotice" class="grove-public-notice" hidden>Viewing a public collection · Read-only · NFTrees only</p><p id="groveOwner" hidden></p>
+          <div class="grove-actions"><button id="groveConnect" class="button button-primary" type="button">Connect wallet</button><button id="groveRefresh" class="button button-secondary" type="button" hidden>Refresh collection</button><button id="groveShare" class="button button-primary" type="button" hidden>Share My NFTrees</button><a href="/grove" id="groveOwnLink" class="button button-secondary" hidden>My NFTrees</a><a href="/holders" class="button button-secondary">Top 10 holders</a><a href="/#nfts" class="button button-secondary">Explore the shop ↗</a></div><div id="groveShareHelp" hidden><p id="groveShareMessage" role="status"></p><input id="groveShareUrl" aria-label="Shareable collection link" readonly /></div>
           <p id="groveStatus" role="status">Connect your Sui wallet to step inside. No transaction or signature is needed to view your art.</p>
           <p id="groveWarning" role="status" hidden></p>
         </div>
@@ -92,6 +93,13 @@
             <details id="groveDetails"><summary>Artwork details</summary><div class="grove-detail-copy"><p id="groveDetailMeta" class="grove-eyebrow"></p><p id="groveDescription"></p><div class="grove-actions"><button id="groveFeature" class="button button-primary" type="button">Feature this NFTree</button><a id="groveExplorer" class="button button-secondary" target="_blank" rel="noopener noreferrer">View on Sui ↗</a></div><div id="groveHolderLinks" class="grove-actions"><a href="https://treedrop.xyz" target="_blank" rel="noopener noreferrer">Check rewards ↗</a><a href="/battle/">Garden Battles ↗</a></div></div></details>
           </div>
         </dialog>
+      </section>
+      <section id="nftreeHolders" class="grove" aria-labelledby="holdersTitle">
+        <div class="grove-intro"><p class="grove-eyebrow">THE COLLECTOR CANOPY</p><h1 id="holdersTitle">Top 10 <em>NFTree holders</em></h1><p>Explore the artwork collected by the top NFTree holders.</p><div class="grove-actions"><a href="/grove" class="button button-primary">My NFTrees</a><a href="/#nfts" class="button button-secondary">Explore NFTrees</a></div></div>
+        <p id="holdersStatus" role="status">Loading the latest verified ownership snapshot…</p><p id="holdersWarning" class="grove-public-notice" hidden></p>
+        <div id="holdersList" class="holders-list"></div>
+        <button id="holdersRetry" type="button" class="button button-secondary" hidden>Try again</button>
+        <details class="holders-method"><summary>How this leaderboard works</summary><p>Ranked by verified NFTree count, including supported kiosk ownership, at one Sui mainnet checkpoint. The known project treasury is excluded. Unknown shared custody is not assigned to a wallet. Default SuiNS names are shown when their forward lookup matches the wallet. Names refresh with the snapshot and can change. Wallet addresses are not proof of a person’s identity.</p><p>The snapshot refreshes hourly when the data service is available. Ties share a rank; wallet address breaks ties for the ten displayed places. Galleries load current holdings, so counts can change after the snapshot.</p><p id="holdersCoverage"></p><p id="holdersExclusions"></p></details>
       </section>
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
@@ -335,5 +343,6 @@
 
     <script src="/assets/nftree-wallet-mint.js"></script>
     <script type="module" src="/app.js"></script>
+  <script type="module" src="/holders.js"></script>
   </body>
 </html>

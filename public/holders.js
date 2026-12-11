@@ -1,0 +1,36 @@
+import { artwork } from '/grove-media.js';
+import { galleryLink } from '/grove-sharing.js';
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text)node.textContent=text;if(cls)node.className=cls;return node;};
+async function load(){
+ $('holdersRetry').hidden=true;
+ try {
+  const response=await fetch('/data/nftree-holders.json',{cache:'no-cache'});
+  if(!response.ok)throw Error();
+  const data=await response.json();
+  if(!Array.isArray(data.holders)||!Number.isFinite(Date.parse(data.snapshotTime)))throw Error();
+  const cards=data.holders.map(holder=>{
+   const link=el('a','','holder-card');link.href=galleryLink(holder.owner);link.setAttribute('aria-label',`View NFTree collection for ${holder.suinsName || holder.owner}`);
+   const identity=el('div','','holder-identity');
+   identity.append(el('strong',holder.suinsName||`${holder.owner.slice(0,8)}…${holder.owner.slice(-6)}`));
+   if(holder.suinsName) identity.append(el('small',`${holder.owner.slice(0,8)}…${holder.owner.slice(-6)} · SuiNS`));
+   const heading=el('div','','holder-heading');heading.append(el('span',`#${holder.rank}`,'holder-rank'),identity,el('span',`${holder.count.toLocaleString()} NFTrees`,'holder-count'));
+   const previews=el('div','','holder-previews');
+   for(const item of holder.previews||[])previews.append(artwork(item));
+   if(!previews.childElementCount)previews.append(el('p','Open this collection to explore its artwork.'));
+   link.append(heading,previews,el('span','View collection →','holder-open'));return link;
+  });
+  $('holdersList').replaceChildren(...cards);
+  $('holdersStatus').textContent=`Snapshot: ${new Date(data.snapshotTime).toLocaleString()} · ${data.totalHolders.toLocaleString()} ranked wallets · Sui mainnet`;
+  const namesUnavailable=data.holders.some(h=>h.nameStatus==='unavailable');
+  const stale=Date.now()-Date.parse(data.snapshotTime)>3*60*60*1000;
+  $('holdersWarning').hidden=!stale&&!data.unresolvedCount&&!namesUnavailable;
+  $('holdersWarning').textContent=[stale?'This snapshot is older than expected. Showing the last verified ranking; current holdings may differ.':'',namesUnavailable?'Some SuiNS names could not be checked; wallet addresses are shown instead.':'',data.unresolvedCount?`${data.unresolvedCount.toLocaleString()} NFTrees have unresolved custody and are not included in ranked counts.`:''].filter(Boolean).join(' ');
+  $('holdersCoverage').textContent=`Scanned ${data.totalNFTrees.toLocaleString()} NFTrees at checkpoint ${data.checkpoint}. Excluded ${data.excludedCount.toLocaleString()} project-owned NFTrees.`;
+  $('holdersExclusions').textContent=`Excluded project wallet: ${(data.excludedWallets||[]).join(', ')}`;
+ }catch{$('holdersStatus').textContent='The holders snapshot is temporarily unavailable. Please try again.';$('holdersRetry').hidden=false;}
+}
+if(document.documentElement.classList.contains('holders-route')){
+ const skip=document.querySelector('.skip-link');if(skip){skip.href='#nftreeHolders';skip.textContent='Skip to Top 10 holders';}
+ $('holdersRetry').addEventListener('click',load);load();
+}

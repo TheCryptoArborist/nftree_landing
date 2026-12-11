@@ -1,0 +1,285 @@
+{
+  "snapshotTime": "2026-12-11T14:18:18.911Z",
+  "checkpoint": "354811027",
+  "generatedAt": "2026-12-11T14:19:26.072Z",
+  "totalHolders": 46,
+  "totalNFTrees": 1421,
+  "excludedCount": 1288,
+  "unresolvedCount": 0,
+  "excludedWallets": [
+    "0x485953e2eadf4aa02af950cf8e914fbd2b67523385e73c36118341459d8d45c4"
+  ],
+  "holders": [
+    {
+      "owner": "0xbb1bf5b945a1fe51f9a6c3c92537820ac7e88f9a3357a36b9f74e99428aaeacf",
+      "count": 26,
+      "rank": 1,
+      "previews": [
+        {
+          "id": "0x8c0dbc73b9451bc4eba94fe024cdfe02ccd8d65ef9148c045a1b977bff1bdd25",
+          "name": "Tree Nft #231",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/231.jpg",
+          "rarity": "Mythic"
+        },
+        {
+          "id": "0x686735723a69e3207ba853412b45723c822fe20a2e8e26a25310decbe007bed9",
+          "name": "Tree Nft #240",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/240.jpg",
+          "rarity": "Legendary"
+        },
+        {
+          "id": "0xb366cfe22330c795b1942c13eb0d8f077b248caaebb227ee5b7a458ad91ea0cb",
+          "name": "Tree Nft #246",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/246.jpg",
+          "rarity": "Legendary"
+        }
+      ],
+      "suinsName": "growingbig.sui",
+      "nameStatus": "verified"
+    },
+    {
+      "owner": "0x8d565899c0e35b064fedbdc6fa696fa5ccd58eb8e934efe8f67e22755ab6f616",
+      "count": 18,
+      "rank": 2,
+      "previews": [
+        {
+          "id": "0x9c95c6f5e27788bc97bf91f161c320b0666e4e5af5d1030e6bbc2d200e096ebd",
+          "name": "Tree NFT #4997",
+          "image": "https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafkreiarvuny5huihkdmmrgzesonss37aa7byuhadvspkxjdgpbgzmpwgu",
+          "rarity": "One of One"
+        },
+        {
+          "id": "0xe19825f6ad3ee2f45c660e769ba08b9b05da81880a441d78938dc3f78e0dd1f5",
+          "name": "Tree NFT #4998",
+          "image": "https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafkreia2vwkftw4ecnjx4655hxzfwxb7qtsj5g7kuuknmk4geanidi5c3a",
+          "rarity": "One of One"
+        },
+        {
+          "id": "0x12b22a29817728d0b4d418068bedcea74e0243592089f2e7845fd50a1972b348",
+          "name": "Tree NFT #389",
+          "image": "https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafybeibcs6wmqckyw2xmsl3u2m6si2uww5orz4l6ewbmio5scmllvux7le/389.jpg",
+          "rarity": "Legendary"
+        }
+      ],
+      "suinsName": "elongmusky.sui",
+      "nameStatus": "verified"
+    },
+    {
+      "owner": "0x69d613f0f56f3d4f2238e40c202f837a19bbb1b125bed2b22ed7c04ed4dbf738",
+      "count": 8,
+      "rank": 3,
+      "previews": [
+        {
+          "id": "0x0363b7eeab7385b75d5fffc446dd172d48d553e4437efdfdfc8ab76b4e8119c1",
+          "name": "Tree Nft #261",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/261.jpg",
+          "rarity": "Rare"
+        },
+        {
+          "id": "0x55f1634bee46d5c262c50bdb8d8dd5b19f3e2d55bb6b165553fdf6dccad70460",
+          "name": "Tree Nft #259",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/259.jpg",
+          "rarity": "Rare"
+        },
+        {
+          "id": "0x7c830e0cfd29bcd30787033a51080680095c9147b9856acef68f43ddd39ce9dd",
+          "name": "Tree Nft #265",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/265.jpg",
+          "rarity": "Rare"
+        }
+      ],
+      "suinsName": null,
+      "nameStatus": "none"
+    },
+    {
+      "owner": "0xdf48f3932b4d8f51eb8c445cc33b44cdc6ca801e62f986d27d44a4445c7f54cd",
+      "count": 8,
+      "rank": 3,
+      "previews": [
+        {
+          "id": "0x17c2103a42a39714b22771e441f34b33f6bd8bc61203cac0b3be61e3c6469178",
+          "name": "Tree Nft #267",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/267.jpg",
+          "rarity": "Rare"
+        },
+        {
+          "id": "0xcb954e8fa06f4bb516c0fa810dcc9a79f47a75179fff7951747c6b0d2f876d3a",
+          "name": "Tree Nft #279",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/279.jpg",
+          "rarity": "Rare"
+        },
+        {
+          "id": "0xfc5cc2f9f5699b4b608f0119e6891027a0c36e19f1a72840522c5c6d01ef89c2",
+          "name": "Tree Nft #283",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/283.jpg",
+          "rarity": "Rare"
+        }
+      ],
+      "suinsName": null,
+      "nameStatus": "none"
+    },
+    {
+      "owner": "0xb39300fde796d04c5353a4d44f52a76b95c1d7cc6328b1a5ee061eb5aa442deb",
+      "count": 7,
+      "rank": 5,
+      "previews": [
+        {
+          "id": "0x3e98bea62628b3f4bf0c82c777d26ccfa65740cfe197ca3ad95b251842bcfd4a",
+          "name": "Tree NFT #1032",
+          "image": "https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafybeiexluyawzfplszzac3p76mgehvu6oeftb7wjxbpa3ieffbecr6i3u/1032.jpg",
+          "rarity": "Mythic"
+        },
+        {
+          "id": "0x7ff11cbeb9dc3241254bbb54e7c1960187dda7f93bba29cf01240651fb5fc26c",
+          "name": "Tree NFT #2032",
+          "image": "https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafybeidmvbqmtpnvvcsitixlf5nputvinint6jf75gczvkzifsuyg4lxma/2032.jpg",
+          "rarity": "Mythic"
+        },
+        {
+          "id": "0x900eebfc4acb5feb873bce00603fd639b6fb063b8324039381e89f5670464fa2",
+          "name": "Tree NFT #2076",
+          "image": "https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafybeidmvbqmtpnvvcsitixlf5nputvinint6jf75gczvkzifsuyg4lxma/2076.jpg",
+          "rarity": "Mythic"
+        }
+      ],
+      "suinsName": "brettprintz.sui",
+      "nameStatus": "verified"
+    },
+    {
+      "owner": "0x22d7f75d65a0c2ac8c96cf5a5f739ae53135fa23d3fdfa85c87af20ce6eac32f",
+      "count": 6,
+      "rank": 6,
+      "previews": [
+        {
+          "id": "0xc63fe91e0e7e11e40f6be94f38ec39ad1781cc7bf1c10ea890eeb8151d765d06",
+          "name": "Tree NFT #4980",
+          "image": "https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafybeigd7x4l6tzsb2isty36j3yqcwwfkg7k3tj7ydvs2d7bomav33u5gm",
+          "rarity": "One of One"
+        },
+        {
+          "id": "0xd0020c457f0b9db4a7062dec0925cad0a6b6de53dc0df9971fa549429657b49e",
+          "name": "Tree Nft #295",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/295.jpg",
+          "rarity": "Epic"
+        },
+        {
+          "id": "0x5f5389a54bdc8f8a5d33e5d9fc1b7fdadea1f84e76501779a7f0cb7c73c8b548",
+          "name": "Tree Nft #293",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/293.jpg",
+          "rarity": "Common"
+        }
+      ],
+      "suinsName": null,
+      "nameStatus": "none"
+    },
+    {
+      "owner": "0x1463b391f2c31f724e0b3cd3385bf79ceb2ef97458a392217906103ed9eed195",
+      "count": 5,
+      "rank": 7,
+      "previews": [
+        {
+          "id": "0x31c889bda5b2c23611885ef8167529b33c092efffa4a0fc15447fa758c4d30f7",
+          "name": "Tree Nft #275",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/275.jpg",
+          "rarity": "Rare"
+        },
+        {
+          "id": "0x0aac81047b670054ad2309bde39ef05198d36b3ee5eef4d954453dbf5629c714",
+          "name": "Tree Nft #271",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/271.jpg",
+          "rarity": "Common"
+        },
+        {
+          "id": "0x95ffabd4b562ae11d7dc0081138c07f62a85b0a9d6edc13fff2a89a22685226d",
+          "name": "Tree Nft #287",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/287.jpg",
+          "rarity": "Common"
+        }
+      ],
+      "suinsName": null,
+      "nameStatus": "none"
+    },
+    {
+      "owner": "0x18d72fc2a3df6d92d0806da3b04d92be056e2d6d35882a56c16ddb25f48d35d6",
+      "count": 5,
+      "rank": 7,
+      "previews": [
+        {
+          "id": "0xd1ed9ab78eb4d1e6a97f504aabf050b42f4e9437802ef09d6e1330299f7a074b",
+          "name": "Tree NFT #4990",
+          "image": "https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafybeibmjduxklh7hgdmxjihqrghqxzokp4mzevdej53ytmxehojiftezm/4990.jpg",
+          "rarity": "Mythic"
+        },
+        {
+          "id": "0xd73c8bb5a9fa4a86394ea5771a121c5768529acc1aeae5bb47f329f476694de7",
+          "name": "Tree Nft #218",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/218.jpg",
+          "rarity": "Legendary"
+        },
+        {
+          "id": "0xe529c17c33ad2481974c5a5e9b75cf643c370383ab0cc8e853a401ba4e147918",
+          "name": "Tree Nft #222",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/222.jpg",
+          "rarity": "Epic"
+        }
+      ],
+      "suinsName": "crypto-arborist.sui",
+      "nameStatus": "verified"
+    },
+    {
+      "owner": "0x8a5270527fe5ea46e883934758636c51a13636c87066f597bfbe50b527f16016",
+      "count": 3,
+      "rank": 9,
+      "previews": [
+        {
+          "id": "0x9dc3fe8f32f266e284349c497783a9baaa7b6567837f3cf77cb46efbbb9c89b5",
+          "name": "Tree Nft #230",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/230.jpg",
+          "rarity": "Mythic"
+        },
+        {
+          "id": "0x22b5fb2f574a7d313d04086f446b4d680dfca34a9b6109769dcba3db8a9c6a06",
+          "name": "Tree NFT #2743",
+          "image": "https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafybeieozgvnr7qc4ghsq36zwssuhj7xahuznjlmu6g63clnyt37hjsi4m/2743.jpeg",
+          "rarity": "Rare"
+        },
+        {
+          "id": "0xaaf5cdeed990a1781ca8ac6427142353b78bd6decd4ba4660195f6a245f28834",
+          "name": "Tree NFT #2539",
+          "image": "https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafybeid2ow76ezrhk3hxpxtvxpu3q7u233slokcf2pvsot74tk6sjyau4m/2539.jpg",
+          "rarity": "Rare"
+        }
+      ],
+      "suinsName": null,
+      "nameStatus": "none"
+    },
+    {
+      "owner": "0xd27e48a5973c33e70504393e97fe1a935780c8f780dfb8dcd1b12f7a0a8a6946",
+      "count": 3,
+      "rank": 9,
+      "previews": [
+        {
+          "id": "0x6fca3934b88c6354aa06ff6fb31287527812c09b9912701db437bdef27d79f1e",
+          "name": "Tree NFT #4989",
+          "image": "https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafybeibmjduxklh7hgdmxjihqrghqxzokp4mzevdej53ytmxehojiftezm/4989.jpg",
+          "rarity": "Mythic"
+        },
+        {
+          "id": "0xccd083a6a4da3a388401d4b8485df0ed67df2d68d0bba513f00e9a06e2c04cfd",
+          "name": "Tree NFT #2732",
+          "image": "https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafybeieozgvnr7qc4ghsq36zwssuhj7xahuznjlmu6g63clnyt37hjsi4m/2732.jpg",
+          "rarity": "Mythic"
+        },
+        {
+          "id": "0xefdb54b454464992572df1cf9a4eee5c926828326795d7860f5a2e881bb4c3b8",
+          "name": "Tree NFT #2714",
+          "image": "https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafybeieozgvnr7qc4ghsq36zwssuhj7xahuznjlmu6g63clnyt37hjsi4m/2714.jpg",
+          "rarity": "Rare"
+        }
+      ],
+      "suinsName": null,
+      "nameStatus": "none"
+    }
+  ],
+  "namesFetchedAt": "2026-12-11T14:20:10.114Z"
+}

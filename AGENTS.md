@@ -39,3 +39,7 @@ These instructions apply to the entire repository.
 - Stop before deployment if any NFTree root file, Mischief Finance file, Netlify Function, or Garden Battles entry page is unexpectedly missing.
 - Stop if a task requests a direct Netlify production deploy. Use the Git-connected workflow instead.
 - Do not alter the currently shipped Garden Battles bundle unless the task explicitly concerns a Garden Battles release.
+
+## Gallery product direction
+
+Read `docs/gallery-direction.md` for gallery and collector discovery work. The owner wants these pages to showcase NFT artwork and ownership; game and reward utility must not dominate this experience.

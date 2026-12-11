@@ -60,7 +60,7 @@
 @media(prefers-reduced-motion:reduce) { .grove-route { scroll-behavior:auto; } }
 @media(max-width:980px) {
   .site-nav:has(.grove-nav-link) { display:flex; flex-wrap:wrap; gap:16px; justify-content:flex-start; }
-  .site-nav:has(.grove-nav-link) a:not([href="/#nfts"]):not(.grove-nav-link) { display:none; }
+  .site-nav:has(.grove-nav-link) a:not([href="/#nfts"]):not(.grove-nav-link):not(.holders-nav-link) { display:none; }
 }
 
 .grove-card .grove-art { transition: border-color .18s ease, box-shadow .18s ease; }
@@ -148,3 +148,35 @@
 }
 
 .grove-title-art { display:block; width:min(100%,560px); height:auto; margin:0 auto; object-fit:contain; }
+/* Read-only galleries and collector discovery. */
+#groveShareUrl{width:min(100%,650px);padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);font:inherit}
+#groveOwner,.holders-method{overflow-wrap:anywhere}
+.grove-public-notice{color:var(--cyan);padding:12px;border:1px solid var(--border);border-radius:10px;background:#10242c}
+#nftreeHolders{display:none}
+.holders-route #nftreeHolders{display:block}
+.holders-route main>:not(#nftreeHolders){display:none}
+.holders-route main{max-width:1280px;margin:auto;padding:36px clamp(16px,4vw,64px) 70px}
+#holdersTitle{font-size:clamp(36px,6vw,70px)}
+#holdersTitle em{color:var(--gold);font-style:normal}
+.holders-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:26px 0}
+.holder-card{display:block;min-width:0;border:1px solid var(--border);border-radius:16px;padding:18px;background:linear-gradient(135deg,#122430,#0b111c);color:var(--text);text-decoration:none}
+.holder-card:hover{border-color:var(--gold)}
+.holder-card:focus-visible{outline:3px solid var(--cyan);outline-offset:4px}
+.holder-heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.holder-rank{font-size:24px;font-weight:900;color:var(--gold)}
+.holder-count{margin-left:auto;color:var(--cyan);font-size:14px}
+.holder-previews{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.holder-previews .grove-art{border:2px solid #9f8b52;aspect-ratio:1;min-width:0}
+.holder-previews .grove-art-fallback{font-size:10px;text-align:center}
+.holder-open{display:block;margin-top:16px;color:var(--gold);font-weight:700}
+.holders-method{padding:20px;border:1px solid var(--border);border-radius:12px;line-height:1.65;color:var(--muted)}
+.holders-method summary{cursor:pointer;color:var(--text)}
+@media(max-width:680px){.holders-list{grid-template-columns:1fr}.holder-card{padding:14px}}
+
+.public-gallery-route .header-tools,.holders-route .header-tools{display:none}
+.public-gallery-route .site-nav a[href*="/play/"],.public-gallery-route .site-nav a[href*="treedrop"],.holders-route .site-nav a[href*="/play/"],.holders-route .site-nav a[href*="treedrop"]{display:none}
+.holders-route .site-nav a[href="/holders"]{color:var(--gold);border-bottom:1px solid var(--gold)}
+.public-gallery-route .footer-links a[href*="/play/"],.holders-route .footer-links a[href*="/play/"]{display:none}
+.holder-identity{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1;overflow-wrap:anywhere}
+.holder-identity strong{font-size:17px;color:var(--text)}
+.holder-identity small{font-size:11px;color:var(--muted)}

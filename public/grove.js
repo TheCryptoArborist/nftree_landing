@@ -1,8 +1,11 @@
+import { sharedGallery, galleryLink, layouts } from "/grove-sharing.js";
 import { artwork } from "/grove-media.js";
 const root = document.documentElement.classList.contains('grove-route') ? document.querySelector('#myGrove') : null;
 const $ = (id) => document.getElementById(id);
+const shared = sharedGallery(location.pathname);
 let owner = '', items = [], request, sequence = 0, visibleCount = 24, selectedId = '', focusBeforeDialog;
 const preferences = () => {
+  if (shared) return {layout:layouts.includes(new URL(location.href).searchParams.get("layout")) ? new URL(location.href).searchParams.get("layout") : "gallery",hidden:[]};
   try {
     const value = JSON.parse(localStorage.getItem(`nftree.grove.${owner}`) || '{}');
     return { layout: ['gallery', 'spotlight', 'mosaic', 'rarity'].includes(value?.layout) ? value.layout : 'gallery', featured: typeof value?.featured === 'string' ? value.featured : '', hidden: Array.isArray(value?.hidden) ? value.hidden.filter(x => typeof x === 'string') : [] };
@@ -10,7 +13,7 @@ const preferences = () => {
 };
 let prefs = {};
 let galleryItems = [], viewerItems = [], viewerIndex = 0, swipeStart = null;
-function savePreferences() { try { localStorage.setItem(`nftree.grove.${owner}`, JSON.stringify(prefs)); } catch {} }
+function savePreferences() { if (shared) return; try { localStorage.setItem(`nftree.grove.${owner}`, JSON.stringify(prefs)); } catch {} }
 const el = (tag, text, className) => {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
@@ -53,9 +56,9 @@ function showArtwork(index) {
   $('groveDetailMeta').textContent = [item.collection, item.rarity, item.listed ? 'Listed for sale' : item.kiosk ? 'Held in kiosk' : 'Held in wallet'].filter(Boolean).join(' · ');
   $('groveDescription').textContent = item.description;
   $('groveExplorer').href = `https://suiscan.xyz/mainnet/object/${encodeURIComponent(item.id)}`;
-  $('groveFeature').hidden = !item.nftree;
+  $('groveFeature').hidden = !!shared || !item.nftree;
   $('groveFeature').textContent = prefs.featured === item.id ? 'Remove from featured' : 'Feature this NFTree';
-  $('groveHolderLinks').hidden = !item.nftree;
+  $('groveHolderLinks').hidden = !!shared || !item.nftree;
   $('groveDetails').scrollTop = 0;
 }
 function openDetail(item) {
@@ -105,21 +108,25 @@ function render() {
   $('groveTreeCount').textContent = `${trees.length} NFTree${trees.length === 1 ? '' : 's'}`;
   $('groveOtherCount').textContent = `${others.length} artwork${others.length === 1 ? '' : 's'}`;
   $('groveTreesEmpty').hidden = !owner || trees.length > 0;
-  $('groveTreesEmpty').textContent = items.some(x=>x.nftree) ? 'No NFTrees match these filters.' : 'No NFTrees found in the items loaded. Your next favorite could be waiting in the shop.';
+  $('groveTreesEmpty').textContent = items.some(x=>x.nftree) ? 'No NFTrees match these filters.' : 'No NFTrees found in the items loaded.';
   $('groveOthersEmpty').hidden = !owner || others.length > 0;
   $('groveMore').hidden = trees.length <= visibleCount && others.length <= visibleCount;
 }
 export async function setGroveWallet(address, force = false) {
-  if (!root || (!force && owner === address)) return;
+  if (!root) return;
+  if (shared?.invalid) { $('groveConnect').hidden = true; $('groveStatus').textContent = 'This gallery link has an invalid Sui address. Check the link or open My NFTrees.'; return; }
+  address = shared ? shared.address : address;
+  if (!force && owner === address) return;
   owner = address || ''; const current = ++sequence; request?.abort(); request = new AbortController();
+  $('groveShareHelp').hidden = true;
   items = []; prefs = preferences(); visibleCount = 24;
   if ($('groveDetail').open) closeDetail();
   $('groveSearch').value = ''; $('groveRarity').value = ''; fillCollections(); render();
-  $('groveConnect').hidden = !!owner; $('groveRefresh').hidden = !owner;
+  $('groveConnect').hidden = !!shared || !!owner; $('groveShare').hidden = !owner; $('groveRefresh').hidden = !owner;
   $('groveContents').hidden = true; $('groveWarning').hidden = true;
   $('groveOwner').hidden = !owner;
   $('groveOwner').textContent = owner ? `${owner.slice(0, 8)}…${owner.slice(-6)} · Sui mainnet` : '';
-  $('groveStatus').textContent = owner ? 'Finding your artwork in your wallet and kiosks…' : 'Connect your Sui wallet to step inside. No transaction or signature is needed to view your art.';
+  $('groveStatus').textContent = owner ? (shared ? 'Finding this collection’s NFTrees…' : 'Finding your artwork in your wallet and kiosks…') : 'Connect your Sui wallet to step inside. No transaction or signature is needed to view your art.';
   root.setAttribute('aria-busy', owner ? 'true' : 'false');
   if (!owner) return;
   try {
@@ -127,7 +134,7 @@ export async function setGroveWallet(address, force = false) {
     const data = await response.json();
     if (!response.ok || !Array.isArray(data.items)) throw new Error(data.error || 'Unable to load your artwork.');
     if (current !== sequence) return;
-    items = data.items; fillCollections(); render(); $('groveContents').hidden = false;
+    items = shared ? data.items.filter(x => x.nftree) : data.items; fillCollections(); render(); $('groveContents').hidden = false;
     $('groveStatus').textContent = `${items.length} artworks loaded. Select a frame to take a closer look.`;
     if (data.warnings?.length) { $('groveWarning').hidden = false; $('groveWarning').textContent = data.warnings.join(' '); }
   } catch (error) {
@@ -141,6 +148,26 @@ if (root) {
   }));
   const skip = document.querySelector('.skip-link');
   if (skip) { skip.href = '#myGrove'; skip.textContent = 'Skip to My NFTrees'; }
+  if (shared) {
+    document.querySelector('.grove-title-my').textContent = 'Shared';
+    document.title = 'Shared NFTree collection | NFTree';
+    $('grovePublicNotice').hidden = false;
+    $('groveOwnLink').hidden = false;
+    document.querySelector('.grove-rest').hidden = true;
+    document.querySelector('.grove-layout-picker p').textContent = 'Choose a viewing layout. This does not change the owner’s gallery.';
+    document.querySelector('.grove-section-heading h2').textContent = 'This collection’s NFTrees';
+    document.querySelector('.grove-section-heading .grove-eyebrow').textContent = 'A COLLECTION TO EXPLORE';
+    $('groveShare').textContent = 'Share collection';
+    setGroveWallet(shared.address);
+  }
+  $('groveShare').addEventListener('click', async () => {
+    if (!owner) return;
+    const url = galleryLink(owner, prefs.layout);
+    $('groveShareUrl').value = url;
+    $('groveShareHelp').hidden = false;
+    try { await navigator.clipboard.writeText(url); $('groveShareMessage').textContent = 'Link copied! Anyone can view these NFTrees without connecting a wallet.'; }
+    catch { $('groveShareMessage').textContent = 'Copy this link to share your NFTrees:'; $('groveShareUrl').focus(); $('groveShareUrl').select(); }
+  });
   $('groveConnect').addEventListener('click', () => $('walletConnectButton').click());
   $('groveRefresh').addEventListener('click', () => setGroveWallet(owner, true));
   for (const id of ['groveSearch','groveRarity','groveCollection']) $(id).addEventListener('input', () => { visibleCount=24; render(); });

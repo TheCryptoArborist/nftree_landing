@@ -9,6 +9,7 @@ const preferences = () => {
   } catch { return {}; }
 };
 let prefs = {};
+let galleryItems = [], viewerItems = [], viewerIndex = 0, swipeStart = null;
 function savePreferences() { try { localStorage.setItem(`nftree.grove.${owner}`, JSON.stringify(prefs)); } catch {} }
 const el = (tag, text, className) => {
   const node = document.createElement(tag);
@@ -19,6 +20,7 @@ const el = (tag, text, className) => {
 const rarityRank = item => ({common:0, rare:1, epic:2, legendary:3, mythic:4, 'one of one':5})[String(item.rarity || '').toLowerCase()] ?? -1;
 function card(item) {
   const button = el('button', '', `grove-card ${item.nftree ? 'grove-tree' : 'grove-other'}`);
+  button.dataset.itemId = item.id;
   if (item.nftree) button.dataset.rarityRank = rarityRank(item);
   button.type = 'button'; button.setAttribute('aria-label', `View ${item.name}`);
   button.append(artwork(item));
@@ -30,18 +32,42 @@ function card(item) {
   button.append(caption); button.addEventListener('click', () => openDetail(item));
   return button;
 }
-function closeDetail() { $('groveDetailArt').querySelectorAll('video').forEach(video => video.pause()); $('groveDetail').close(); }
-function openDetail(item) {
-  selectedId = item.id; focusBeforeDialog = document.activeElement;
+function pauseDetail() { $('groveDetailArt').querySelectorAll('video').forEach(video => video.pause()); }
+function closeDetail() {
+  pauseDetail(); swipeStart = null;
+  document.documentElement.classList.remove('grove-viewer-open');
+  $('groveDetail').close();
+}
+function showArtwork(index) {
+  if (index < 0 || index >= viewerItems.length) return;
+  pauseDetail(); swipeStart = null;
+  viewerIndex = index;
+  const item = viewerItems[index]; selectedId = item.id;
   $('groveDetailArt').replaceChildren(artwork(item, true));
   $('groveDetailTitle').textContent = item.name;
+  $('grovePosition').textContent = `Artwork ${index + 1} of ${viewerItems.length}`;
+  $('grovePrevious').disabled = index === 0;
+  $('groveNext').disabled = index === viewerItems.length - 1;
+  if (document.activeElement === $('groveNext') && $('groveNext').disabled && viewerItems.length > 1) $('grovePrevious').focus();
+  if (document.activeElement === $('grovePrevious') && $('grovePrevious').disabled && viewerItems.length > 1) $('groveNext').focus();
   $('groveDetailMeta').textContent = [item.collection, item.rarity, item.listed ? 'Listed for sale' : item.kiosk ? 'Held in kiosk' : 'Held in wallet'].filter(Boolean).join(' · ');
   $('groveDescription').textContent = item.description;
   $('groveExplorer').href = `https://suiscan.xyz/mainnet/object/${encodeURIComponent(item.id)}`;
   $('groveFeature').hidden = !item.nftree;
   $('groveFeature').textContent = prefs.featured === item.id ? 'Remove from featured' : 'Feature this NFTree';
   $('groveHolderLinks').hidden = !item.nftree;
+  $('groveDetails').scrollTop = 0;
+}
+function openDetail(item) {
+  focusBeforeDialog = document.activeElement;
+  viewerItems = galleryItems.slice();
+  const index = viewerItems.findIndex(x => x.id === item.id);
+  if (index < 0) return;
+  $('groveDetails').open = false;
+  showArtwork(index);
+  document.documentElement.classList.add('grove-viewer-open');
   $('groveDetail').showModal();
+  $('groveClose').focus();
 }
 function fillCollections() {
   const select = $('groveCollection'); select.replaceChildren(new Option('All collections', ''));
@@ -75,6 +101,7 @@ function render() {
   $('groveTrees').replaceChildren(...trees.filter(x => x !== featured).slice(0, visibleCount).map(card));
   const others = items.filter(x => !x.nftree && matches(x) && (!collection || x.type === collection) && !(prefs.hidden || []).includes(x.type));
   $('groveOthers').replaceChildren(...others.slice(0, visibleCount).map(card));
+  galleryItems = [...(featured ? [featured] : []), ...trees.filter(x => x !== featured), ...others];
   $('groveTreeCount').textContent = `${trees.length} NFTree${trees.length === 1 ? '' : 's'}`;
   $('groveOtherCount').textContent = `${others.length} artwork${others.length === 1 ? '' : 's'}`;
   $('groveTreesEmpty').hidden = !owner || trees.length > 0;
@@ -119,7 +146,35 @@ if (root) {
   for (const id of ['groveSearch','groveRarity','groveCollection']) $(id).addEventListener('input', () => { visibleCount=24; render(); });
   $('groveMore').addEventListener('click', () => { visibleCount+=24; render(); });
   $('groveClose').addEventListener('click', closeDetail);
-  $('groveDetail').addEventListener('click', e => { if (e.target === $('groveDetail')) closeDetail(); });
-  $('groveDetail').addEventListener('close', () => { $('groveDetailArt').querySelectorAll('video').forEach(video => video.pause()); focusBeforeDialog?.focus(); });
+  $('groveDetail').addEventListener('cancel', event => { event.preventDefault(); closeDetail(); });
+  $('grovePrevious').addEventListener('click', () => showArtwork(viewerIndex - 1));
+  $('groveNext').addEventListener('click', () => showArtwork(viewerIndex + 1));
+  $('groveDetail').addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('video,input,select,textarea')) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault(); showArtwork(viewerIndex + (event.key === 'ArrowRight' ? 1 : -1));
+    }
+  });
+  const stage = $('groveDetailArt');
+  stage.addEventListener('touchstart', event => {
+    swipeStart = event.touches.length === 1 && !event.target.closest('video')
+      ? {x:event.touches[0].clientX, y:event.touches[0].clientY, time:Date.now()} : null;
+  }, {passive:true});
+  stage.addEventListener('touchmove', event => { if (event.touches.length !== 1) swipeStart = null; }, {passive:true});
+  stage.addEventListener('touchcancel', () => { swipeStart = null; }, {passive:true});
+  stage.addEventListener('touchend', event => {
+    const start = swipeStart; swipeStart = null;
+    if (!start || event.touches.length || event.changedTouches.length !== 1) return;
+    const dx = event.changedTouches[0].clientX - start.x, dy = event.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - start.time < 900)
+      showArtwork(viewerIndex + (dx < 0 ? 1 : -1));
+  }, {passive:true});
+  $('groveDetail').addEventListener('close', () => {
+    if ($('groveDetail').open) return;
+    pauseDetail(); swipeStart = null; viewerItems = [];
+    document.documentElement.classList.remove('grove-viewer-open');
+    if (focusBeforeDialog?.isConnected) focusBeforeDialog.focus();
+    else (Array.from(root.querySelectorAll('[data-item-id]')).find(card => card.dataset.itemId === selectedId) || $('groveSearch')).focus();
+  });
   $('groveFeature').addEventListener('click', () => { prefs.featured = prefs.featured === selectedId ? '' : selectedId; savePreferences(); closeDetail(); render(); });
 }

@@ -51,10 +51,7 @@
 #groveManage summary { cursor:pointer; padding:12px 0; }
 #groveCollectionChoices { display:flex; flex-wrap:wrap; gap:14px; margin:12px 0; }
 #groveCollectionChoices label { display:flex; flex-direction:row; align-items:center; overflow-wrap:anywhere; }
-#groveDetail { background:var(--bg-soft); color:var(--text); border:1px solid var(--border-strong); border-radius:14px; padding:26px; width:min(900px,94vw); max-height:92dvh; overflow:auto; }
 #groveDetail::backdrop { background:rgba(3, 8, 16, .92); backdrop-filter:blur(8px); }
-#groveDetailArt .grove-art { height:min(58dvh,650px); aspect-ratio:auto; }
-#groveClose { position:sticky; top:0; margin-left:auto; display:block; width:44px; height:44px; border:1px solid var(--border-strong); border-radius:50%; color:#fff; background:var(--panel-strong); font-size:28px; z-index:3; cursor:pointer; }
 .grove-detail-copy { padding:15px 0; overflow-wrap:anywhere; }
 #groveDescription { color:var(--muted); line-height:1.7; }
 #groveHolderLinks a { color:var(--gold); }
@@ -123,4 +120,32 @@
  .grove[data-layout="rarity"] .grove-trees { grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
  .grove[data-layout="rarity"] #groveTrees .grove-tree { grid-column:span 1; }
  .grove[data-layout="rarity"] #groveTrees .grove-tree:is([data-rarity-rank="3"],[data-rarity-rank="4"]) { grid-column:span 2; }
+}
+
+.grove-viewer-open,.grove-viewer-open body { overflow:hidden; }
+#groveDetail { position:fixed; inset:0; margin:0; width:100%; max-width:none; height:100dvh; max-height:none; padding:0; border:0; background:rgba(3,8,16,.98); color:var(--text); overflow:hidden; }
+#groveDetail[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+.grove-viewer-header { display:flex; align-items:center; justify-content:space-between; gap:18px; padding: max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 14px max(20px,env(safe-area-inset-left)); border-bottom:1px solid var(--border); }
+#grovePosition { color:var(--cyan); font-size:12px; margin:0 0 6px; }
+#groveDetailTitle { font-family:inherit; font-size:clamp(16px,2.5vw,24px); margin:0; overflow-wrap:anywhere; line-height:1.3; max-height:3.9em; overflow:auto; }
+#groveClose { flex:none; display:grid; place-items:center; width:48px; height:48px; border:1px solid var(--border); border-radius:50%; color:var(--text); background:var(--bg-soft); font-size:30px; cursor:pointer; }
+.grove-viewer-stage { position:relative; min-height:0; padding:16px 80px; }
+#groveDetailArt,#groveDetailArt .grove-art { height:100%; width:100%; min-height:0; aspect-ratio:auto; background:transparent; }
+#groveDetailArt { touch-action:pan-y pinch-zoom; }
+#groveDetailArt img { user-select:none; -webkit-user-drag:none; }
+.grove-viewer-arrow { position:absolute; top:50%; transform:translateY(-50%); width:48px; height:64px; display:grid; place-items:center; border:1px solid var(--border-strong); border-radius:12px; background:var(--panel-strong); color:var(--gold); font-size:44px; cursor:pointer; z-index:2; }
+#grovePrevious { left:16px; } #groveNext { right:16px; }
+.grove-viewer-arrow:disabled { opacity:.25; cursor:default; }
+.grove-viewer-arrow:not(:disabled):hover,#groveClose:hover { border-color:var(--gold); }
+.grove-viewer-footer { padding:10px max(20px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left)); border-top:1px solid var(--border); }
+.grove-viewer-hint { color:var(--muted); font-size:12px; text-align:center; margin:0 0 6px; }
+#groveDetails { max-height:32dvh; overflow:auto; }
+#groveDetails summary { padding:12px 0; cursor:pointer; color:var(--gold); font-size:14px; }
+#groveDetails .grove-actions { margin-top:14px; }
+@media(max-width:600px) {
+ .grove-viewer-stage { padding:8px 8px 62px; }
+ .grove-viewer-arrow { top:auto; bottom:6px; transform:none; width:48px; height:44px; font-size:34px; }
+ #grovePrevious { left:calc(50% - 58px); } #groveNext { right:calc(50% - 58px); }
+ .grove-viewer-header { gap:10px; }
+ .grove-viewer-hint { font-size:11px; }
 }

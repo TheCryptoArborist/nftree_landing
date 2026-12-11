@@ -1,0 +1,16 @@
+/* Decorative only: never intercept navigation, wallet controls, or artwork. */
+.holiday-lit:not(.site-header) { position:relative; }
+.holiday-lights { position:absolute; top:-7px; left:10px; right:10px; height:26px; display:flex; pointer-events:none; user-select:none; z-index:2; }
+.holiday-lights span { position:relative; flex:1; min-width:0; --bulb:#ff5d68; }
+.holiday-lights span:nth-child(4n + 2) { --bulb:#59f3a4; }
+.holiday-lights span:nth-child(4n + 3) { --bulb:#ffdc71; }
+.holiday-lights span:nth-child(4n) { --bulb:#69d8ff; }
+.holiday-lights span::before { content:""; position:absolute; top:0; left:0; width:100%; height:9px; border-bottom:2px solid #386451; border-radius:0 0 50% 50%; }
+.holiday-lights span::after { content:""; position:absolute; top:7px; left:calc(50% - 4px); width:8px; height:14px; border-radius:3px 3px 55% 55%; background:linear-gradient(#2b4c3c 0 3px,var(--bulb) 3px 100%); box-shadow:0 5px 9px color-mix(in srgb,var(--bulb) 70%,transparent),0 6px 18px color-mix(in srgb,var(--bulb) 30%,transparent); transform:rotate(-9deg); }
+.holiday-lights span:nth-child(even)::after { transform:rotate(9deg); }
+.grove-intro > .holiday-lights,.hero > .holiday-lights { top:0; left:12px; right:12px; }
+@media(max-width:600px) {
+ .holiday-lights span:nth-child(n + 13) { display:none; }
+ .holiday-lights { left:6px; right:6px; }
+}
+@media(forced-colors:active) { .holiday-lights { display:none; } }

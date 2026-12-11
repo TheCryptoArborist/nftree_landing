@@ -101,7 +101,7 @@ export async function setGroveWallet(address, force = false) {
 }
 if (root) {
   const skip = document.querySelector('.skip-link');
-  if (skip) { skip.href = '#myGrove'; skip.textContent = 'Skip to My Grove'; }
+  if (skip) { skip.href = '#myGrove'; skip.textContent = 'Skip to My NFTrees'; }
   $('groveConnect').addEventListener('click', () => $('walletConnectButton').click());
   $('groveRefresh').addEventListener('click', () => setGroveWallet(owner, true));
   for (const id of ['groveSearch','groveRarity','groveCollection']) $(id).addEventListener('input', () => { visibleCount=24; render(); });

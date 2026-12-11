@@ -1,3 +1,4 @@
+import { setGroveWallet } from "/grove.js";
 import { ALLOWED_REFERRAL_CODE, readStoredReferral } from "/referral-storage.js";
 import { clearPreparedReferralClaim, prepareReferralClaim } from "/referral-preflight.js";
 import { nextPendingClaim, ReferralRequestError, shouldRetryReferral } from "/referral-retry.js";
@@ -1159,6 +1160,7 @@ function updateMintButtons() {
 }
 
 function renderWalletState() {
+  setGroveWallet(state.connectedAddress || "");
   const isConnected = Boolean(state.connectedAddress && state.connectedWallet);
   const connectedText = isConnected
     ? `Connected: ${shortenAddress(state.connectedAddress)}`

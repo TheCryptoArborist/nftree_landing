@@ -10,6 +10,11 @@
   node_bundler = "esbuild"
 
 [[redirects]]
+  from = "/api/nftree-grove"
+  to = "/.netlify/functions/nftree-grove"
+  status = 200
+
+[[redirects]]
   from = "/mint"
   to = "/index.html"
   status = 200

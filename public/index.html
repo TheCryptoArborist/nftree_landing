@@ -9,6 +9,8 @@
       content="NFTree is the Sui NFT collection for minting, ownership, and TREE ecosystem game utility. Shop active NFTrees from TradePort at nftree.net."
     />
     <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/grove.css" />
+    <script>if (/^\/grove\/?$/.test(location.pathname)) { document.documentElement.classList.add("grove-route"); document.title = "My Grove | NFTree"; }</script>
   </head>
   <body>
     <a class="skip-link" href="#nfts">Skip to NFTree shop</a>
@@ -23,7 +25,8 @@
         </span>
       </a>
       <nav class="site-nav" aria-label="Primary">
-        <a href="#nfts">Shop</a>
+        <a href="/#nfts">Shop</a>
+        <a href="/grove" class="grove-nav-link">My Grove</a>
         <a href="https://tree-token.xyz/play/" rel="noreferrer" target="_blank">TREE Arcade</a>
         <a href="https://treedrop.xyz" rel="noreferrer" target="_blank">Rewards</a>
         <a href="https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items" rel="noreferrer" target="_blank">TradePort</a>
@@ -52,6 +55,28 @@
     </header>
 
     <main>
+      <section id="myGrove" class="grove" aria-labelledby="groveTitle">
+        <div class="grove-intro"><p class="grove-eyebrow">THE ART YOU COLLECT. THE FOREST YOU GROW.</p>
+          <h1 id="groveTitle">My <em>Grove</em></h1>
+          <p class="grove-subtitle">A place for your NFTrees to shine.</p>
+          <p id="groveOwner">Your wallet. Your artwork. Your own little forest.</p>
+          <div class="grove-actions"><button id="groveConnect" class="button button-primary" type="button">Connect wallet</button><button id="groveRefresh" class="button button-secondary" type="button" hidden>Refresh collection</button><a href="/#nfts" class="button button-secondary">Explore the shop ↗</a></div>
+          <p id="groveStatus" role="status">Connect your Sui wallet to step inside. No transaction or signature is needed to view your art.</p>
+          <p id="groveWarning" role="status" hidden></p>
+        </div>
+        <div id="groveContents" hidden>
+          <div class="grove-toolbar"><label>Find your art<input id="groveSearch" type="search" placeholder="Search name, number or collection" /></label><label>NFTree rarity<select id="groveRarity"><option value="">All rarities</option><option value="common">Common</option><option value="rare">Rare</option><option value="epic">Epic</option><option value="legendary">Legendary</option><option value="mythic">Mythic</option><option value="one of one">One of One</option></select></label></div>
+          <div id="groveFeatured" hidden></div>
+          <div class="grove-section-heading"><div><p class="grove-eyebrow">ROOTED IN YOUR COLLECTION</p><h2>Your NFTrees</h2></div><span id="groveTreeCount"></span></div>
+          <div id="groveTrees" class="grove-grid grove-trees"></div><p id="groveTreesEmpty" class="grove-empty" hidden></p>
+          <section class="grove-rest" aria-labelledby="groveOtherTitle"><div class="grove-section-heading"><div><p class="grove-eyebrow">BEYOND THE GROVE</p><h2 id="groveOtherTitle">More from your wallet</h2></div><span id="groveOtherCount"></span></div>
+            <div class="grove-toolbar"><label>Collection<select id="groveCollection"><option value="">All collections</option></select></label><details id="groveManage" hidden><summary>Choose collections to display</summary><p>Saved in this browser for this wallet.</p><div id="groveCollectionChoices"></div></details></div>
+            <div id="groveOthers" class="grove-grid grove-others"></div><p id="groveOthersEmpty" class="grove-empty" hidden>No other artwork matches your selection.</p>
+          </section><button id="groveMore" class="button button-secondary" type="button" hidden>Show more artwork</button>
+          <p class="grove-footnote">Artwork with supported image metadata is shown. NFTs held in supported Sui kiosks are included; items deposited in other apps may not appear.</p>
+        </div>
+        <dialog id="groveDetail" aria-labelledby="groveDetailTitle"><button id="groveClose" type="button" aria-label="Close artwork">×</button><div id="groveDetailArt"></div><div class="grove-detail-copy"><p id="groveDetailMeta" class="grove-eyebrow"></p><h2 id="groveDetailTitle"></h2><p id="groveDescription"></p><div class="grove-actions"><button id="groveFeature" class="button button-primary" type="button">Feature this NFTree</button><a id="groveExplorer" class="button button-secondary" target="_blank" rel="noopener noreferrer">View on Sui ↗</a></div><div id="groveHolderLinks" class="grove-actions"><a href="https://treedrop.xyz" target="_blank" rel="noopener noreferrer">Check rewards ↗</a><a href="/battle/">Garden Battles ↗</a></div></div></dialog>
+      </section>
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
           <div class="hero-panel-logo">
@@ -64,6 +89,7 @@
             Mint an NFTree from the sales pool right now, or preview listed NFTrees before buying on TradePort.
           </p>
           <div class="hero-actions" aria-label="Primary actions">
+            <a class="button button-secondary" href="/grove">My Grove — view your NFTs</a>
             <a class="button button-primary" id="heroMintNowButton" href="/mint#mint" data-mint-route-link>
               <span aria-hidden="true">
                 <svg viewBox="0 0 20 20">

@@ -1,0 +1,73 @@
+/* My Grove is a wallet gallery, separate from the storefront on the shared shell. */
+#myGrove { display:none; }
+.grove-route #myGrove { display:block; }
+.grove-route main > :not(#myGrove) { display:none; }
+.grove-route .wallet-picker-status,.grove-route .mint-contract-status { display:none; }
+.grove-route .site-nav a[href="/grove"] { color:#ead49b; border-bottom:1px solid #a38b52; }
+.grove-route body { background:radial-gradient(ellipse at 50% 0%,#143d2a66,transparent 55%),#080f0d; }
+.grove-route main { max-width:1440px; margin:auto; padding:36px clamp(16px,4vw,64px) 70px; }
+.grove [hidden] { display:none!important; }
+.grove { color:#e9eee6; }
+.grove-intro { text-align:center; padding:48px 12px 36px; border-bottom:1px solid #b29a6029; }
+.grove-eyebrow { font-size:11px; font-weight:700; letter-spacing:.19em; color:#baa878; }
+.grove h1 { font-family:Georgia,serif; font-size:clamp(58px,8vw,104px); font-weight:400; margin:12px 0; line-height:1.1; color:#f2efdf; }
+.grove h1 em { color:#d9c38d; font-weight:400; }
+.grove-subtitle { font-size:20px; color:#bdc9b9; }
+#groveOwner,.grove-footnote,#groveStatus { font-size:13px; color:#a4b2a2; line-height:1.7; }
+#groveStatus { max-width:620px; margin:22px auto 0; }
+#groveWarning { color:#efd39c; padding:12px; border:1px solid #8e7744; border-radius:10px; }
+.grove-actions { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:24px; }
+.grove-intro .grove-actions { justify-content:center; }
+.grove .button { min-height:44px; }
+.grove .button-primary { background:#d8c18a; color:#142016; border:1px solid #e6d3a4; }
+.grove .button-secondary { background:#ffffff05; color:#d0d8cb; border:1px solid #67775b66; }
+.grove-toolbar { display:flex; align-items:end; flex-wrap:wrap; gap:16px; margin:28px 0; }
+.grove-toolbar label { display:flex; flex-direction:column; gap:8px; color:#a7b8a3; font-size:12px; }
+.grove input[type=search],.grove select { min-height:44px; padding:11px 14px; border:1px solid #485b40; border-radius:8px; background:#101b15; color:#e4eadd; font:inherit; }
+#groveSearch { width:min(360px,78vw); }
+.grove-section-heading { display:flex; justify-content:space-between; align-items:end; gap:15px; margin:38px 0 24px; }
+.grove h2 { font-family:Georgia,serif; font-size:32px; font-weight:400; color:#eae7d7; margin:8px 0 0; }
+.grove-section-heading > span { color:#9aad92; font-size:12px; white-space:nowrap; }
+.grove-grid { display:grid; gap:30px; }
+.grove-trees { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.grove-others { grid-template-columns:repeat(5,minmax(0,1fr)); gap:18px; }
+.grove-card { display:block; padding:0; border:0; background:transparent; color:inherit; text-align:left; min-width:0; cursor:pointer; font:inherit; }
+.grove-art { position:relative; display:flex; justify-content:center; align-items:center; aspect-ratio:1; background:#0a110d; overflow:hidden; }
+.grove-tree .grove-art { border:8px solid #7e6840; outline:1px solid #d2b67988; outline-offset:2px; box-shadow:inset 0 0 0 3px #e6d39e,0 12px 32px #0007; padding:12px; background:linear-gradient(135deg,#243226,#111a13); }
+.grove-art img { width:100%; height:100%; min-height:0; object-fit:contain; position:relative; z-index:1; }
+.grove-art-fallback { position:absolute; padding:20px; text-align:center; color:#9baf93; font-size:13px; }
+.grove-other .grove-art { border:1px solid #43553b; padding:7px; border-radius:6px; }
+.grove-card:hover .grove-art { outline:2px solid #d4c08d; outline-offset:3px; }
+.grove-card:focus-visible,.grove button:focus-visible,.grove a:focus-visible,.grove input:focus-visible,.grove select:focus-visible,.grove summary:focus-visible { outline:3px solid #e6ce92; outline-offset:5px; }
+.grove-caption { padding:18px 2px 10px; overflow-wrap:anywhere; }
+.grove-caption strong { display:block; font-size:16px; font-weight:500; }
+.grove-caption span { display:block; margin-top:5px; color:#a7b398; font-size:12px; }
+.grove-badge { display:inline-block; margin:9px 5px 0 0; padding:4px 7px; background:#d4bb7710; border:1px solid #a38b5244; border-radius:4px; font-size:10px; color:#d9c68e; }
+.grove-rest { border-top:1px solid #b29a6029; margin-top:56px; }
+.grove-empty { padding:32px; background:#ffffff03; border:1px dashed #516547; color:#b4c0aa; line-height:1.7; border-radius:10px; }
+#groveFeatured { max-width:650px; margin:45px auto 65px; text-align:center; }
+#groveFeatured .grove-card { width:100%; }
+#groveMore { display:block; margin:32px auto; }
+.grove-footnote { text-align:center; margin-top:40px; }
+#groveManage { max-width:100%; color:#bdc8b2; font-size:13px; }
+#groveManage summary { cursor:pointer; padding:12px 0; }
+#groveCollectionChoices { display:flex; flex-wrap:wrap; gap:14px; margin:12px 0; }
+#groveCollectionChoices label { display:flex; flex-direction:row; align-items:center; overflow-wrap:anywhere; }
+#groveDetail { background:#101a13; color:#dce5d5; border:1px solid #9d8854; border-radius:14px; padding:26px; width:min(900px,94vw); max-height:92dvh; overflow:auto; }
+#groveDetail::backdrop { background:#020705e8; backdrop-filter:blur(8px); }
+#groveDetailArt .grove-art { height:min(58dvh,650px); aspect-ratio:auto; }
+#groveClose { position:sticky; top:0; margin-left:auto; display:block; width:44px; height:44px; border:1px solid #687851; border-radius:50%; color:#fff; background:#1c2b1e; font-size:28px; z-index:3; cursor:pointer; }
+.grove-detail-copy { padding:15px 0; overflow-wrap:anywhere; }
+#groveDescription { color:#b3c3a9; line-height:1.7; }
+#groveHolderLinks a { color:#ddcc98; }
+@media(max-width:1000px) { .grove-trees { grid-template-columns:repeat(2,minmax(0,1fr)); }.grove-others { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:600px) { .grove-intro { padding:24px 0; }.grove-trees { grid-template-columns:1fr; gap:24px; }.grove-others { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }.grove h2 { font-size:26px; }.grove-section-heading { align-items:start; }.grove-tree .grove-art { border-width:6px; }.grove-toolbar { align-items:stretch; }.grove-caption strong { font-size:14px; } }
+.grove-route body::before,.grove-route body::after { display:none; }
+.grove h1 { text-transform:none; text-shadow:none; letter-spacing:-.04em; }
+.grove-route .site-header { background:#0c1912f5; border-color:#69774b66; }
+.grove-route .skip-link:not(:focus) { visibility:hidden; }
+@media(prefers-reduced-motion:reduce) { .grove-route { scroll-behavior:auto; } }
+@media(max-width:980px) {
+  .site-nav:has(.grove-nav-link) { display:flex; flex-wrap:wrap; gap:16px; justify-content:flex-start; }
+  .site-nav:has(.grove-nav-link) a:not([href="/#nfts"]):not(.grove-nav-link) { display:none; }
+}

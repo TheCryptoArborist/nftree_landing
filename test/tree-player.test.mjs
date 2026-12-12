@@ -25,3 +25,20 @@ test('only expose opted-in, verified, display-only identity',()=>{
  assert.deepEqual(playerIdentity({...m,player:true}),{owner:m.owner,nickname:'Ash',avatar:'',founding:true,suinsName:null,rarity:'Epic'});
  assert.equal(playerIdentity({...m,player:true,nameStatus:'verified'}).suinsName,'oak.sui');
 });
+test('public attribution is signed independently of the personal setting',async()=>{
+ const key=Ed25519Keypair.generate(),owner=key.toSuiAddress();
+ const profile={owner,nickname:'Ash',avatar:'',revision:1,action:'publish',issuedAt:Date.now(),player:true};
+ const opts={verify:(msg,sig,address)=>isValidPersonalMessageSignature(msg,sig,{address}),save:async(...args)=>({standings:args[6]})};
+ const sign=async body=>({...body,signature:(await key.signPersonalMessage(new TextEncoder().encode(memberMessage(body)))).signature});
+ assert.equal(playerIdentity(profile,true),null);
+ assert.equal((await saveMember({...await sign(profile),standings:true},opts))[0],403);
+ for(const standings of [true,false]){
+  const req=await sign({...profile,player:false,standings});
+  assert.deepEqual(await saveMember(req,opts),[200,{standings}]);
+  assert.equal((await saveMember({...req,standings:!standings},opts))[0],403);
+  assert.equal(playerIdentity(req),null);
+  assert.equal(!!playerIdentity(req,true),standings);
+ }
+ assert.throws(()=>memberMessage({...profile,standings:'true'}));
+ assert.deepEqual(await saveMember(await sign({...profile,nickname:'',player:undefined,action:'leave'}),opts),[200,{standings:false}]);
+});

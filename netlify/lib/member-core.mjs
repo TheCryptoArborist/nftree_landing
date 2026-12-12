@@ -50,5 +50,5 @@ export async function saveMember(body,{verify,art,save,now=Date.now()}) {
 export function playerIdentity(member,publicBoard=false){
  if((publicBoard?member?.standings:member?.player)!==true)return null;
  const {owner,nickname,avatar,founding}=member;
- return {owner,nickname,avatar,founding,suinsName:member.nameStatus==='verified'?member.suinsName:null,rarity:member.highlight?.rarity||null};
+ return {owner,nickname,avatar:avatar||member.highlight?.id||member.featured?.[0]?.id||'',founding,suinsName:member.nameStatus==='verified'?member.suinsName:null,rarity:member.highlight?.rarity||null};
 }

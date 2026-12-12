@@ -1,3 +1,4 @@
+import {memberAvatar} from './tree-avatar.js';
 // Display only. The calling game remains responsible for access and records.
 const isId=value=>typeof value==='string'&&/^0x[0-9a-f]{64}$/.test(value);
 export function showPlayer(host,wallet){
@@ -32,13 +33,7 @@ export function showPlayer(host,wallet){
    const labels=[m.founding?'Founding Member':'TREE Member',m.rarity&&m.rarity+' collector',m.suinsName&&'✓ '+m.suinsName];
    copy.append(title,labels.filter(Boolean).join(' · '));copy.style.minWidth='0';
    link.replaceChildren(copy);
-   if(isId(m.avatar)){
-    const photo=new Image(48,48);photo.alt='';photo.referrerPolicy='no-referrer';
-    photo.style.cssText='flex:none;width:48px;height:48px;object-fit:contain;border-radius:10px';
-    photo.onerror=()=>photo.remove();
-    photo.src='https://nftree.net/api/nftree-artwork?id='+m.avatar;
-    link.prepend(photo);
-   }
+   link.prepend(memberAvatar(m,48));
   }catch{/* Keep the community link when identity is offline. */}
   finally{clearTimeout(timer)}
  }

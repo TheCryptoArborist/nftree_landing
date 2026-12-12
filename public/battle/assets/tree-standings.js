@@ -1,3 +1,4 @@
+import {memberAvatar} from './tree-avatar.js';
 // One lookup per full address even when podium, table and mobile cards coexist.
 const rows=new Map();
 let pending,interval,version=0;
@@ -16,13 +17,7 @@ function paint(host,member){
  title.textContent=member.nickname+' ↗';
  text.append(title,[member.founding?'Founding Member':'TREE Member',member.rarity&&member.rarity+' collector'].filter(Boolean).join(' · '));
  link.append(text);
- if(isId(member.avatar)){
-  const image=new Image(36,36);
-  image.alt='';image.loading='lazy';image.onerror=()=>image.remove();
-  image.style.cssText='border-radius:6px;object-fit:contain;flex:none';
-  image.src='/api/nftree-artwork?id='+member.avatar;
-  link.prepend(image);
- }
+ link.prepend(memberAvatar(member,36));
  host.append(link);
 }
 async function query(params){

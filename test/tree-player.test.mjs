@@ -42,3 +42,12 @@ test('public attribution is signed independently of the personal setting',async(
  assert.throws(()=>memberMessage({...profile,standings:'true'}));
  assert.deepEqual(await saveMember(await sign({...profile,nickname:'',player:undefined,action:'leave'}),opts),[200,{standings:false}]);
 });
+
+test('automatic player art respects owner choice and independent sharing settings',()=>{
+ const m={player:true,highlight:{id:'rare'},featured:[{id:'first'}]};
+ assert.equal(playerIdentity(m).avatar,'rare');
+ assert.equal(playerIdentity(m,true),null);
+ assert.equal(playerIdentity({...m,standings:true,avatar:'chosen'},true).avatar,'chosen');
+ assert.equal(playerIdentity({...m,highlight:null}).avatar,'first');
+ assert.equal(playerIdentity({player:true}).avatar,'');
+});

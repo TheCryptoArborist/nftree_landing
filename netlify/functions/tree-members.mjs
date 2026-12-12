@@ -1,3 +1,4 @@
+import {gameActivity} from '../lib/community-activity.mjs';
 import {showcase} from '../lib/member-showcase.mjs';
 import {holderName} from '../../scripts/holders/names.mjs';
 import {getDatabase} from '@netlify/database';
@@ -14,11 +15,11 @@ async function art(owner){
  const {items}=await loadGrove(client,owner,AbortSignal.timeout(18000));
  return items.filter(item=>item.nftree).map(({id,name})=>({id,name}));
 }
-async function save(owner,nickname,avatar,revision,arcade,player,standings){
+async function save(owner,nickname,avatar,revision,arcade,player,standings,activity){
  const db=getDatabase();
  const rows=revision===0
-  ?await db.sql`INSERT INTO tree_members(owner,nickname,avatar,arcade,player,standings) VALUES(${owner},${nickname},${avatar},${JSON.stringify(arcade||[])}::jsonb,${player??false},${standings??false}) ON CONFLICT DO NOTHING RETURNING revision`
-  :await db.sql`UPDATE tree_members SET standings=COALESCE(${standings??null}::boolean,standings),player=COALESCE(${player??null}::boolean,player),nickname=${nickname},avatar=${avatar},arcade=COALESCE(${arcade===undefined?null:JSON.stringify(arcade)}::jsonb,arcade),revision=revision+1 WHERE owner=${owner} AND revision=${revision} RETURNING revision`;
+  ?await db.sql`INSERT INTO tree_members(owner,nickname,avatar,arcade,player,standings,activity) VALUES(${owner},${nickname},${avatar},${JSON.stringify(arcade||[])}::jsonb,${player??false},${standings??false},${activity??false}) ON CONFLICT DO NOTHING RETURNING revision`
+  :await db.sql`UPDATE tree_members SET activity=COALESCE(${activity??null}::boolean,activity),standings=COALESCE(${standings??null}::boolean,standings),player=COALESCE(${player??null}::boolean,player),nickname=${nickname},avatar=${avatar},arcade=COALESCE(${arcade===undefined?null:JSON.stringify(arcade)}::jsonb,arcade),revision=revision+1 WHERE owner=${owner} AND revision=${revision} RETURNING revision`;
  return rows[0];
 }
 export default async request=>{
@@ -36,6 +37,7 @@ export default async request=>{
   if(owner!==null&&!isAddress(owner))return reply(400,{error:'Invalid wallet.'});
   if(owner && url.searchParams.has('art'))return reply(200,{art:await art(owner)});
   const db=getDatabase();
+  if(!owner&&url.searchParams.has('activity'))return reply(200,await gameActivity(db));
   if(!owner&&url.searchParams.has('board')){
    const wallets=url.searchParams.get('board').split(',');
    if(wallets.length>25||!wallets.every(isAddress))return reply(400,{error:'Invalid leaderboard wallets.'});
@@ -43,7 +45,7 @@ export default async request=>{
    return reply(200,{enabled:rows.map(row=>row.owner)});
   }
   if(owner){
-   const [row]=await db.sql`SELECT nickname,avatar,arcade,player,standings,revision,join_order<=100 AS founding FROM tree_members WHERE owner=${owner}`;
+   const [row]=await db.sql`SELECT nickname,avatar,arcade,player,standings,activity,revision,join_order<=100 AS founding FROM tree_members WHERE owner=${owner}`;
    const board=url.searchParams.has('board');
    if(board&&(!row?.nickname||!row.standings))return reply(200,{boardMember:null});
    const game=board||url.searchParams.has('player');
@@ -58,7 +60,7 @@ export default async request=>{
     detailed?holderName(client,owner,AbortSignal.timeout(5000)):null
    ]);
    const avatar=scan?.items.some(i=>i.nftree&&i.id===row.avatar)?row.avatar:'';
-   const member={owner,nickname:row.nickname,avatar,holder,player:row.player,standings:row.standings,arcade:row.arcade,founding:row.founding};
+   const member={owner,nickname:row.nickname,avatar,holder,player:row.player,standings:row.standings,activity:row.activity,arcade:row.arcade,founding:row.founding};
    if(detailed)Object.assign(member,showcase(scan,collector,avatar),identity);
    if(board)return reply(200,{boardMember:playerIdentity(member,true)});
    if(game)return reply(200,{member:playerIdentity(member)});
@@ -67,12 +69,12 @@ export default async request=>{
   const after=url.searchParams.get('after')||'';
   if(after&&!isAddress(after))return reply(400,{error:'Invalid cursor.'});
   const rows=await db.sql`SELECT owner,nickname,avatar,join_order<=100 AS founding FROM tree_members WHERE nickname IS NOT NULL AND owner>${after} ORDER BY owner LIMIT 101`;
-  const latest=after?undefined:await db.sql`SELECT owner FROM tree_members
+  const latest=after?undefined:await db.sql`SELECT owner,joined_on::text AS day FROM tree_members
     WHERE nickname IS NOT NULL AND (join_order>0 OR
       (SELECT count(*) FROM tree_members WHERE join_order=0)=1)
     ORDER BY join_order DESC LIMIT 4`;
   const milestone=after?undefined:(await db.sql`SELECT least(registrations,100) AS progress FROM tree_registration_count WHERE singleton`)[0]?.progress;
-  return reply(200,{milestone,latest:latest?.map(r=>r.owner),members:rows.slice(0,100),next:rows.length>100?rows[99].owner:null});
+  return reply(200,{milestone,joins:latest,latest:latest?.map(r=>r.owner),members:rows.slice(0,100),next:rows.length>100?rows[99].owner:null});
  }catch(e){
   if(e.code==='23505')return reply(409,{error:'That name is already in use.'});
   if(e instanceof SyntaxError)return reply(400,{error:'Invalid request.'});

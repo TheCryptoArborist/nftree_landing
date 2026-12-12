@@ -21,6 +21,12 @@ async function load(){
    link.append(heading,previews,el('span','View collection →','holder-open'));return link;
   });
   $('holdersList').replaceChildren(...cards);
+  cards.forEach((card,index)=>{
+   fetch('/.netlify/functions/tree-members?owner='+data.holders[index].owner+'&brief=1')
+    .then(r=>r.ok?r.json():null).then(data=>{
+     if(data?.member)card.querySelector('.holder-identity').append(el('small','TREE member · '+data.member.nickname,'grove-community'));
+    }).catch(()=>{});
+  });
   // Keep the rankings available even if SuiNS is offline.
   fetch('/.netlify/functions/tree-community').then(r=>r.ok?r.json():null).then(directory=>{
    if(!directory)return;

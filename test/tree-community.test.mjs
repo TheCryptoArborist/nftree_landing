@@ -9,3 +9,12 @@ test('checks current destinations, hides stale wallet mappings and requires a li
  assert.equal(result.open,false);
  assert.deepEqual(result.members,[{name:'old@treeonsui'},{name:'current@treeonsui',address}]);
 });
+
+test('an enabled community must point to its current unexpired registration',async()=>{
+ const chain={core:{getObject:async()=>({object:{json:{name:'treeonsui.sui',faucet_enabled:true,linked_domain_id:'old'}}})}};
+ const get=async()=>Response.json({data:[],pagination:{hasNextPage:false}});
+ const check=async(nftId,expirationTimestampMs)=>(await directory(chain,get,undefined,{getNameRecord:async()=>({nftId,expirationTimestampMs})})).open;
+ assert.equal(await check('new',Date.now()+10000),false);
+ assert.equal(await check('old',1),false);
+ assert.equal(await check('old',Date.now()+10000),true);
+});

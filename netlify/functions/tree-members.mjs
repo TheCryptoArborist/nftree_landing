@@ -1,0 +1,56 @@
+import {getDatabase} from '@netlify/database';
+import {SuiGrpcClient} from '@mysten/sui/grpc';
+import {isValidPersonalMessageSignature} from '@mysten/sui/verify';
+import {saveMember} from '../lib/member-core.mjs';
+import {isAddress} from '../../public/collector-protocol.js';
+import {loadGrove} from './grove-core.mjs';
+const client=new SuiGrpcClient({network:'mainnet',baseUrl:'https://fullnode.mainnet.sui.io:443'});
+const coinType='0x6c5a609f6d0288523ce4a6ed87d19ae127f62073ab75fd9b0b1c9b455d4895cf::tree::TREE';
+const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Cache-Control':'no-store'};
+const reply=(status,data)=>Response.json(data,{status,headers});
+async function art(owner){
+ const {items}=await loadGrove(client,owner,AbortSignal.timeout(18000));
+ return items.filter(item=>item.nftree).map(({id,name})=>({id,name}));
+}
+async function save(owner,nickname,avatar,revision){
+ const db=getDatabase();
+ const rows=revision===0
+  ?await db.sql`INSERT INTO tree_members(owner,nickname,avatar) VALUES(${owner},${nickname},${avatar}) ON CONFLICT DO NOTHING RETURNING revision`
+  :await db.sql`UPDATE tree_members SET nickname=${nickname},avatar=${avatar},revision=revision+1 WHERE owner=${owner} AND revision=${revision} RETURNING revision`;
+ return rows[0];
+}
+export default async request=>{
+ if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
+ const url=new URL(request.url),owner=url.searchParams.get('owner');
+ try{
+  if(request.method==='POST'){
+   if(url.hostname!=='nftree.net'||request.headers.get('origin')!=='https://tree-token.xyz')return reply(403,{error:'Use the TREE community page.'});
+   const raw=await request.text();
+   if(raw.length>20000)return reply(413,{error:'Request too large.'});
+   const body=JSON.parse(raw);
+   return reply(...await saveMember(body,{art,save,verify:(message,signature,address)=>isValidPersonalMessageSignature(message,signature,{address,client}).catch(()=>false)}));
+  }
+  if(request.method!=='GET')return reply(405,{error:'Unsupported method.'});
+  if(owner!==null&&!isAddress(owner))return reply(400,{error:'Invalid wallet.'});
+  if(owner && url.searchParams.has('art'))return reply(200,{art:await art(owner)});
+  const db=getDatabase();
+  if(owner){
+   const [row]=await db.sql`SELECT nickname,avatar,revision FROM tree_members WHERE owner=${owner}`;
+   if(!row?.nickname)return reply(200,{revision:row?.revision||0,member:null});
+   if(url.searchParams.has('brief'))return reply(200,{member:{nickname:row.nickname}});
+   const [holder,avatar]=await Promise.all([
+    client.getBalance({owner,coinType,signal:AbortSignal.timeout(5000)}).then(x=>BigInt(x.balance.balance)>0n).catch(()=>null),
+    row.avatar?art(owner).then(items=>items.some(i=>i.id===row.avatar)?row.avatar:'').catch(()=>''):''
+   ]);
+   return reply(200,{revision:row.revision,member:{owner,nickname:row.nickname,avatar,holder}});
+  }
+  const after=url.searchParams.get('after')||'';
+  if(after&&!isAddress(after))return reply(400,{error:'Invalid cursor.'});
+  const rows=await db.sql`SELECT owner,nickname,avatar FROM tree_members WHERE nickname IS NOT NULL AND owner>${after} ORDER BY owner LIMIT 101`;
+  return reply(200,{members:rows.slice(0,100),next:rows.length>100?rows[99].owner:null});
+ }catch(e){
+  if(e.code==='23505')return reply(409,{error:'That name is already in use.'});
+  if(e instanceof SyntaxError)return reply(400,{error:'Invalid request.'});
+  return reply(503,{error:'Community service temporarily unavailable. Try again.'});
+ }
+};

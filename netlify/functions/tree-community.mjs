@@ -1,12 +1,18 @@
+import {SuinsClient} from '@mysten/suins';
 import { SuiGrpcClient } from '@mysten/sui/grpc';
 const client = new SuiGrpcClient({ network:'mainnet', baseUrl:'https://fullnode.mainnet.sui.io:443' });
 const community = '0xb84c1ae6317b16f2a72d269ad5caa5855f638aebcadfc9b6ae260026e14b6fa3';
 const api = 'https://suinscommunities-mainnet-blue-api.mystenlabs.com/communities/treeonsui.sui/members';
 const headers = {'Access-Control-Allow-Origin':'*'};
-export async function directory(chain, get, signal) {
+export async function directory(chain, get, signal, registry=new SuinsClient({client:chain,network:'mainnet'})) {
   const {object} = await chain.core.getObject({objectId:community,include:{json:true},signal});
   const config = object.json;
   if(config.name !== 'treeonsui.sui') throw Error('Community mismatch');
+  let open=false;
+  if(config.faucet_enabled && config.linked_domain_id){
+    const record=await registry.getNameRecord(config.name).catch(()=>null);
+    open=!!record && record.nftId===config.linked_domain_id && record.expirationTimestampMs>Date.now();
+  }
   const records = new Map();
   let page = 1;
   for (;;) {
@@ -31,7 +37,7 @@ export async function directory(chain, get, signal) {
       return {name};
     })));
   }
-  return {members,open: Boolean(config.faucet_enabled && config.linked_domain_id),checkedAt:new Date().toISOString()};
+  return {members,open,checkedAt:new Date().toISOString()};
 }
 export default async request=>{
   if(request.method!=='GET')return new Response(null,{status:405,headers});

@@ -26,7 +26,7 @@ async function load(){
    fetch('/.netlify/functions/tree-members?owner='+data.holders[index].owner+'&brief=1')
     .then(r=>r.ok?r.json():null).then(data=>{
      if(!data?.member)return;
-     const profile=el('a','TREE member · '+data.member.nickname,'grove-community');
+     const profile=el('a','TREE member · '+data.member.nickname+(data.member.founding?' · Founding Member':''),'grove-community');
      profile.href='https://tree-token.xyz/community/?member='+holderOwner;
      profile.setAttribute('aria-label','View TREE profile for '+data.member.nickname);
      const group=el('div','','holder-member');

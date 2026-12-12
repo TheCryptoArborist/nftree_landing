@@ -172,7 +172,7 @@ export async function setGroveWallet(address, force = false) {
       if(current!==sequence)return;
       if(member)community.href='https://tree-token.xyz/community/?member='+owner;
       community.hidden=!!shared && !member && !official;
-      community.textContent=[member?'TREE member · '+member.nickname:'',member?.holder?'TREE holder':'',official?'✓ '+official:''].filter(Boolean).join(' · ') || 'Join TREE Community →';
+      community.textContent=[member?'TREE member · '+member.nickname:'',member?.founding?'Founding Member':'',member?.holder?'TREE holder':'',official?'✓ '+official:''].filter(Boolean).join(' · ') || 'Join TREE Community →';
       if(member?.avatar){
         const photo=document.createElement('img');
         photo.src='/api/nftree-artwork?id='+member.avatar;

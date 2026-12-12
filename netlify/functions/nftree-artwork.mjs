@@ -23,7 +23,7 @@ export default async request=>{
    const limit=4*1024*1024;if(Number(response.headers.get('content-length'))>limit){await response.body?.cancel();continue;}
    const reader=response.body.getReader(),chunks=[];let size=0;
    while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();throw Error('Artwork too large');}chunks.push(value);}
-   return new Response(Buffer.concat(chunks),{headers:{'content-type':type,'x-nftree-rarity':rarityStyle(item.rarity)?.label||'','cache-control':'public,max-age=3600','x-content-type-options':'nosniff'}});
+   return new Response(Buffer.concat(chunks),{headers:{'access-control-allow-origin':'https://tree-token.xyz','content-type':type,'x-nftree-rarity':rarityStyle(item.rarity)?.label||'','cache-control':'public,max-age=3600','x-content-type-options':'nosniff'}});
   }
   return new Response('Artwork could not be downloaded. Try another NFTree.',{status:422});
  }catch{return new Response('Artwork download unavailable. Try again or choose another NFTree.',{status:503});}

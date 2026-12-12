@@ -1,3 +1,5 @@
+import {showcase} from '../lib/member-showcase.mjs';
+import {holderName} from '../../scripts/holders/names.mjs';
 import {getDatabase} from '@netlify/database';
 import {SuiGrpcClient} from '@mysten/sui/grpc';
 import {isValidPersonalMessageSignature} from '@mysten/sui/verify';
@@ -38,11 +40,17 @@ export default async request=>{
    const [row]=await db.sql`SELECT nickname,avatar,revision FROM tree_members WHERE owner=${owner}`;
    if(!row?.nickname)return reply(200,{revision:row?.revision||0,member:null});
    if(url.searchParams.has('brief'))return reply(200,{member:{nickname:row.nickname}});
-   const [holder,avatar]=await Promise.all([
+   const detailed=url.searchParams.has('profile');
+   const [holder,scan,collector,identity]=await Promise.all([
     client.getBalance({owner,coinType,signal:AbortSignal.timeout(5000)}).then(x=>BigInt(x.balance.balance)>0n).catch(()=>null),
-    row.avatar?art(owner).then(items=>items.some(i=>i.id===row.avatar)?row.avatar:'').catch(()=>''):''
+    row.avatar||detailed?loadGrove(client,owner,AbortSignal.timeout(18000)).catch(()=>null):null,
+    detailed?db.sql`SELECT profile FROM nftree_collector_profiles WHERE owner=${owner}`.then(rows=>rows[0]?.profile).catch(()=>null):null,
+    detailed?holderName(client,owner,AbortSignal.timeout(5000)):null
    ]);
-   return reply(200,{revision:row.revision,member:{owner,nickname:row.nickname,avatar,holder}});
+   const avatar=scan?.items.some(i=>i.nftree&&i.id===row.avatar)?row.avatar:'';
+   const member={owner,nickname:row.nickname,avatar,holder};
+   if(detailed)Object.assign(member,showcase(scan,collector,avatar),identity);
+   return reply(200,{revision:row.revision,member});
   }
   const after=url.searchParams.get('after')||'';
   if(after&&!isAddress(after))return reply(400,{error:'Invalid cursor.'});

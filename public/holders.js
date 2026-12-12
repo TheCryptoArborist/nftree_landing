@@ -22,9 +22,15 @@ async function load(){
   });
   $('holdersList').replaceChildren(...cards);
   cards.forEach((card,index)=>{
+   const holderOwner=data.holders[index].owner;
    fetch('/.netlify/functions/tree-members?owner='+data.holders[index].owner+'&brief=1')
     .then(r=>r.ok?r.json():null).then(data=>{
-     if(data?.member)card.querySelector('.holder-identity').append(el('small','TREE member · '+data.member.nickname,'grove-community'));
+     if(!data?.member)return;
+     const profile=el('a','TREE member · '+data.member.nickname,'grove-community');
+     profile.href='https://tree-token.xyz/community/?member='+holderOwner;
+     profile.setAttribute('aria-label','View TREE profile for '+data.member.nickname);
+     const group=el('div','','holder-member');
+     card.replaceWith(group);group.append(card,profile);
     }).catch(()=>{});
   });
   // Keep the rankings available even if SuiNS is offline.

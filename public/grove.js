@@ -163,14 +163,22 @@ export async function setGroveWallet(address, force = false) {
   $('groveConnect').hidden = !!shared || !!owner; $('groveShare').hidden = !owner; $('groveRefresh').hidden = !owner;
   $('groveContents').hidden = true; $('groveWarning').hidden = true;
   const community = $('groveCommunity');
+  community.href='https://tree-token.xyz/community/';
   community.hidden = !owner || !!shared;
   community.textContent = 'TREE Community →';
   if(owner){
     let member, official;
     const paint = ()=>{
       if(current!==sequence)return;
+      if(member)community.href='https://tree-token.xyz/community/?member='+owner;
       community.hidden=!!shared && !member && !official;
       community.textContent=[member?'TREE member · '+member.nickname:'',member?.holder?'TREE holder':'',official?'✓ '+official:''].filter(Boolean).join(' · ') || 'Join TREE Community →';
+      if(member?.avatar){
+        const photo=document.createElement('img');
+        photo.src='/api/nftree-artwork?id='+member.avatar;
+        photo.alt='';photo.width=photo.height=28;photo.style.cssText='border-radius:50%;vertical-align:middle;margin-right:6px';
+        photo.onerror=()=>photo.remove();community.prepend(photo);
+      }
     };
     const read=async path=>{
       const response=await fetch('/.netlify/functions/'+path,{signal:request.signal});

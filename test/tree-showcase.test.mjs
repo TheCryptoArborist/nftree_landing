@@ -9,3 +9,12 @@ test('member showcase excludes transferred and unrelated objects, deduplicates a
  assert.equal(view.partial,true);
  assert.equal(showcase(null,null,'').count,null);
 });
+test('highlight honors verified NFTree tiers independently of saved collector ordering',()=>{
+ const items=['Common','Epic','Legendary','mythic','One-of-One','unrecognized'].map((rarity,i)=>({rarity,nftree:true,id:String(i)}));
+ const view=()=>showcase({items,warnings:[]},{showcase:['0','1','2']},'2');
+ assert.equal(view().highlight.id,'4');
+ assert.equal(view().featured[0].id,'0');
+ items[4].nftree=false;
+ assert.equal(view().highlight.rarity,'Mythic');
+ assert.equal(showcase(null,null,'').highlight,null);
+});

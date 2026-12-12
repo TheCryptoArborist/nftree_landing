@@ -1154,9 +1154,9 @@ function updateMintButtons() {
     } else if (!readiness.ready) {
       trigger.textContent = readiness.message;
     } else if (signingState.displayConnected) {
-      trigger.textContent = `Buy an NFTree for ${priceLabel}`;
+      trigger.textContent = `Buy next NFTree for ${priceLabel}`;
     } else {
-      trigger.textContent = "Connect wallet to buy";
+      trigger.textContent = "Connect wallet for sales pool";
     }
   });
 }
@@ -1251,7 +1251,7 @@ function applyRestoredWalletConnection(stored, restored, source) {
   updateMintButtons();
   renderCompactWalletOptions();
   renderWalletModalOptions();
-  setWalletStatus(`Restored ${state.connectedWallet}: ${shortenAddress(state.connectedAddress)}. Press Buy an NFTree to submit a transaction.`, "ready");
+  setWalletStatus(`Restored ${state.connectedWallet}: ${shortenAddress(state.connectedAddress)}. Press Buy next NFTree to submit a transaction.`, "ready");
   elements.mintContractStatus.textContent = `Restored: ${shortenAddress(state.connectedAddress)}. Ready to buy. No transaction has been submitted.`;
   debugMint("Restored connected wallet from saved hint", {
     walletName: state.connectedWallet,
@@ -1532,8 +1532,8 @@ async function connectWallet(walletName) {
     subscribeToConnectedWallet();
     renderWalletState();
     refreshConnectedBalance();
-    setWalletStatus(`Connected to ${result.walletName}: ${shortenAddress(result.account)}. Press Buy an NFTree to submit a transaction.`, "ready");
-    setModalStatus(`Connected to ${shortenAddress(result.account)}. Close this picker and press Buy an NFTree when ready.`, "ready");
+    setWalletStatus(`Connected to ${result.walletName}: ${shortenAddress(result.account)}. Press Buy next NFTree to submit a transaction.`, "ready");
+    setModalStatus(`Connected to ${shortenAddress(result.account)}. Close this picker and press Buy next NFTree when ready.`, "ready");
     elements.mintContractStatus.textContent = `Connected: ${shortenAddress(result.account)}. Ready to buy. No transaction has been submitted.`;
     closeWalletPicker();
     debugMint("Wallet connected", {

@@ -95,7 +95,7 @@
           <div class="grove-viewer-header"><div aria-live="polite" aria-atomic="true"><p id="grovePosition"></p><h2 id="groveDetailTitle"></h2></div><button id="groveClose" type="button" aria-label="Close artwork viewer" autofocus>×</button></div>
           <div class="grove-viewer-stage"><div id="groveDetailArt"></div><button id="grovePrevious" class="grove-viewer-arrow" type="button" aria-label="Previous artwork">‹</button><button id="groveNext" class="grove-viewer-arrow" type="button" aria-label="Next artwork">›</button></div>
           <div class="grove-viewer-footer"><div id="artworkSocial" class="grove-social"><a id="artworkShareX" class="button button-secondary" target="_blank" rel="noopener noreferrer">Share on X</a><a id="artworkShareTelegram" class="button button-secondary" target="_blank" rel="noopener noreferrer">Share on Telegram</a><button id="artworkCopy" class="button button-secondary" type="button">Copy Link</button></div><p id="artworkShareStatus" role="status"></p><input id="artworkShareLink" aria-label="Artwork link" readonly hidden /><p class="grove-viewer-hint">Swipe artwork or use the arrows to browse · Esc to close</p>
-            <details id="groveDetails"><summary>Artwork details</summary><div class="grove-detail-copy"><p id="groveDetailMeta" class="grove-eyebrow"></p><p id="groveDescription"></p><dl id="groveTraits" class="grove-traits"></dl><p id="groveTraitsNote" class="grove-metadata-note"></p><p id="groveMarket"></p><p id="groveMarketNote" class="grove-metadata-note"></p><details><summary>Object ID</summary><code id="groveObjectId" class="grove-object-id"></code></details><p id="groveSendReason" hidden></p><div class="grove-actions"><button id="groveSend" class="button button-secondary" type="button" hidden>Send NFT</button><button id="groveArtworkCard" class="button button-secondary" type="button" hidden>Create artwork card</button><button id="groveFeature" class="button button-primary" type="button">Feature this NFTree</button><a id="groveTradeport" class="button button-secondary" target="_blank" rel="noopener noreferrer" hidden>View on TradePort ↗</a><a id="groveExplorer" class="button button-secondary" target="_blank" rel="noopener noreferrer">View on Sui ↗</a></div><div id="groveHolderLinks" class="grove-actions"><a href="https://treedrop.xyz" target="_blank" rel="noopener noreferrer">Check rewards ↗</a><a href="/battle/">Garden Battles ↗</a></div></div></details>
+            <details id="groveDetails"><summary>Artwork details</summary><div class="grove-detail-copy"><p id="groveDetailMeta" class="grove-eyebrow"></p><p id="groveDescription"></p><dl id="groveTraits" class="grove-traits"></dl><p id="groveTraitsNote" class="grove-metadata-note"></p><p id="groveMarket"></p><p id="groveMarketNote" class="grove-metadata-note"></p><details><summary>Object ID</summary><code id="groveObjectId" class="grove-object-id"></code></details><p id="groveSendReason" hidden></p><div class="grove-actions"><button id="groveSend" class="button button-secondary" type="button" hidden>Send NFT</button><button id="groveArtworkCard" class="button button-secondary" type="button" hidden>Create artwork card</button><button id="groveFeature" class="button button-primary" type="button">Feature this NFTree</button><a id="groveTradeport" class="button button-secondary" target="_blank" rel="noopener noreferrer" hidden>View on TradePort</a><a id="groveExplorer" class="button button-secondary" target="_blank" rel="noopener noreferrer">View on Sui ↗</a></div><div id="groveHolderLinks" class="grove-actions"><a href="https://treedrop.xyz" target="_blank" rel="noopener noreferrer">Check rewards ↗</a><a href="/battle/">Garden Battles ↗</a></div></div></details>
           </div>
         </dialog>
         <dialog id="nftreeSendDialog" class="collector-dialog" aria-labelledby="nftreeSendTitle"><h2 id="nftreeSendTitle">Send NFTree</h2><div id="nftreeSendArt" class="transfer-art"></div><p id="nftreeSendName"></p><p id="nftreeSendRarity"></p><form id="nftreeSendForm"><label>Recipient wallet address or SuiNS name<input id="nftreeSendRecipient" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="0x… or collector.sui" required maxlength="235" /></label><button id="nftreeSendReview" class="button button-secondary" type="submit">Review recipient</button></form><section id="nftreeSendReviewPanel" hidden><p>Sending on <strong>Sui mainnet</strong> to:</p><p id="nftreeSendRecipientName"></p><code id="nftreeSendAddress"></code><p>This transfer is irreversible. Check the full address. A SUI network gas fee applies; review it in your wallet.</p><label class="transfer-confirm"><input id="nftreeSendCheck" type="checkbox" /> I checked the recipient and understand this NFTree will leave my wallet.</label><button id="nftreeSendConfirm" class="button button-primary" type="button" disabled>Approve transfer in wallet</button></section><p id="nftreeSendStatus" role="status"></p><a id="nftreeSendReceipt" target="_blank" rel="noopener noreferrer" hidden>View transaction ↗</a><button id="nftreeSendClose" class="button button-secondary" type="button">Close</button></dialog>
@@ -129,7 +129,7 @@
           <h1 id="hero-title">Welcome to NFTree.net</h1>
           <p class="hero-pillars">COLLECT | GROW | BATTLE | PREDICT</p>
           <p class="hero-text">
-            Collect original NFTree artwork on Sui and play in the TREE Arcade. Buy the next available NFTree or pick a specific artwork on TradePort.
+            Collect original NFTree artwork on Sui and play in the TREE Arcade. Buy a surprise NFTree from the sales pool or choose the artwork you want on TradePort.
           </p>
           <div class="hero-actions" aria-label="Primary actions">
             <a class="button button-secondary" href="/grove">My NFTrees — view your NFTs</a>
@@ -140,19 +140,19 @@
                   <path d="M7 5a3 3 0 0 1 6 0" />
                 </svg>
               </span>
-              Buy an NFTree
+              Buy a surprise NFTree
             </a>
-            <a class="button button-secondary" href="#listingGrid">
+            <a class="button button-secondary" href="https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items" target="_blank" rel="noopener noreferrer">
               <span aria-hidden="true">
                 <svg viewBox="0 0 20 20">
                   <circle cx="9" cy="9" r="5" />
                   <path d="m13 13 4 4" />
                 </svg>
               </span>
-              Browse Listings
+              Choose your NFTree on TradePort
             </a>
             <a class="button button-primary mint-now-button" id="saleMintNowButton" href="#walletPicker" data-mint-trigger>
-              Connect wallet to buy
+              Connect wallet for sales pool
             </a>
           </div>
         </div>
@@ -195,10 +195,10 @@
 
         <div class="acquisition-grid" id="mint" aria-label="NFTree buying options">
           <article class="acquisition-card accent" id="mintFlow" tabindex="-1">
-            <span>Direct purchase</span>
+            <span>Sales pool · Surprise artwork</span>
             <h3>Buy the next available NFTree</h3>
             <p>
-              You receive the next available NFTree. This purchase is called a mint. Check the price and rarity mix before approving it in your wallet.
+              You cannot choose the artwork or rarity. Both are revealed after purchase. <a href="https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items" target="_blank" rel="noopener noreferrer" style="color:#ffe272;text-decoration:underline">Choose your artwork on TradePort</a>
             </p>
             <div class="sale-pool-summary" aria-label="NFTree mint inventory summary">
               <div>
@@ -214,7 +214,7 @@
                 <strong id="activePoolLabel">Loading</strong>
               </div>
             </div>
-            <button id="poolBuyButton" type="button" class="button button-primary mint-now-button" data-mint-trigger>Connect wallet to buy</button>
+            <button id="poolBuyButton" type="button" class="button button-primary mint-now-button" data-mint-trigger>Connect wallet for sales pool</button>
             <div class="sale-pool-grid sale-pool-rarity-grid" id="salePoolGrid" aria-label="Rarity breakdown across all NFTree sales inventory" aria-live="polite"></div>
             <p class="wallet-balance-summary" id="walletBalanceSummary" aria-live="polite" hidden></p>
           </article>
@@ -232,7 +232,7 @@
                 <strong id="floorPrice">Loading</strong>
               </div>
             </div>
-            <a class="button button-secondary" href="https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items" rel="noreferrer" target="_blank">Browse on TradePort</a>
+            <a class="button button-secondary" href="https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items" rel="noreferrer" target="_blank">Choose on TradePort</a>
           </aside>
         </div>
 

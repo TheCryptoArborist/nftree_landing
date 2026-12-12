@@ -1,6 +1,6 @@
 import {isAddress} from '../../public/collector-protocol.js';
 
-export function memberMessage({owner,nickname,avatar,revision,issuedAt,action,arcade}) {
+export function memberMessage({owner,nickname,avatar,revision,issuedAt,action,arcade,player}) {
   if(!isAddress(owner)||!Number.isSafeInteger(revision)||revision<0||!Number.isSafeInteger(issuedAt)) throw Error('Invalid profile request.');
   if(!['publish','leave'].includes(action))throw Error('Unknown action.');
   if(action==='publish'){
@@ -15,7 +15,11 @@ export function memberMessage({owner,nickname,avatar,revision,issuedAt,action,ar
       arcade.some(id=>typeof id!=='string'||!/^(seedling|sapling|deep-roots|full-canopy|arcade-passport)$/.test(id)))throw Error('Invalid Arcade selection.');
     fields.arcade=arcade;
   }
-  return ['TREE Community | tree-token.xyz',purpose,...(arcade!==undefined?['Public Arcade badges: '+(arcade.join(', ')||'none')]:[]),'No transaction or transfer is authorized.',JSON.stringify(fields)].join('\n');
+  if(player!==undefined){
+    if(action!=='publish'||typeof player!=='boolean')throw Error('Invalid player identity choice.');
+    fields.player=player;
+  }
+  return ['TREE Community | tree-token.xyz',purpose,...(arcade!==undefined?['Public Arcade badges: '+(arcade.join(', ')||'none')]:[]),...(player!==undefined?['Show TREE player identity in Garden Battles and Grove Chess: '+(player?'yes':'no')]:[]),'No transaction or transfer is authorized.',JSON.stringify(fields)].join('\n');
 }
 
 export async function saveMember(body,{verify,art,save,now=Date.now()}) {
@@ -25,6 +29,13 @@ export async function saveMember(body,{verify,art,save,now=Date.now()}) {
   if(Math.abs(now-issuedAt)>300000 || typeof signature!=='string'||signature.length>16384 ||
      !await verify(new TextEncoder().encode(message),signature,owner))return [403,{error:'Signature invalid or expired. Check your wallet and try again.'}];
   if(avatar && !(await art(owner)).some(item=>item.id===avatar))return [409,{error:'NFTree ownership could not be confirmed. Reload your artwork.'}];
-  const row=await save(owner,action==='leave'?null:nickname,avatar,revision,action==='leave'?[]:body.arcade);
+  const row=await save(owner,action==='leave'?null:nickname,avatar,revision,action==='leave'?[]:body.arcade,action==='leave'?false:body.player);
   return row?[200,row]:[409,{error:'Profile changed or name taken. Refresh and try another name.'}];
+}
+
+// No game history, balance, profile bio or personal badge choices in this projection.
+export function playerIdentity(member){
+ if(member?.player!==true)return null;
+ const {owner,nickname,avatar,founding}=member;
+ return {owner,nickname,avatar,founding,suinsName:member.nameStatus==='verified'?member.suinsName:null,rarity:member.highlight?.rarity||null};
 }

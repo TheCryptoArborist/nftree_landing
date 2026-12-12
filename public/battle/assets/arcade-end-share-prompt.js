@@ -13,7 +13,13 @@ export function mountEndSharePrompt(host,{gameId,runId,wallet,ready=false,score=
  const image=new Image();image.onload=()=>{if(active)render(image);};image.src=new URL(game.art,'https://tree-token.xyz').href;
  note.textContent=ready?'Preparing your saved-run share link…':'Save your mission result below to unlock sharing.';
  if(ready)receiptIdForRun(gameId,runId,wallet).then(id=>{if(!active)return;link.href=resultShareUrl(gameId,id);link.hidden=false;link.style.display='inline-flex';note.textContent='Open TREE Arcade to load and verify this result.';}).catch(()=>{if(active)note.textContent='Your share link could not load. Your saved result is safe; try again.';});
- return()=>{active=false;image.onload=null;host.replaceChildren();};
+ let clearPlayer;
+ if(ready && typeof wallet==='string' && ['garden-bot','pvp'].includes(gameId)){
+  import('./tree-player.js').then(({showPlayer})=>{
+   if(active)clearPlayer=showPlayer(box,wallet);
+  }).catch(()=>{});
+ }
+ return()=>{active=false;clearPlayer?.();image.onload=null;host.replaceChildren();};
 }
 export function EndSharePrompt({React,gameId,runId,wallet,ready,score=null,stage=null}){
  const ref=React.useRef(null);React.useEffect(()=>{if(ref.current)return mountEndSharePrompt(ref.current,{gameId,runId,wallet,ready,score,stage});},[gameId,runId,wallet,ready,score,stage]);return React.createElement('div',{ref});

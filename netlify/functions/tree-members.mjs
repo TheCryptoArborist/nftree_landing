@@ -3,7 +3,7 @@ import {holderName} from '../../scripts/holders/names.mjs';
 import {getDatabase} from '@netlify/database';
 import {SuiGrpcClient} from '@mysten/sui/grpc';
 import {isValidPersonalMessageSignature} from '@mysten/sui/verify';
-import {saveMember} from '../lib/member-core.mjs';
+import {saveMember,playerIdentity} from '../lib/member-core.mjs';
 import {isAddress} from '../../public/collector-protocol.js';
 import {loadGrove} from './grove-core.mjs';
 const client=new SuiGrpcClient({network:'mainnet',baseUrl:'https://fullnode.mainnet.sui.io:443'});
@@ -14,11 +14,11 @@ async function art(owner){
  const {items}=await loadGrove(client,owner,AbortSignal.timeout(18000));
  return items.filter(item=>item.nftree).map(({id,name})=>({id,name}));
 }
-async function save(owner,nickname,avatar,revision,arcade){
+async function save(owner,nickname,avatar,revision,arcade,player){
  const db=getDatabase();
  const rows=revision===0
-  ?await db.sql`INSERT INTO tree_members(owner,nickname,avatar,arcade) VALUES(${owner},${nickname},${avatar},${JSON.stringify(arcade||[])}::jsonb) ON CONFLICT DO NOTHING RETURNING revision`
-  :await db.sql`UPDATE tree_members SET nickname=${nickname},avatar=${avatar},arcade=COALESCE(${arcade===undefined?null:JSON.stringify(arcade)}::jsonb,arcade),revision=revision+1 WHERE owner=${owner} AND revision=${revision} RETURNING revision`;
+  ?await db.sql`INSERT INTO tree_members(owner,nickname,avatar,arcade,player) VALUES(${owner},${nickname},${avatar},${JSON.stringify(arcade||[])}::jsonb,${player??false}) ON CONFLICT DO NOTHING RETURNING revision`
+  :await db.sql`UPDATE tree_members SET player=COALESCE(${player??null}::boolean,player),nickname=${nickname},avatar=${avatar},arcade=COALESCE(${arcade===undefined?null:JSON.stringify(arcade)}::jsonb,arcade),revision=revision+1 WHERE owner=${owner} AND revision=${revision} RETURNING revision`;
  return rows[0];
 }
 export default async request=>{
@@ -37,19 +37,22 @@ export default async request=>{
   if(owner && url.searchParams.has('art'))return reply(200,{art:await art(owner)});
   const db=getDatabase();
   if(owner){
-   const [row]=await db.sql`SELECT nickname,avatar,arcade,revision,join_order<=100 AS founding FROM tree_members WHERE owner=${owner}`;
+   const [row]=await db.sql`SELECT nickname,avatar,arcade,player,revision,join_order<=100 AS founding FROM tree_members WHERE owner=${owner}`;
+   const game=url.searchParams.has('player');
+   if(game&&(!row?.nickname||!row.player))return reply(200,{member:null});
    if(!row?.nickname)return reply(200,{revision:row?.revision||0,member:null});
-   if(url.searchParams.has('brief'))return reply(200,{member:{nickname:row.nickname,founding:row.founding}});
-   const detailed=url.searchParams.has('profile');
+   if(!game&&url.searchParams.has('brief'))return reply(200,{member:{nickname:row.nickname,founding:row.founding}});
+   const detailed=game||url.searchParams.has('profile');
    const [holder,scan,collector,identity]=await Promise.all([
-    client.getBalance({owner,coinType,signal:AbortSignal.timeout(5000)}).then(x=>BigInt(x.balance.balance)>0n).catch(()=>null),
+    game?null:client.getBalance({owner,coinType,signal:AbortSignal.timeout(5000)}).then(x=>BigInt(x.balance.balance)>0n).catch(()=>null),
     row.avatar||detailed?loadGrove(client,owner,AbortSignal.timeout(18000)).catch(()=>null):null,
-    detailed?db.sql`SELECT profile FROM nftree_collector_profiles WHERE owner=${owner}`.then(rows=>rows[0]?.profile).catch(()=>null):null,
+    detailed&&!game?db.sql`SELECT profile FROM nftree_collector_profiles WHERE owner=${owner}`.then(rows=>rows[0]?.profile).catch(()=>null):null,
     detailed?holderName(client,owner,AbortSignal.timeout(5000)):null
    ]);
    const avatar=scan?.items.some(i=>i.nftree&&i.id===row.avatar)?row.avatar:'';
-   const member={owner,nickname:row.nickname,avatar,holder,arcade:row.arcade,founding:row.founding};
+   const member={owner,nickname:row.nickname,avatar,holder,player:row.player,arcade:row.arcade,founding:row.founding};
    if(detailed)Object.assign(member,showcase(scan,collector,avatar),identity);
+   if(game)return reply(200,{member:playerIdentity(member)});
    return reply(200,{revision:row.revision,member});
   }
   const after=url.searchParams.get('after')||'';

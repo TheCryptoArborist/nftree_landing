@@ -48,10 +48,10 @@
             Disconnect
           </button>
           <p class="wallet-picker-status" id="walletPickerStatus" aria-live="polite">
-            Choose wallet, then mint from the active pool.
+            Connect a wallet to buy an NFTree.
           </p>
           <p class="mint-contract-status" id="mintContractStatus" aria-live="polite">
-            Mint flow ready.
+            Shop ready.
           </p>
         </div>
       </div>
@@ -127,10 +127,9 @@
             <img src="/assets/thickquidity-token-logo.jpg" alt="Thickquidity token logo" />
           </div>
           <h1 id="hero-title">Welcome to NFTree.net</h1>
-          <p class="hero-pillars">MINT | GROW | BATTLE | PREDICT</p>
+          <p class="hero-pillars">COLLECT | GROW | BATTLE | PREDICT</p>
           <p class="hero-text">
-            The Sui NFT collection for minting, ownership, and TREE ecosystem game utility.
-            Mint an NFTree from the sales pool right now, or preview listed NFTrees before buying on TradePort.
+            Collect original NFTree artwork on Sui and play in the TREE Arcade. Buy the next available NFTree or pick a specific artwork on TradePort.
           </p>
           <div class="hero-actions" aria-label="Primary actions">
             <a class="button button-secondary" href="/grove">My NFTrees — view your NFTs</a>
@@ -141,7 +140,7 @@
                   <path d="M7 5a3 3 0 0 1 6 0" />
                 </svg>
               </span>
-              Open NFTree Shop
+              Buy an NFTree
             </a>
             <a class="button button-secondary" href="#listingGrid">
               <span aria-hidden="true">
@@ -153,7 +152,7 @@
               Browse Listings
             </a>
             <a class="button button-primary mint-now-button" id="saleMintNowButton" href="#walletPicker" data-mint-trigger>
-              Connect wallet to mint
+              Connect wallet to buy
             </a>
           </div>
         </div>
@@ -179,7 +178,7 @@
         <div class="section-heading">
           <div>
             <p class="microcopy">NFTREE SHOP</p>
-            <h2 id="shop-title">Mint or browse NFTrees</h2>
+            <h2 id="shop-title">Buy an NFTree</h2>
           </div>
           <div class="shop-actions">
             <button class="icon-button" id="refreshListings" type="button" aria-label="Refresh listings">
@@ -196,18 +195,18 @@
 
         <div class="acquisition-grid" id="mint" aria-label="NFTree buying options">
           <article class="acquisition-card accent" id="mintFlow" tabindex="-1">
-            <span>Sales pool mint</span>
-            <h3>Mint from the NFTree inventory</h3>
+            <span>Direct purchase</span>
+            <h3>Buy the next available NFTree</h3>
             <p>
-              Connect a wallet, review the live rarity mix, then mint the next available NFTree for 25 SUI.
+              You receive the next available NFTree. This purchase is called a mint. Check the price and rarity mix before approving it in your wallet.
             </p>
             <div class="sale-pool-summary" aria-label="NFTree mint inventory summary">
               <div>
-                <span>Available to mint</span>
+                <span>Available</span>
                 <strong id="mintPoolCount">Checking inventory</strong>
               </div>
               <div>
-                <span>Mint price</span>
+                <span>Price</span>
                 <strong id="mintPriceLabel">Loading</strong>
               </div>
               <div class="sale-pool-active-source" hidden>
@@ -220,7 +219,7 @@
           </article>
           <aside class="acquisition-card listing-path-card" aria-label="NFTree listing path">
             <span>Browse listed NFTrees</span>
-            <h3>Choose a visible NFTree on TradePort</h3>
+            <h3>Pick your artwork on TradePort</h3>
             <p>Use listings when you want to inspect artwork, number, rarity, and listed price before buying.</p>
             <div class="stats-grid compact listing-market-stats" aria-label="NFTree listing stats">
               <div class="stat-card">

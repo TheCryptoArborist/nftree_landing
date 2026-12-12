@@ -15,11 +15,11 @@ async function art(owner){
  const {items}=await loadGrove(client,owner,AbortSignal.timeout(18000));
  return items.filter(item=>item.nftree).map(({id,name})=>({id,name}));
 }
-async function save(owner,nickname,avatar,revision,arcade,player,standings,activity){
+async function save(owner,nickname,avatar,revision,arcade,player,standings,activity,showcaseMonth){
  const db=getDatabase();
  const rows=revision===0
-  ?await db.sql`INSERT INTO tree_members(owner,nickname,avatar,arcade,player,standings,activity) VALUES(${owner},${nickname},${avatar},${JSON.stringify(arcade||[])}::jsonb,${player??false},${standings??false},${activity??false}) ON CONFLICT DO NOTHING RETURNING revision`
-  :await db.sql`UPDATE tree_members SET activity=COALESCE(${activity??null}::boolean,activity),standings=COALESCE(${standings??null}::boolean,standings),player=COALESCE(${player??null}::boolean,player),nickname=${nickname},avatar=${avatar},arcade=COALESCE(${arcade===undefined?null:JSON.stringify(arcade)}::jsonb,arcade),revision=revision+1 WHERE owner=${owner} AND revision=${revision} RETURNING revision`;
+  ?await db.sql`INSERT INTO tree_members(owner,nickname,avatar,arcade,player,standings,activity,showcase_month) VALUES(${owner},${nickname},${avatar},${JSON.stringify(arcade||[])}::jsonb,${player??false},${standings??false},${activity??false},${showcaseMonth??''}) ON CONFLICT DO NOTHING RETURNING revision`
+  :await db.sql`UPDATE tree_members SET showcase_month=COALESCE(${showcaseMonth??null}::text,CASE WHEN avatar=${avatar} THEN showcase_month ELSE '' END),activity=COALESCE(${activity??null}::boolean,activity),standings=COALESCE(${standings??null}::boolean,standings),player=COALESCE(${player??null}::boolean,player),nickname=${nickname},avatar=${avatar},arcade=COALESCE(${arcade===undefined?null:JSON.stringify(arcade)}::jsonb,arcade),revision=revision+1 WHERE owner=${owner} AND revision=${revision} RETURNING revision`;
  return rows[0];
 }
 export default async request=>{
@@ -45,7 +45,7 @@ export default async request=>{
    return reply(200,{enabled:rows.map(row=>row.owner)});
   }
   if(owner){
-   const [row]=await db.sql`SELECT nickname,avatar,arcade,player,standings,activity,revision,join_order<=100 AS founding FROM tree_members WHERE owner=${owner}`;
+   const [row]=await db.sql`SELECT nickname,avatar,arcade,player,standings,activity,showcase_month,revision,join_order<=100 AS founding FROM tree_members WHERE owner=${owner}`;
    const board=url.searchParams.has('board');
    if(board&&(!row?.nickname||!row.standings))return reply(200,{boardMember:null});
    const game=board||url.searchParams.has('player');
@@ -60,7 +60,7 @@ export default async request=>{
     detailed?holderName(client,owner,AbortSignal.timeout(5000)):null
    ]);
    const avatar=scan?.items.some(i=>i.nftree&&i.id===row.avatar)?row.avatar:'';
-   const member={owner,nickname:row.nickname,avatar,holder,player:row.player,standings:row.standings,activity:row.activity,arcade:row.arcade,founding:row.founding};
+   const member={owner,nickname:row.nickname,avatar,holder,player:row.player,standings:row.standings,activity:row.activity,showcaseMonth:avatar?row.showcase_month:'',arcade:row.arcade,founding:row.founding};
    if(detailed)Object.assign(member,showcase(scan,collector,avatar),identity);
    if(board)return reply(200,{boardMember:playerIdentity(member,true)});
    if(game)return reply(200,{member:playerIdentity(member)});
@@ -68,7 +68,7 @@ export default async request=>{
   }
   const after=url.searchParams.get('after')||'';
   if(after&&!isAddress(after))return reply(400,{error:'Invalid cursor.'});
-  const rows=await db.sql`SELECT owner,nickname,avatar,join_order<=100 AS founding FROM tree_members WHERE nickname IS NOT NULL AND owner>${after} ORDER BY owner LIMIT 101`;
+  const rows=await db.sql`SELECT owner,nickname,avatar,showcase_month AS "showcaseMonth",join_order<=100 AS founding FROM tree_members WHERE nickname IS NOT NULL AND owner>${after} ORDER BY owner LIMIT 101`;
   const latest=after?undefined:await db.sql`SELECT owner,joined_on::text AS day FROM tree_members
     WHERE nickname IS NOT NULL AND (join_order>0 OR
       (SELECT count(*) FROM tree_members WHERE join_order=0)=1)

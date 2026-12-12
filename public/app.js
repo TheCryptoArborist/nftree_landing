@@ -20,8 +20,8 @@ const REFERRAL_NAMES = Object.freeze({
 });
 const MINT_MESSAGES = Object.freeze({
   walletDisconnected: "Wallet disconnected.",
-  connectBeforeMinting: "Connect a Sui wallet before minting.",
-  mintPreview25Sui: "You are about to mint 1 NFTree for 25 SUI.",
+  connectBeforeMinting: "Connect a Sui wallet before buying.",
+  mintPreview25Sui: "You are about to buy the next available NFTree for 25 SUI.",
   checkingBalance: "Checking SUI balance.",
   balanceUnavailable: "Could not confirm SUI balance. You may still try minting.",
   gasWarning: "You have 25 SUI, but may need extra SUI for gas.",
@@ -231,7 +231,7 @@ function mistBigInt(value) {
 }
 
 function mintPreviewMessage(priceLabel) {
-  return priceLabel === "25 SUI" ? MINT_MESSAGES.mintPreview25Sui : `You are about to mint 1 NFTree for ${priceLabel}.`;
+  return priceLabel === "25 SUI" ? MINT_MESSAGES.mintPreview25Sui : `You are about to buy the next available NFTree for ${priceLabel}.`;
 }
 
 function suiExplorerTxUrl(digest) {
@@ -1104,7 +1104,7 @@ function mintReadiness() {
   }
 
   if (!state.salePoolsLoaded) {
-    return { ready: false, state: "loading", message: "Sale pool inventory is still loading. Try the mint button again in a moment." };
+    return { ready: false, state: "loading", message: "Sale pool inventory is still loading. Try the buy button again in a moment." };
   }
 
   const pool = activeSalePool();
@@ -1117,7 +1117,7 @@ function mintReadiness() {
     return { ready: false, state: "sold-out", message: "NFTree sale pools are sold out right now." };
   }
 
-  return { ready: true, state: "ready", message: "Mint ready." };
+  return { ready: true, state: "ready", message: "Ready to buy." };
 }
 
 function updateMintButtons() {
@@ -1142,19 +1142,19 @@ function updateMintButtons() {
       : (disabled ? readiness.message : "");
 
     if (state.isMinting) {
-      trigger.textContent = "Minting...";
+      trigger.textContent = "Buying...";
     } else if (signingState.displayConnected && balanceState.balanceStatus === "loading") {
       trigger.textContent = "Checking SUI balance";
     } else if (signingState.displayConnected && balanceState.blockedByInsufficientFunds) {
-      trigger.textContent = "Insufficient SUI for mint";
+      trigger.textContent = "Insufficient SUI to buy";
     } else if (!readiness.ready && readiness.state === "loading") {
       trigger.textContent = "Checking sale pools";
     } else if (!readiness.ready) {
       trigger.textContent = readiness.message;
     } else if (signingState.displayConnected) {
-      trigger.textContent = `Mint NFTree for ${priceLabel}`;
+      trigger.textContent = `Buy an NFTree for ${priceLabel}`;
     } else {
-      trigger.textContent = "Connect wallet to mint";
+      trigger.textContent = "Connect wallet to buy";
     }
   });
 }
@@ -1221,7 +1221,7 @@ function updateWalletButton() {
   }
 
   if (state.isMinting) {
-    elements.walletConnectButton.textContent = "Minting...";
+    elements.walletConnectButton.textContent = "Buying...";
     elements.walletConnectButton.disabled = true;
     return;
   }
@@ -1249,8 +1249,8 @@ function applyRestoredWalletConnection(stored, restored, source) {
   updateMintButtons();
   renderCompactWalletOptions();
   renderWalletModalOptions();
-  setWalletStatus(`Restored ${state.connectedWallet}: ${shortenAddress(state.connectedAddress)}. Press Mint NFTree to submit a transaction.`, "ready");
-  elements.mintContractStatus.textContent = `Restored: ${shortenAddress(state.connectedAddress)}. Minting is ready but no transaction has been submitted.`;
+  setWalletStatus(`Restored ${state.connectedWallet}: ${shortenAddress(state.connectedAddress)}. Press Buy an NFTree to submit a transaction.`, "ready");
+  elements.mintContractStatus.textContent = `Restored: ${shortenAddress(state.connectedAddress)}. Ready to buy. No transaction has been submitted.`;
   debugMint("Restored connected wallet from saved hint", {
     walletName: state.connectedWallet,
     account: state.connectedAddress,
@@ -1345,7 +1345,7 @@ function setWallets(wallets) {
   if (!state.connectedAddress && !state.isRestoringWallet && !state.wallets.length) {
     setWalletStatus("No Sui wallet detected. Install or unlock a Sui wallet, then try again.", "error");
   } else if (!state.connectedAddress && !state.isRestoringWallet) {
-    setWalletStatus("Choose a Sui wallet before minting.");
+    setWalletStatus("Choose a Sui wallet before buying.");
   }
 
   renderWalletState();
@@ -1430,7 +1430,7 @@ function openWalletPicker(walletName = "") {
   renderWalletModalOptions();
 
   if (state.wallets.length) {
-    setModalStatus("Choose the Sui wallet to connect. Minting will not start until you press Mint after connecting.");
+    setModalStatus("Choose the Sui wallet to connect. Connecting does not purchase an NFTree.");
   }
 
   elements.walletPickerModal.hidden = false;
@@ -1441,7 +1441,7 @@ function openWalletPickerForMint() {
   openWalletPicker();
   setWalletStatus(MINT_MESSAGES.connectBeforeMinting, "error");
   if (state.wallets.length) {
-    setModalStatus(`${MINT_MESSAGES.connectBeforeMinting} Minting will not start until you press the mint button after connecting.`);
+    setModalStatus(`${MINT_MESSAGES.connectBeforeMinting} Connecting does not purchase an NFTree.`);
   }
 }
 
@@ -1530,9 +1530,9 @@ async function connectWallet(walletName) {
     subscribeToConnectedWallet();
     renderWalletState();
     refreshConnectedBalance();
-    setWalletStatus(`Connected to ${result.walletName}: ${shortenAddress(result.account)}. Press Mint NFTree to submit a transaction.`, "ready");
-    setModalStatus(`Connected to ${shortenAddress(result.account)}. Close this picker and press Mint NFTree when ready.`, "ready");
-    elements.mintContractStatus.textContent = `Connected: ${shortenAddress(result.account)}. Minting is ready but no transaction has been submitted.`;
+    setWalletStatus(`Connected to ${result.walletName}: ${shortenAddress(result.account)}. Press Buy an NFTree to submit a transaction.`, "ready");
+    setModalStatus(`Connected to ${shortenAddress(result.account)}. Close this picker and press Buy an NFTree when ready.`, "ready");
+    elements.mintContractStatus.textContent = `Connected: ${shortenAddress(result.account)}. Ready to buy. No transaction has been submitted.`;
     closeWalletPicker();
     debugMint("Wallet connected", {
       walletName: result.walletName,

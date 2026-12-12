@@ -417,6 +417,8 @@ function focusMintSection({ updateHash = false } = {}) {
 
   window.requestAnimationFrame(() => {
     focusTarget.focus({ preventScroll: true });
+    const header = document.querySelector(".site-header");
+    if (header) section.style.scrollMarginTop = Math.max(96, header.offsetHeight + 26) + "px";
     section.scrollIntoView({ behavior: "smooth", block: "start" });
     window.clearTimeout(mintRouteFocusTimeout);
     focusTarget.classList.remove("is-route-focused");
@@ -551,7 +553,7 @@ function renderSalePoolRarityInventory(pools, reportedTotal) {
             <span>${escapeHtml(rarity)}</span>
             <strong>${formatInteger(count)}</strong>
           </div>
-          <small>available to mint</small>
+          <small>available</small>
         </article>
       `;
     })

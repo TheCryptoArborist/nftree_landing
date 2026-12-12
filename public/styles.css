@@ -2176,3 +2176,10 @@ h1 {
     grid-template-columns: 1fr;
   }
 }
+
+#poolBuyButton { margin: 10px 0 14px; white-space: normal; }
+@media (max-width: 520px) {
+  .rarity-filters { flex-wrap: wrap; }
+  .site-header .top-wallet-strip { min-width: 0; }
+}
+@media (max-width: 360px) { .hero-copy h1 { font-size: 2rem; overflow-wrap: anywhere; } }

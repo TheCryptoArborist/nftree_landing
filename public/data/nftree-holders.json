@@ -1,7 +1,7 @@
 {
-  "snapshotTime": "2026-12-14T17:44:03.106Z",
-  "checkpoint": "355947411",
-  "generatedAt": "2026-12-14T17:44:34.820Z",
+  "snapshotTime": "2026-12-15T14:13:46.920Z",
+  "checkpoint": "356252122",
+  "generatedAt": "2026-12-15T14:14:08.913Z",
   "totalHolders": 46,
   "totalNFTrees": 1421,
   "excludedCount": 1287,
@@ -281,5 +281,5 @@
       "nameStatus": "none"
     }
   ],
-  "namesFetchedAt": "2026-12-14T17:44:35.497Z"
+  "namesFetchedAt": "2026-12-15T14:14:09.398Z"
 }

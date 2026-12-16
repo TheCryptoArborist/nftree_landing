@@ -10,9 +10,9 @@ import subprocess
 import tarfile
 import tempfile
 
-MARKER = "Verify NFTree primary Move suite d78748fa on the production builder"
+MARKER = "Verify NFTree inventory 67d7a643 on the production builder"
 SITE = "4d62f7a3-d5c0-4808-a01e-d00b6e232d88"
-TREE = "d78748fa8ad0920571fe2545f9626da4e00a9b4f"
+TREE = "67d7a6433a6d11e166c85ea4aeb76f65d86d2182"
 FRAMEWORK = "2177079a531428cdd05fc726d1fe539ea82ca34c"
 RELEASE = ("https://github.com/MystenLabs/sui/releases/download/"
            "testnet-v1.86.1/sui-testnet-v1.86.1-ubuntu-x86_64.tgz")
@@ -109,7 +109,7 @@ def main():
             dest.write_bytes(subprocess.check_output(["git", "show", "HEAD:contracts/primary/"+name]))
         source = (package / "tests/primary_tests.move").read_text()
         cases = set(re.findall(r"(?m)^#\[test(?:,.*)?\]\s*fun (\w+)\(", source))
-        require(len(cases) == 30, "Expected 30 distinct test declarations")
+        require(len(cases) == 44, "Expected 44 distinct test declarations")
         print("NFTree.net | Move package", TREE, "| preparing pinned CLI and framework", flush=True)
         cli = tools(tmp, env)
         lock = (package / "Move.lock").read_bytes()
@@ -123,10 +123,10 @@ def main():
         require(run.returncode == 0, "Move verification failed, exit "+str(run.returncode))
         require((package / "Move.lock").read_bytes() == lock, "Dependency lock changed")
         passed = re.findall(r"\[\s*PASS\s*\]\s+primary::primary_tests::(\w+)", log)
-        require(len(passed) == 30 and set(passed) == cases and
-                "Test result: OK. Total tests: 30; passed: 30; failed: 0" in log,
+        require(len(passed) == 44 and set(passed) == cases and
+                "Test result: OK. Total tests: 44; passed: 44; failed: 0" in log,
                 "Incomplete or unexpected test results")
-        print("NFTree.net | all 30 pinned Move tests passed in the isolated VM")
+        print("NFTree.net | all 44 pinned Move tests passed in the isolated VM")
 
 
 if __name__ == "__main__":

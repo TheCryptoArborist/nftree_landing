@@ -83,6 +83,29 @@ try {
   for (const file of migrations) await pool.query(await readFile(path+file,'utf8'));
   assert.equal((await pool.query('SELECT inet_server_addr() AS ip')).rows[0].ip,null);
   pass('Disposable PostgreSQL migrations on private socket');
+  {
+    const many=Array.from({length:209},()=>({...listings[0],listing:id(),item:id()}));
+    const rows=new Map(many.map(o=>[o.listing,{...objects[0],objectId:o.listing,
+      json:{...objects[0].json,item:{id:o.item}}}]));
+    const sizes=[];
+    let stale=false;
+    const paged={...client,getObjects:async({objectIds:[pin,...ids]})=>{
+      assert.equal(pin,config.marketId);
+      sizes.push(ids.length);
+      const current=stale && ids.includes(many.at(-1).listing)
+        ? {...market,json:{...market.json,generation:'2'}} : market;
+      return {objects:[current,...ids.map(x=>rows.get(x))]};
+    }};
+    const read=listings=>checkout.inventory(paged,{...config,listings});
+    assert.deepEqual((await read(many)).map(x=>x.id),many.map(x=>x.item));
+    assert.deepEqual(sizes,[49,49,49,49,13]);
+    pass('209 synthetic offers read in bounded pages');
+    await assert.rejects(read([...many,{...many[0],listing:id()}]),/Invalid manifest/);
+    pass('Duplicate original across pages rejected');
+    stale=true;
+    await assert.rejects(read(many),/Market unavailable/);
+    pass('Changed generation on last page blocks entire result');
+  }
   const registered=await signed(ref,'register');
   const {code}=registered.data.affiliate;
   await api(registered.verify,409);
@@ -167,6 +190,6 @@ try {
   const dashboard=(await signed(ref,'dashboard')).data;
   assert.deepEqual(dashboard.earnings,[{network:'sui:mainnet',asset:'0x2::sui::SUI',decimals:9,amount_atomic:'1000000000'}]);
   pass('Signed dashboard reports exactly one simulated SUI');
-  assert.equal(checks.length,17);
+  assert.equal(checks.length,20);
   console.log('NFTree.net checkout suite complete',checks.length);
 } finally {await pool.end()}

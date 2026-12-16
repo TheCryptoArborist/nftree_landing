@@ -30,12 +30,18 @@ const EStale: u64 = 7;
 
 public struct AdminCap has key { id: UID }
 public struct Approval has store, drop {
-    original: address, fixed: bool, evidence: address, valid_until: u64,
+    original: address, fixed: bool, evidence: address, valid_until: u64, generation: u64, sequence: u64,
 }
 
-// Release manifest. Intentionally empty until provenance, custody, price
-// class and an expiry are independently approved for each original.
-fun sealed_approvals(): vector<Approval> { vector[] }
+public struct InventoryIntent has drop {
+    domain: vector<u8>, market: ID, generation: u64, original: address,
+    fixed: bool, evidence: address, sequence: u64, issued: u64, valid_until: u64,
+}
+
+public struct InventoryDecision has copy, drop {
+    market: ID, generation: u64, original: address, fixed: bool, evidence: address,
+    sequence: u64, valid_until: u64, revoked: bool,
+}
 
 public struct Market has key {
     id: UID,
@@ -44,6 +50,7 @@ public struct Market has key {
     // One entry per original. Consumed sales remain recorded permanently.
     admitted: Table<ID, bool>,
     eligible: Table<ID, Approval>,
+    sequences: Table<ID, u64>,
     used: Table<address, bool>,
     authority: vector<u8>,
     verifier: vector<u8>,
@@ -87,18 +94,10 @@ fun init(ctx: &mut TxContext) {
 
 fun setup(accepted: vector<u8>, ctx: &mut TxContext) {
     transfer::transfer(AdminCap { id: object::new(ctx) }, ADMIN);
-    // The reviewed manifest is sealed at initialization. No runtime admin
-    // method can add IDs. Values distinguish fixed pools from priced originals.
-    let mut eligible: Table<ID, Approval> = table::new(ctx);
-    let mut approvals = sealed_approvals();
-    while (!approvals.is_empty()) {
-        let grant = approvals.pop_back();
-        assert!(grant.original != EXCLUDED_221 && grant.evidence != @0x0, EAdmitted);
-        eligible.add(object::id_from_address(grant.original), grant);
-    };
+    let eligible: Table<ID, Approval> = table::new(ctx);
     transfer::share_object(Market {
         id: object::new(ctx), accepted, paused: true,
-        admitted: table::new(ctx), eligible, used: table::new(ctx),
+        admitted: table::new(ctx), eligible, sequences: table::new(ctx), used: table::new(ctx),
         authority: vector[], verifier: vector[], generation: 0, confirmed: 0,
     });
 }
@@ -111,7 +110,7 @@ public fun fixture<T>(ctx: &mut TxContext) {
 #[test_only]
 public fun approve_fixture(market: &mut Market, id: ID, fixed: bool) {
     market.eligible.add(id, Approval {
-        original: id.to_address(), fixed, evidence: @0x1, valid_until: 60000,
+        original: id.to_address(), fixed, evidence: @0x1, valid_until: 60000, generation: market.generation, sequence: 0,
     });
 }
 
@@ -173,6 +172,63 @@ public fun confirm_keys(
     event::emit(Consent { market: object::id(market), generation, wallet });
 }
 
+public fun next_sequence(market: &Market, original: address): u64 {
+    let token = object::id_from_address(original);
+    if (market.sequences.contains(token)) *market.sequences.borrow(token) + 1 else 1
+}
+
+fun decision(market: &Market, grant: &Approval, revoked: bool) {
+    event::emit(InventoryDecision {
+        market: object::id(market), generation: grant.generation, original: grant.original,
+        fixed: grant.fixed, evidence: grant.evidence, sequence: grant.sequence,
+        valid_until: grant.valid_until, revoked,
+    });
+}
+
+/// Authorizes one admission only. No NFT or collection capability is an input.
+public fun approve_inventory(
+    _: &AdminCap, market: &mut Market, original: address, fixed: bool, evidence: address,
+    sequence: u64, issued: u64, valid_until: u64, signature: vector<u8>,
+    counter_signature: vector<u8>, clock: &Clock, ctx: &TxContext,
+) {
+    check_admin(ctx);
+    assert!(!market.paused, EPaused);
+    let token = object::id_from_address(original);
+    assert!(original != @0x0 && original != EXCLUDED_221 && evidence != @0x0
+        && !market.admitted.contains(token) && !market.eligible.contains(token), EAdmitted);
+    let now = clock.timestamp_ms();
+    assert!(issued <= now && now < valid_until && valid_until - issued <= 86400000
+        && sequence == next_sequence(market, original), EStale);
+    let generation = market.generation;
+    let bytes = bcs::to_bytes(&InventoryIntent {
+        domain: b"nftree.net/sui:mainnet/inventory/v1", market: object::id(market),
+        generation, original, fixed, evidence, sequence, issued, valid_until,
+    });
+    assert!(signature.length() == 64 && counter_signature.length() == 64
+        && ed25519::ed25519_verify(&signature, &market.authority, &bytes)
+        && ed25519::ed25519_verify(&counter_signature, &market.verifier, &bytes), EAdmin);
+    if (market.sequences.contains(token)) {
+        *market.sequences.borrow_mut(token) = sequence;
+    } else {
+        market.sequences.add(token, sequence);
+    };
+    let grant = Approval { original, fixed, evidence, valid_until, generation, sequence };
+    decision(market, &grant, false);
+    market.eligible.add(token, grant);
+}
+
+/// Also available when paused. A delayed revocation cannot remove a newer grant.
+public fun revoke_inventory(
+    _: &AdminCap, market: &mut Market, original: address, sequence: u64, ctx: &TxContext,
+) {
+    check_admin(ctx);
+    let token = object::id_from_address(original);
+    assert!(market.eligible.contains(token), EAdmitted);
+    let grant = market.eligible.remove(token);
+    assert!(grant.sequence == sequence, EStale);
+    decision(market, &grant, true);
+}
+
 fun validate_price(price: u64, fixed: bool) {
     // 200 MIST is the smallest increment supporting every exact split.
     assert!(price > 0 && price % 200 == 0 && (!fixed || price == FIXED), EPrice);
@@ -197,7 +253,7 @@ public fun list<T: key + store>(
     assert!(token.to_address() != EXCLUDED_221 && market.eligible.contains(token), EAdmitted);
     let grant = market.eligible.remove(token);
     assert!(grant.fixed == fixed && grant.original == token.to_address(), EAdmitted);
-    assert!(clock.timestamp_ms() < grant.valid_until, EStale);
+    assert!(market.generation == grant.generation && clock.timestamp_ms() < grant.valid_until, EStale);
     market.admitted.add(token, true);
     let listing = Listing { id: object::new(ctx), item, evidence: grant.evidence, price, fixed, revision: 0 };
     record(&listing, false);
@@ -221,7 +277,7 @@ public fun cancel<T: key + store>(
     record(&listing, true);
     let Listing { id, item, .. } = listing;
     // Cancellation cannot resurrect the old inventory approval.
-    assert!(market.admitted.contains(object::id(&item)), EAdmitted);
+    assert!(market.admitted.remove(object::id(&item)), EAdmitted);
     id.delete();
     transfer::public_transfer(item, ADMIN);
 }

@@ -1,5 +1,5 @@
 diff --git a/marketplace/checkout.mjs b/marketplace/checkout.mjs
-index e80699b..c39afd1 100644
+index e80699b..568d3dd 100644
 --- a/marketplace/checkout.mjs
 +++ b/marketplace/checkout.mjs
 @@ -0,0 +1,7 @@
@@ -25,45 +25,57 @@ index e80699b..c39afd1 100644
 -      || new Set(listings.map(x => x.listing)).size !== listings.length || listings.length > 49 || listings.some(x => !address(x.listing) || !address(x.item))
 +  if (!/^[a-f0-9]{64}$/.test(config.publicKey) || !/^[a-f0-9]{64}$/.test(config.verifier)
 +      || config.publicKey===config.verifier || !mist(config.generation) || !address(packageId) || !address(marketId) || !Array.isArray(listings)
-+      || new Set(listings.map(x => x.listing)).size !== listings.length || listings.length > 49 || listings.some(x => !address(x.listing) || !address(x.item) ||
++      || new Set(listings.map(x => x.listing)).size !== listings.length || listings.some(x => !address(x.listing) || !address(x.item) ||
 +        x.item===excluded || typeof x.fixed!=='boolean' || !/^[a-f0-9]{64}$/.test(x.evidenceHash))
-@@ -15,0 +34,2 @@ export async function inventory(client, config) {
+@@ -15,0 +34,12 @@ export async function inventory(client, config) {
 +  const {chainIdentifier} = await client.getChainIdentifier();
 +  if (!config.chainIdentifier || chainIdentifier !== config.chainIdentifier || client.network !== 'mainnet') throw Error('Wrong Sui network');
-@@ -21 +41,3 @@ export async function inventory(client, config) {
++  // Reserve one RPC slot for the pinned market on every page.
++  const offers = [];
++  for (let offset = 0; offset < listings.length; offset += 49) {
++    offers.push(...await inventoryPage(client, config, listings.slice(offset, offset + 49)));
++  }
++  return offers;
++}
++
++async function inventoryPage(client, config, listings) {
++  const { packageId, marketId } = config;
+@@ -19,0 +50 @@ export async function inventory(client, config) {
++  if (objects.length !== listings.length) throw Error('Incomplete inventory');
+@@ -21 +52,3 @@ export async function inventory(client, config) {
 -      || !market.owner?.Shared || market.json?.paused !== false) throw Error('Market unavailable');
 +      || !market.owner?.Shared || market.json?.paused !== false || market.json.confirmed!==15
 +      || market.json.generation!==config.generation || keyHex(market.json.authority)!==config.publicKey
 +      || keyHex(market.json.verifier)!==config.verifier) throw Error('Market unavailable');
-@@ -26,0 +49 @@ export async function inventory(client, config) {
+@@ -26,0 +60 @@ export async function inventory(client, config) {
 +        || fields?.evidence !== '0x'+listings[i].evidenceHash
-@@ -30 +53 @@ export async function inventory(client, config) {
+@@ -30 +64 @@ export async function inventory(client, config) {
 -        || (fields.fixed && fields.price !== '25000000000')) throw Error('Unverified offer');
 +        || fields.fixed !== listings[i].fixed || (fields.fixed && fields.price !== '25000000000')) throw Error('Unverified offer');
-@@ -40,5 +62,0 @@ export async function inventory(client, config) {
+@@ -40,5 +73,0 @@ export async function inventory(client, config) {
 -import { Ed25519PublicKey } from '@mysten/sui/keypairs/ed25519';
 -import { createHash } from 'node:crypto';
 -import { allocation, payouts } from '../public/marketplace/allocation.js';
 -import { SUI_NETWORK, suiLinkSeed } from '../public/marketplace/protocol.js';
 -
-@@ -55 +73 @@ export async function review(client,selection) {
+@@ -55 +84 @@ export async function review(client,selection) {
 -  return {market:approved.marketId, listing:item.listing, id:item.id, price:item.price,
 +  return {market:approved.marketId, generation:approved.generation, listing:item.listing, id:item.id, price:item.price,
-@@ -61 +79 @@ export async function saveReview(sql,client,buyer,nonce,previous) {
+@@ -61 +90 @@ export async function saveReview(sql,client,buyer,nonce,previous) {
 -  if (previous.market !== item.market) return null;
 +  if (previous.market !== item.market || previous.generation !== item.generation) return null;
-@@ -87 +105 @@ const Order = bcs.struct('Order',{
+@@ -87 +116 @@ const Order = bcs.struct('Order',{
 -  buyer:bcs.Address,price:bcs.u64(),revision:bcs.u64(),referrer:bcs.option(bcs.Address),
 +  buyer:bcs.Address,price:bcs.u64(),fixed:bcs.bool(),revision:bcs.u64(),generation:bcs.u64(),issued:bcs.u64(),referrer:bcs.option(bcs.Address),
-@@ -92 +110 @@ export function orderBytes(order) {
+@@ -92 +121 @@ export function orderBytes(order) {
 -  return Order.serialize({...order,domain:Array.from(new TextEncoder().encode('nftree.net/sui:mainnet/primary/v1')),
 +  return Order.serialize({...order,domain:Array.from(new TextEncoder().encode('nftree.net/sui:mainnet/primary/v2')),
-@@ -96,2 +114,2 @@ export function orderBytes(order) {
+@@ -96,2 +125,2 @@ export function orderBytes(order) {
 -// For a future isolated order authority. No key, signing or submission here.
 -export async function draft(client,order,signature) {
 +// Internal only. Never accept a browser-constructed order.
 +async function draft(client,order,signature,counterSignature) {
-@@ -99,3 +117,5 @@ export async function draft(client,order,signature) {
+@@ -99,3 +128,5 @@ export async function draft(client,order,signature) {
 -      order.recipient === order.buyer || !Number.isSafeInteger(order.expires) ||
 -      order.expires <= Date.now() || order.expires > Date.now()+120000 ||
 -      !await new Ed25519PublicKey(approved.publicKey).verify(orderBytes(order),signature))
@@ -72,19 +84,19 @@ index e80699b..c39afd1 100644
 +      order.expires <= Date.now() || order.expires <= order.issued ||
 +      !await new Ed25519PublicKey(Buffer.from(approved.publicKey,'hex')).verify(orderBytes(order),signature) ||
 +      !await new Ed25519PublicKey(Buffer.from(approved.verifier,'hex')).verify(orderBytes(order),counterSignature))
-@@ -112,2 +132,2 @@ export async function draft(client,order,signature) {
+@@ -112,2 +143,2 @@ export async function draft(client,order,signature) {
 -      payment,tx.pure.option('address',order.recipient),tx.pure.u64(order.expires),
 -      tx.pure.address('0x'+order.nonce),tx.pure.vector('u8',Array.from(signature)),tx.object.clock()],
 +      payment,tx.pure.option('address',order.recipient),tx.pure.u64(order.issued),tx.pure.u64(order.expires),
 +      tx.pure.address('0x'+order.nonce),tx.pure.vector('u8',Array.from(signature)),tx.pure.vector('u8',Array.from(counterSignature)),tx.object.clock()],
-@@ -119 +139 @@ const Sale = bcs.struct('Sale',{
+@@ -119 +150 @@ const Sale = bcs.struct('Sale',{
 -  nonce:bcs.Address, settled:bcs.u64(), listing:bcs.Address, id:bcs.Address,
 +  nonce:bcs.Address, settled:bcs.u64(), market:bcs.Address,generation:bcs.u64(),revision:bcs.u64(),listing:bcs.Address, id:bcs.Address,
-@@ -130,0 +151,3 @@ export async function reconcile(sql,client,digest,index) {
+@@ -130,0 +162,3 @@ export async function reconcile(sql,client,digest,index) {
 +  if (client.network!=='mainnet' || !approved.chainIdentifier ||
 +      (await client.getChainIdentifier()).chainIdentifier!==approved.chainIdentifier)
 +    throw Error('Wrong settlement network');
-@@ -137,2 +160,6 @@ export async function reconcile(sql,client,digest,index) {
+@@ -137,2 +171,6 @@ export async function reconcile(sql,client,digest,index) {
 -  const [record] = await sql`SELECT buyer,snapshot,code,expires_at FROM nftree_primary_reviews
 -    WHERE nonce=${nonce} AND network=${SUI_NETWORK}`;
 +  const [record] = await sql`SELECT r.buyer,r.snapshot,r.code,o.issued_ms,o.expires_ms,o.payload_hash,
@@ -93,14 +105,14 @@ index e80699b..c39afd1 100644
 +    WHERE nonce=${nonce} AND network=${SUI_NETWORK} AND o.signature IS NOT NULL
 +      AND o.listing=(r.snapshot->>'listing') AND o.generation::text=(r.snapshot->>'generation')
 +      AND o.expires_ms=floor(extract(epoch FROM r.expires_at)*1000)`;
-@@ -141,2 +168,4 @@ export async function reconcile(sql,client,digest,index) {
+@@ -141,2 +179,4 @@ export async function reconcile(sql,client,digest,index) {
 -      Number(sale.settled) >= Date.parse(record.expires_at) ||
 -      !['id','listing','price','fixed','recipient'].every(k=>sale[k]===snapshot[k]) ||
 +      Number(sale.settled) < Number(record.issued_ms) || Number(sale.settled) >= Number(record.expires_ms) ||
 +      record.payload_hash!==sha256(orderBytes({...snapshot,nonce,buyer:record.buyer,
 +        issued:Number(record.issued_ms),expires:Number(record.expires_ms)})) ||
 +      !['id','listing','price','fixed','recipient','market','generation','revision'].every(k=>sale[k]===snapshot[k]) ||
-@@ -144,0 +174,18 @@ export async function reconcile(sql,client,digest,index) {
+@@ -144,0 +185,18 @@ export async function reconcile(sql,client,digest,index) {
 +  // Verify the original evidence even for delayed or replayed receipts.
 +  // Fail closed on a key rotation until the previous generation is pinned.
 +  const keys = sale.generation===approved.generation ? approved :
@@ -119,10 +131,10 @@ index e80699b..c39afd1 100644
 +      (sale.recipient!==null && !(Date.parse(snapshot.until)>=original.expires)) ||
 +      !isDeepStrictEqual(snapshot.legs,payouts(sale.price,sale.recipient)))
 +    throw Error('Settlement referral mismatch');
-@@ -153 +200 @@ export async function reconcile(sql,client,digest,index) {
+@@ -153 +211 @@ export async function reconcile(sql,client,digest,index) {
 -  return sql`WITH receipt AS (
 +  const receipts = await sql`WITH receipt AS (
-@@ -162,0 +210,100 @@ export async function reconcile(sql,client,digest,index) {
+@@ -162,0 +221,100 @@ export async function reconcile(sql,client,digest,index) {
 +  if (receipts.length) return receipts;
 +  const prior = await sql`SELECT digest,event_index FROM nftree_primary_receipts
 +    WHERE nonce=${nonce} AND digest=${digest} AND event_index=${index}

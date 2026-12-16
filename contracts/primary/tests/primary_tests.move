@@ -343,3 +343,90 @@ fun same_key_for_both_roles() {
     s.return_to_sender(cap);
     s.end();
 }
+
+// Use real inventory signatures for the synthetic tree at transaction 1, index 0.
+fun grant_one(m: &mut Market, cap: &AdminCap, original: address, ctx: &TxContext) {
+    let (a,b) = vectors::grant1();
+    primary::approve_inventory(cap,m,original,true,@0x1,1,0,60000,a,b,clock::borrow(),ctx);
+}
+
+fun inventory_case(mode: u8) {
+    let mut s = start();
+    let mut m = s.take_shared<Market>();
+    let cap = s.take_from_sender<AdminCap>();
+    let (key, verifier) = vectors::keys();
+    primary::fixture_keys(&mut m,key,verifier);
+    primary::set_paused(&cap,&mut m,false,s.ctx());
+    let item = Tree { id: object::new(s.ctx()), serial: 42 };
+    let original = object::id(&item).to_address();
+    let (a,b) = vectors::grant1();
+    let target = if (mode == 1) @0xd004b6085b247f51223ccccfa9a293496f1b0fe86ddfd3258632e7cc4df24ce0
+        else if (mode == 2) @0xb else original;
+    primary::approve_inventory(&cap,&mut m,target,mode != 3,if (mode == 4) @0x2 else @0x1,
+        1,0,if (mode == 5) 86400001 else 60000,a,if (mode == 6) a else b,clock::borrow(),s.ctx());
+    assert!(primary::next_sequence(&m,original) == 2, 95);
+    if (mode == 7) grant_one(&mut m,&cap,original,s.ctx());
+    if (mode == 8 || mode == 9 || mode == 10) {
+        primary::revoke_inventory(&cap,&mut m,original,1,s.ctx());
+        if (mode == 8) grant_one(&mut m,&cap,original,s.ctx());
+        let (c,d) = vectors::grant2();
+        primary::approve_inventory(&cap,&mut m,original,true,@0x1,2,0,60000,c,d,clock::borrow(),s.ctx());
+        if (mode == 9) primary::revoke_inventory(&cap,&mut m,original,1,s.ctx());
+    };
+    if (mode == 11) {
+        primary::set_paused(&cap,&mut m,true,s.ctx());
+        primary::set_paused(&cap,&mut m,false,s.ctx());
+    };
+    primary::list(&cap,&mut m,item,PRICE,true,clock::borrow(),s.ctx());
+    ts::return_shared(m);
+    s.return_to_sender(cap);
+    if (mode == 12) checkout(&mut s, PRICE, option::none());
+    if (mode == 12 || mode == 13) {
+        s.next_tx(ADMIN);
+        let cap = s.take_from_sender<AdminCap>();
+        let mut m = s.take_shared<Market>();
+        if (mode == 13) primary::cancel(&cap,&mut m,s.take_shared<Listing<Tree>>(),s.ctx());
+        let (c,d) = vectors::grant2();
+        primary::approve_inventory(&cap,&mut m,original,true,@0x1,2,0,60000,c,d,clock::borrow(),s.ctx());
+        ts::return_shared(m);
+        s.return_to_sender(cap);
+        if (mode == 13) {
+            s.next_tx(ADMIN);
+            let cap = s.take_from_sender<AdminCap>();
+            let mut m = s.take_shared<Market>();
+            primary::list(&cap,&mut m,s.take_from_sender<Tree>(),PRICE,true,clock::borrow(),s.ctx());
+            ts::return_shared(m);
+            s.return_to_sender(cap);
+        };
+    };
+    s.end();
+}
+
+#[test]
+fun runtime_admission() { inventory_case(0) }
+#[test, expected_failure(abort_code = 5, location = primary)]
+fun excluded_original() { inventory_case(1) }
+#[test, expected_failure(abort_code = 6, location = primary)]
+fun changed_original() { inventory_case(2) }
+#[test, expected_failure(abort_code = 6, location = primary)]
+fun changed_class() { inventory_case(3) }
+#[test, expected_failure(abort_code = 6, location = primary)]
+fun changed_evidence() { inventory_case(4) }
+#[test, expected_failure(abort_code = 7, location = primary)]
+fun excessive_grant_lifetime() { inventory_case(5) }
+#[test, expected_failure(abort_code = 6, location = primary)]
+fun missing_verifier() { inventory_case(6) }
+#[test, expected_failure(abort_code = 5, location = primary)]
+fun duplicate_grant() { inventory_case(7) }
+#[test, expected_failure(abort_code = 7, location = primary)]
+fun revoked_replay() { inventory_case(8) }
+#[test, expected_failure(abort_code = 7, location = primary)]
+fun stale_revocation() { inventory_case(9) }
+#[test]
+fun fresh_after_revoke() { inventory_case(10) }
+#[test, expected_failure(abort_code = 7, location = primary)]
+fun stale_after_pause() { inventory_case(11) }
+#[test, expected_failure(abort_code = 5, location = primary)]
+fun sold_stays_blocked() { inventory_case(12) }
+#[test]
+fun relist_with_fresh_approval() { inventory_case(13) }

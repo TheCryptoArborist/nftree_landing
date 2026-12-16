@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Project inventory · NFTree</title>
+<link rel="stylesheet" href="../market.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header><div class="wrap row">
+<a href="/" class="brand"><img alt="" src="/assets/thickquidity-token-logo.jpg">NFTree</a>
+<a href="/marketplace/">Marketplace ↗</a>
+<button hidden class="ghost" id="lock">Lock dashboard</button>
+</div></header>
+<main class="wrap">
+<small>Project admin &nbsp; / &nbsp; Sui</small>
+<h1>Inventory<span>.</span></h1>
+<p>Plan individual listings. Publishing, transfers and TradePort changes are disabled.</p>
+<section id="gate">
+<h2>Open your workspace</h2>
+<p>Connect the project wallet and sign a read-only message. No gas or transaction is needed.</p>
+<div class="tools"><select id="wallet" aria-label="Sui wallet"></select><button id="open">Connect &amp; verify</button><button class="ghost" id="detect">Find wallets</button></div>
+</section>
+<p role="status" id="status"></p>
+<div hidden id="workspace">
+<div class="tools"><strong id="counts"></strong><button class="ghost" id="refresh">Refresh inventory</button><button id="export">Export drafts</button></div>
+<p id="stamp"></p>
+<div class="layout">
+<div>
+<div class="tools">
+<input id="search" type="search" placeholder="Find #serial, rarity or object ID" aria-label="Search inventory">
+<select id="source" aria-label="Source"><option value="">All sources</option><option>Wallet</option><option>Kiosk</option><option>TradePort</option></select>
+<select id="view" aria-label="Draft status"><option value="">All items</option><option>Draft</option><option>For review</option><option>Unpriced</option><option>Locked</option></select>
+</div>
+<div class="tools"><label><input id="page" type="checkbox"> Select page</label><span id="matches"></span></div>
+<div id="items"></div>
+<div class="tools"><button id="prev" class="ghost">Previous</button><span id="position"></span><button id="next" class="ghost">Next</button></div>
+</div>
+<a id="jump" class="action" hidden href="#edit">Edit selection</a>
+<aside id="edit">
+<small>Listing editor</small><h2 id="selection">Select an NFTree</h2>
+<div id="details"></div>
+<form id="editor">
+<label for="price">Proposed price in SUI</label>
+<input id="price" inputmode="decimal" maxlength="21" placeholder="25" required>
+<label><input type="checkbox" id="ref" checked> Preview with 4% referral</label>
+<div id="split"></div>
+<p id="feedback" role="status"></p>
+<button id="save">Save draft</button>
+</form>
+<div class="tools"><button id="stage" class="ghost">Mark for review</button><button id="remove" class="ghost">Discard drafts</button><button id="clear" class="ghost">Clear selection</button></div>
+<p>Saved only in this browser. Review status is a planning note. Each listing still requires independent approval and a custody check. Export before changing devices.</p>
+</aside>
+</div>
+</div>
+</main>
+<script type="module" src="admin.js"></script>
+</body></html>

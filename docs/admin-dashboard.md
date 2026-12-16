@@ -1,0 +1,42 @@
+# NFTree inventory workspace
+
+After an approved website release, open **Inventory** in the marketplace
+with the project wallet connected, or visit https://nftree.net/marketplace/admin/.
+Verify the project wallet with a read-only personal message. The page never
+asks for a seed phrase, coin payment or transaction approval.
+
+1. Search by serial, object ID or rarity. Filter wallet, kiosk or TradePort.
+   Selecting a page affects only its unlocked rows. Changing pages or filters
+   clears the selection. Save changes first.
+2. Select one NFTree for an individual SUI price. Selecting multiple applies
+   the same proposed price to each after confirmation. Use increments of
+   0.0000002 SUI. The referral checkbox changes the payout preview only.
+3. Save the draft, then select it again to mark it for review. A price change
+   resets review status. Discard removes only a local proposal. No action
+   lists, delists, transfers, changes a pool or modifies an existing price.
+4. Refresh before exporting. Export produces unsigned JSON with approval
+   always false. Missing or locked objects are withheld. Recheck external
+   prices and custody independently before any future listing.
+
+Drafts persist in this browser's site storage. They are unencrypted and
+available to anyone with access to the browser profile. Use a trusted device.
+Clearing site data deletes drafts. Export is a review copy, with no import or
+cloud sync. The automatic 30-minute lock hides the view. It does not revoke
+the wallet connection or erase drafts.
+
+The read endpoint accepts a time-bound admin proof for historical review
+data only. The proof can be replayed within its short window and grants no
+write permissions. No signing credentials are stored. A current public
+wallet or TradePort match alone cannot establish unsold status.
+The historical list contains non-pool IDs from the prior inventory audit.
+Previously sold #221, unknown IDs, mismatches and unresolved review rows stay
+locked. New project inventory needs a reviewed update to the historical
+list. No changes to the original NFTree contract are needed.
+
+## Verification
+
+The commit-specific NFTree.net production build runs 17 synthetic checks.
+They do not validate a real admin signature or the visual workflow.
+After publishing, verify the page and locked state on NFTree.net. The owner
+can exercise wallet verification, single and bulk edits, refresh, export,
+discard and account switching without a transaction.

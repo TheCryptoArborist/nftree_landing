@@ -1,0 +1,50 @@
+// Synthetic verification, gated to the official NFTree.net production build.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { admin, inventory, priceMist, sui } from '../public/marketplace/admin/model.js';
+import { allocation } from '../public/marketplace/allocation.js';
+import { NFTREE_TYPE } from '../netlify/functions/grove-core.mjs';
+import handler from '../netlify/functions/nftree-inventory-review.mjs';
+import review from '../marketplace/admin-review.mjs';
+
+const env = process.env;
+const git = (...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
+if (git('log','-1','--format=%s') !== 'Build NFTree inventory draft dashboard') process.exit(0);
+if (env.NETLIFY !== 'true' || env.CONTEXT !== 'production' || env.BRANCH !== 'main' ||
+    env.SITE_ID !== '4d62f7a3-d5c0-4808-a01e-d00b6e232d88' ||
+    env.URL?.replace(/\/$/,'') !== 'https://nftree.net') throw Error('NFTree.net production builder required');
+assert.equal(git('rev-parse','HEAD'),env.COMMIT_REF);
+
+const id = '0x'+'a'.repeat(64);
+const item = {nftree:true,type:NFTREE_TYPE,id,number:'42'};
+const grove = {owner:admin,warnings:[],items:[item]};
+const listing = {nftObjectId:id,nftreeNumber:42,owner:admin,priceMist:'25000000000'};
+const load = (g=grove,listings=[],status='wallet')=>inventory([[id,42,status]],g,{listings});
+const request = (origin,time)=>handler(new Request('https://nftree.net/.netlify/functions/nftree-inventory-review',{
+  method:'POST',headers:{origin,'content-type':'application/json'},
+  body:JSON.stringify({time,nonce:'0'.repeat(32),signature:'invalid'}),
+}));
+const checks = {
+  'Exact decimal conversion':()=>assert.equal(sui(priceMist('25.0000002')),'25.0000002'),
+  'Invalid or inexact prices':()=>{for (const x of ['0','1e2','-1','0.000000001','25.0000000001','18446744074']) assert.throws(()=>priceMist(x));},
+  'Referred split':()=>assert.equal(allocation(priceMist('25'),true).referral,'1000000000'),
+  'Direct split':()=>assert.equal(allocation(priceMist('25'),false).project,'3750000000'),
+  'Prior sale excluded':()=>assert.equal(review.find(x=>x[1]===221)?.[2],'sold'),
+  'Review IDs unique':()=>assert.equal(new Set(review.map(x=>x[0])).size,review.length),
+  'Wallet draft':()=>assert.equal(load()[0].locked,false),
+  'Hold protected':()=>assert.equal(load(grove,[],'hold')[0].locked,true),
+  'Unreviewed protected':()=>assert.equal(inventory([],grove,{listings:[]})[0].locked,true),
+  'Other owner excluded':()=>assert.equal(load({...grove,items:[]},[{...listing,owner:id}]).length,0),
+  'Wrong collection excluded':()=>assert.equal(load({...grove,items:[{...item,type:'fake'}]}).length,0),
+  'Duplicate custody conflict':()=>assert.equal(load(grove,[listing])[0].locked,true),
+  'Kiosk and TradePort merged':()=>assert.deepEqual(load({...grove,items:[{...item,kiosk:id}]},[listing],'external').map(x=>x.source),['TradePort']),
+  'Incomplete scan blocked':()=>assert.throws(()=>load({...grove,warnings:['partial']})),
+  'Foreign origin denied':async()=>assert.equal((await request('null',Date.now())).status,403),
+  'Expired proof denied':async()=>assert.equal((await request('https://nftree.net',0)).status,403),
+  'Invalid signature denied':async()=>assert.equal((await request('https://nftree.net',Date.now())).status,403),
+};
+for (const [name,check] of Object.entries(checks)) {
+  await check();
+  console.log('PASS',name);
+}
+assert.equal(Object.keys(checks).length,17);

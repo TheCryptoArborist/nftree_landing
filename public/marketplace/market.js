@@ -32,6 +32,13 @@ const names = { official:'Official collection', external:'TradePort', community:
 
 function presentAccount() {
   window.dispatchEvent(new CustomEvent('nftree:account',{detail:account ?? null}));
+  document.getElementById('inventoryAdmin')?.remove();
+  if (account?.accountAddress === '0x485953e2eadf4aa02af950cf8e914fbd2b67523385e73c36118341459d8d45c4') {
+    const link = ui('a','Inventory');
+    link.id = 'inventoryAdmin';
+    link.href = '/marketplace/admin/';
+    document.querySelector('header nav').append(link);
+  }
   $('wallet').textContent = account ? short(account.accountAddress) : 'Connect wallet';
 }
 

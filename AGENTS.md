@@ -5,7 +5,7 @@ These instructions apply to the entire repository.
 ## Production ownership
 
 - This repository is the single Git source for the Netlify production project `treenft` and the custom domain `nftree.net`.
-- The NFTree homepage, Mischief Finance route, Netlify Functions, and Garden Battles under `/battle` are one atomic site published from this repository's `public/` directory.
+- The NFTree homepage, Netlify Functions, and Garden Battles under `/battle` are one atomic site published from this repository's `public/` directory.
 - Garden Battles is intentionally embedded at `public/battle`; preserving it is required during every NFTree deployment.
 
 ## Mandatory deployment method
@@ -24,7 +24,7 @@ These instructions apply to the entire repository.
 4. Verify the full NFTree repository before committing:
    - `public/index.html`
    - `public/app.js`
-   - `public/r/mischief-finance/index.html`
+   - Retirement redirect in `netlify.toml` for `/r/mischief-finance` (the former ambassador files are intentionally removed)
    - `netlify/functions/nftree-listings.mjs`
    - `netlify/functions/nftree-sale-pools.mjs`
    - `netlify.toml`
@@ -36,7 +36,7 @@ These instructions apply to the entire repository.
 
 ## Stop conditions
 
-- Stop before deployment if any NFTree root file, Mischief Finance file, Netlify Function, or Garden Battles entry page is unexpectedly missing.
+- Stop before deployment if any NFTree root file, Netlify Function, or Garden Battles entry page is unexpectedly missing.
 - Stop if a task requests a direct Netlify production deploy. Use the Git-connected workflow instead.
 - Do not alter the currently shipped Garden Battles bundle unless the task explicitly concerns a Garden Battles release.
 

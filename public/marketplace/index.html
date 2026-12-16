@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="same-origin">
+  <title>Marketplace · NFTree</title>
+  <link rel="stylesheet" href="/marketplace/market.css">
+</head>
+<body>
+<header><div class="wrap row">
+  <a href="/" class="brand"><img src="/assets/thickquidity-token-logo.jpg" alt="">NFTree</a>
+  <nav><a href="/grove">My NFTrees</a><a href="/holders">Top holders</a><a href="#referrals">Referrals</a></nav>
+  <button id="wallet">Connect wallet</button>
+</div></header>
+<main class="wrap">
+  <section class="hero">
+    <div><small>Original collection &nbsp; / &nbsp; Sui mainnet</small>
+      <h1>Marketplace<span>.</span></h1>
+      <p>Browse artwork, rarity and prices. Checkout and referrals are not yet active.</p>
+    </div>
+    <article class="mint">
+      <small>Original sales pools</small><h2>Surprise artwork</h2>
+      <p id="stock">Checking availability…</p>
+      <a class="action" href="/#mint">View legacy mint ↗</a>
+      <p>No 4% referral on legacy checkout.</p>
+    </article>
+  </section>
+  <div id="notice" role="status"></div>
+  <div class="tabs" aria-label="Listing source" role="group">
+    <button data-view="all" aria-pressed="true">All listings</button>
+    <button data-view="official" aria-pressed="false">Official collection</button>
+    <button data-view="community" aria-pressed="false">Community</button>
+    <button data-view="external" aria-pressed="false">TradePort ↗</button>
+  </div>
+  <section class="filters" aria-label="Filter listings">
+    <input type="search" id="search" placeholder="Search name or #serial" aria-label="Search name or serial">
+    <select id="rarity" aria-label="Rarity"><option value="">All rarities</option></select>
+    <input type="number" min="0" step="any" id="max" placeholder="Max SUI" aria-label="Maximum price in SUI">
+    <select id="order" aria-label="Sort listings"><option value="default">Featured</option><option value="low">Lowest price</option><option value="high">Highest price</option><option value="number">Serial number</option></select>
+  </section>
+  <div class="row results"><p id="count" aria-live="polite">Loading listings…</p><button class="ghost" id="clear">Reset filters</button></div>
+  <p id="source"></p>
+  <div id="grid"></div><button id="more" class="ghost" hidden>Show more</button>
+  <section id="referrals" class="panel">
+    <small>Referral program</small><h2>Grow the Grove. Earn SUI.</h2>
+    <p>Registration is coming soon. Eligible official sales will include a 4% commission. No NFT ownership required. Resales, external listings and legacy mint purchases are excluded.</p>
+    <h3>Example · 25 SUI official sale</h3>
+    <label><input type="checkbox" id="example" checked> With a referral</label>
+    <p id="allocation" aria-live="polite"></p>
+  </section>
+  <footer>Purchase review only · Transactions are disabled. No funds can be sent from this page.</footer>
+</main>
+<dialog id="picker" aria-labelledby="pickTitle"><form method="dialog"><button class="close" aria-label="Close">×</button></form>
+  <h2 id="pickTitle">Sui wallet</h2><div id="choices"></div><p id="walletStatus"></p>
+</dialog>
+<dialog id="detail" aria-labelledby="title"><form method="dialog"><button class="close" aria-label="Close">×</button></form>
+  <div id="preview"></div><small id="channel"></small><h2 id="title"></h2>
+  <dl id="summary"></dl><p id="terms"></p><div id="actions"></div><p id="result" role="status"></p>
+</dialog>
+<script type="module" src="/marketplace/market.js"></script>
+</body></html>

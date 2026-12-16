@@ -134,3 +134,10 @@
   for = "/api/*"
   [headers.values]
     Cache-Control = "public, max-age=45, stale-while-revalidate=120"
+[[headers]]
+  for = "/marketplace/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "same-origin"
+    X-Content-Type-Options = "nosniff"
+    Content-Security-Policy = "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"

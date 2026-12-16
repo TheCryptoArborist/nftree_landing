@@ -1,9 +1,9 @@
-import { proofText, validCode, validWallet } from './protocol.js';
+import { SUI_NETWORK, suiLinkSeed, proofText, validCode, validWallet } from './protocol.js?v=2';
 
 const origin = 'https://nftree.net';
 async function verifyLink(wallet,code) {
   if (!validWallet(wallet)) return false;
-  const bytes = new TextEncoder().encode('nftree.net/mainnet/affiliate/v1/'+wallet);
+  const bytes = new TextEncoder().encode(suiLinkSeed(wallet));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('') === code;
 }
@@ -21,10 +21,11 @@ function mount() {
   const api = async fields => {
     const response = await fetch('/.netlify/functions/nftree-partners',{
       method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
-      redirect:'error',body:JSON.stringify(fields),signal:AbortSignal.timeout(20000),
+      redirect:'error',body:JSON.stringify({...fields,network:SUI_NETWORK}),signal:AbortSignal.timeout(20000),
     });
     const result = await response.json().catch(()=>null);
     if (!result || !response.ok) throw Error(result?.error || 'Referral service unavailable. Please retry.');
+    if (result.network !== SUI_NETWORK) throw Error('Referral network mismatch. Refresh and try again.');
     return result;
   };
 
@@ -36,7 +37,7 @@ function mount() {
     $('affiliateRegister').hidden = !wallet || Boolean(own);
     $('affiliateView').hidden = !wallet;
     $('affiliateView').textContent = snapshot ? 'Refresh dashboard' : 'View dashboard';
-    $('affiliateAccount').textContent = wallet ? 'Connected · '+wallet.slice(0,8)+'…'+wallet.slice(-6) : '';
+    $('affiliateAccount').textContent = wallet ? 'Sui mainnet · '+wallet.slice(0,8)+'…'+wallet.slice(-6) : '';
     $('affiliateConfirm').hidden = !wallet || !recipient || recipient === wallet || Boolean(binding);
     $('affiliateInvite').hidden = !recipient && !binding;
     $('affiliateInvite').textContent = binding
@@ -47,6 +48,16 @@ function mount() {
     $('affiliateLink').value = own ? origin+'/marketplace/?via='+own.code+'#referrals' : '';
     $('affiliateOpens').textContent = own?.opens ?? '';
     $('affiliateConfirmed').textContent = own?.confirmed ?? '';
+    const networks = $('affiliateNetworks');
+    if (networks) {
+      networks.replaceChildren();
+      for (const {network,address} of snapshot?.networks ?? []) {
+        const line = document.createElement('p');
+        const label = network === SUI_NETWORK ? 'Sui mainnet' : network;
+        line.textContent = 'Verified wallet · '+label+' · '+address.slice(0,8)+'…'+address.slice(-6);
+        networks.append(line);
+      }
+    }
     for (const button of root.querySelectorAll('button')) button.disabled = busy;
   }
 

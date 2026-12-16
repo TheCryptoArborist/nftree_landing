@@ -192,15 +192,20 @@ export default async (request) => {
   try {
     const listingMap = new Map();
     let offset = 0;
+    let complete = false, ambiguous = false;
 
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const pageListings = await fetchListingPage(offset, controller.signal);
       for (const listing of pageListings) {
         const normalized = normalizeListing(listing);
-        if (normalized) listingMap.set(normalized.nftObjectId.toLowerCase(), normalized);
+        if (normalized) {
+          const id = normalized.nftObjectId.toLowerCase();
+          if (listingMap.has(id)) ambiguous = true;
+          listingMap.set(id, normalized);
+        }
       }
 
-      if (pageListings.length < PAGE_SIZE) break;
+      if (pageListings.length < PAGE_SIZE) { complete = true; break; }
       offset += pageListings.length;
     }
 
@@ -209,7 +214,7 @@ export default async (request) => {
     return jsonResponse({
       collectionId: COLLECTION_ID,
       collectionUrl: COLLECTION_URL,
-      count: listings.length,
+      count: listings.length, complete, ambiguous,
       fetchedAt: new Date().toISOString(),
       floorPrice: listings[0]?.priceLabel || "",
       listings,

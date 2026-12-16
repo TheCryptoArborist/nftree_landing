@@ -40,8 +40,28 @@ list. No changes to the original NFTree contract are needed.
 
 ## Verification
 
-The commit-specific NFTree.net production build runs 17 synthetic checks and three markup checks.
+The commit-specific NFTree.net production build runs 29 synthetic checks and three markup checks.
 They do not validate a real admin signature or the visual workflow.
 After publishing, verify the page and locked state on NFTree.net. The owner
 can exercise wallet verification, single and bulk edits, refresh, export,
 discard and account switching without a transaction.
+
+## TradePort price preparation
+
+On the TradePort listings tab, select individual rows or use Copy all matching
+to include all filtered pages. The confirmation shows the count and the sum
+of proposed asking prices. No money moves. The admin dashboard reads both
+NFTree.net feeds again and checks original ID, serial, listing UUID, listing
+time, admin address, kiosk, restricted status and exact SUI ask against the
+reviewed snapshot. Cached prices can lag. This is a planning check only.
+Any mismatch in the selected batch stops the copy. Refresh and review holds
+before trying again. Existing drafts are skipped, including customized prices.
+Older TradePort drafts without listing details need to be saved again to
+bind them to the reviewed listing before being marked for review.
+
+Open Drafts to adjust prices. Export only creates an unsigned review file.
+No TradePort cancellation, new listing, transfer or on-chain approval occurs.
+The 30 listing objects need separate custody verification. Check the
+replacement history of #1002 separately. Never include prior sale #221.
+Independent unsold provenance and custody checks are still required for
+every draft before any separately authorized on-chain step.

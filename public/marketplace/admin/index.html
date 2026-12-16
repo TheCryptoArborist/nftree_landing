@@ -65,6 +65,17 @@
 <div hidden id="workspace">
 <div class="tools"><strong id="counts"></strong><button class="ghost" id="refresh">Refresh inventory</button><button id="export">Export drafts</button></div>
 <p id="stamp"></p>
+<section id="tradePlan" class="panel" hidden>
+<small>TradePort · Planning only</small>
+<h2>Copy listing prices into drafts</h2>
+<p id="planSummary"></p>
+<p>Existing drafts keep their prices. Every new draft needs an independent review. Listings stay on TradePort.</p>
+<div class="tools">
+<button id="copySelected" disabled>Copy selected prices</button>
+<button id="copyAll" disabled>Copy all missing prices</button>
+</div>
+<p role="status" id="planStatus"></p>
+</section>
 <div class="layout">
 <div>
 <div class="tools">
@@ -94,5 +105,5 @@
 </div>
 </div>
 </main>
-<script type="module" src="admin.js?v=3"></script>
+<script type="module" src="admin.js?v=4"></script>
 </body></html>

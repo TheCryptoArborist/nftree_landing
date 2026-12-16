@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { admin, inventory, priceMist, sui } from '../public/marketplace/admin/model.js';
+import { admin, inventory, priceMist, sui, tradePortPlan, checkSnapshot, copyBatch } from '../public/marketplace/admin/model.js';
 import { allocation } from '../public/marketplace/allocation.js';
 import { NFTREE_TYPE } from '../netlify/functions/grove-core.mjs';
 import handler from '../netlify/functions/nftree-inventory-review.mjs';
@@ -10,7 +10,7 @@ import review from '../marketplace/admin-review.mjs';
 
 const env = process.env;
 const git = (...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
-if (git('log','-1','--format=%s') !== 'Add NFTree admin navigation and wallet account selection') process.exit(0);
+if (git('log','-1','--format=%s') !== 'Prepare TradePort prices as local NFTree drafts') process.exit(0);
 if (env.NETLIFY !== 'true' || env.CONTEXT !== 'production' || env.BRANCH !== 'main' ||
     env.SITE_ID !== '4d62f7a3-d5c0-4808-a01e-d00b6e232d88' ||
     env.URL?.replace(/\/$/,'') !== 'https://nftree.net') throw Error('NFTree.net production builder required');
@@ -19,7 +19,7 @@ assert.equal(git('rev-parse','HEAD'),env.COMMIT_REF);
 const id = '0x'+'a'.repeat(64);
 const item = {nftree:true,type:NFTREE_TYPE,id,number:'42'};
 const grove = {owner:admin,warnings:[],items:[item]};
-const listing = {nftObjectId:id,nftreeNumber:42,owner:admin,priceMist:'25000000000'};
+const listing = {listingId:"test-listing",listedAt:"2026-01-01T00:00:00Z",nftObjectId:id,nftreeNumber:42,owner:admin,priceMist:'25000000000'};
 const load = (g=grove,listings=[],status='wallet')=>inventory([[id,42,status]],g,{listings});
 const request = (origin,time)=>handler(new Request('https://nftree.net/.netlify/functions/nftree-inventory-review',{
   method:'POST',headers:{origin,'content-type':'application/json'},
@@ -28,7 +28,44 @@ const request = (origin,time)=>handler(new Request('https://nftree.net/.netlify/
 const html = readFileSync('public/marketplace/admin/index.html','utf8');
 const home = readFileSync('public/index.html','utf8');
 const links = page => [...page.match(/<nav class="site-nav"[\s\S]*?<\/nav>/)[0].matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
+const pin = {listing:listing.listingId,listedAt:listing.listedAt,kiosk:'test-kiosk',ask:listing.priceMist};
+const held = {...item,kiosk:pin.kiosk,listed:true,market:{id,status:'restricted',currency:'SUI',priceMist:pin.ask}};
+const external = (offer={},custody={},reference={},n=42)=>inventory([[id,n,'external',{...pin,...reference}]],
+  {...grove,items:[{...held,number:String(n),...custody}]},{listings:[{...listing,nftreeNumber:n,...offer}]});
+const snapshot = {collectionId:'c9e46101-b0d0-4251-8731-212792288300',source:'tradeport-graphql',
+  count:1,listings:[listing],complete:true,ambiguous:false,fetchedAt:new Date(0).toISOString()};
 const checks = {
+  'Copy preserves exact ask without approval':()=>{
+    const fresh = external();
+    const plan = tradePortPlan(fresh,{});
+    assert.equal(plan.total,pin.ask);
+    const saved = copyBatch(plan,fresh,{})[id];
+    assert.equal(saved.price,pin.ask);
+    assert.equal(saved.review,false);
+    assert.equal(saved.listing,pin.listing);
+  },
+  'Preserve custom drafts':()=>assert.equal(tradePortPlan(external(),{[id]:{price:'200'}}).existing,1),
+  'Changed listing identity blocked':()=>assert.ok(external({listingId:'replacement'})[0].locked),
+  'Changed listing date blocked':()=>assert.ok(external({listedAt:'new'})[0].locked),
+  'Changed ask blocked':()=>assert.ok(external({priceMist:'400'})[0].locked),
+  'Different kiosk blocked':()=>assert.ok(external({},{kiosk:'other'})[0].locked),
+  'No listing object admission':()=>assert.ok(external({},{},{kiosk:null})[0].locked),
+  'Replacement review held':()=>assert.ok(external({},{},{},1002)[0].locked),
+  'Duplicate listing ID rejected':()=>assert.throws(()=>load(grove,[listing,listing])),
+  'Missing TradePort row held':()=>assert.ok(load(grove,[],'external')[0].locked),
+  'No partial batch on custody change':()=>{
+    const unchanged={...external()[0],id:'another',listing:'another-listing'};
+    const before={};
+    const plan=tradePortPlan([unchanged,...external()],before);
+    assert.throws(()=>copyBatch(plan,[unchanged,...external({},{listed:false})],before));
+    assert.deepEqual(before,{});
+  },
+  'Incomplete ambiguous and stale feeds blocked':()=>{
+    checkSnapshot(snapshot,snapshot,0);
+    for (const change of [{complete:false},{ambiguous:true},{count:2},{source:'other'}])
+      assert.throws(()=>checkSnapshot(snapshot,{...snapshot,...change},0));
+    assert.throws(()=>checkSnapshot(snapshot,snapshot,180001));
+  },
   'Home and all primary links present':()=>assert.deepEqual(links(html),['/',...links(home)]),
   'Six admin views initially hidden':()=>{
     assert.match(html,/id="adminBar" hidden/);
@@ -60,4 +97,4 @@ for (const [name,check] of Object.entries(checks)) {
   await check();
   console.log('PASS',name);
 }
-assert.equal(Object.keys(checks).length,20);
+assert.equal(Object.keys(checks).length,32);

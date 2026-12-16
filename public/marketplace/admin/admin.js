@@ -1,4 +1,4 @@
-import { admin, message, inventory, priceMist, sui } from './model.js';
+import { admin, message, inventory, priceMist, sui, tradePortPlan, checkSnapshot, copyBatch, draft } from './model.js?v=4';
 import { allocation } from '../allocation.js';
 
 const $ = id => document.getElementById(id);
@@ -12,7 +12,9 @@ let rows = [], drafts = {}, page = 0, epoch = 0, unsubscribe, review, stored, ti
 const status = text => { $('status').textContent = text; };
 const feedback = text => { $('feedback').textContent = text; };
 const chosen = () => rows.filter(x=>selected.has(x.id) && !x.locked);
-const current = x => drafts[x.id]?.source === x.source && drafts[x.id]?.ask === x.ask;
+const current = x => drafts[x.id]?.source === x.source && drafts[x.id]?.ask === x.ask
+  && (x.source !== 'TradePort' || (x.listing && drafts[x.id]?.listing === x.listing
+    && drafts[x.id].kiosk === x.kiosk && drafts[x.id].listedAt === x.listedAt));
 const state = x => x.locked ? 'Locked' : !drafts[x.id] ? 'Unpriced' :
   current(x) && drafts[x.id].review ? 'For review' : 'Draft';
 
@@ -29,11 +31,14 @@ function readDrafts() {
 
 function lock() {
   epoch++;
+  $('workspace').inert = $('adminBar').inert = false;
   busy = false;
   clearTimeout(timer);
   unsubscribe?.();
   unsubscribe = review = stored = null;
   rows = [];
+  $('planSummary').textContent = $('planStatus').textContent = '';
+  $('copyAll').onclick = $('copySelected').onclick = null;
   drafts = {};
   selected.clear();
   $('adminBar').hidden = $('workspace').hidden = $('lock').hidden = true;
@@ -162,7 +167,7 @@ async function open() {
 async function refresh() {
   const attempt = epoch;
   selected.clear();
-  $('workspace').hidden = true;
+  $('adminBar').hidden = $('workspace').hidden = true;
   status('Reading the project wallet, kiosks and TradePort…');
   try {
     const [grove,feed] = await Promise.all([get('/api/nftree-grove?owner='+admin),get('/api/nftree-listings')]);
@@ -202,6 +207,19 @@ function draw() {
   const results = rows.filter(x=>(!$('view').value || state(x) === $('view').value)
     && (!$('source').value || x.source === $('source').value)
     && ('#'+x.number+' '+x.id+' '+x.rarity).toLowerCase().includes(q));
+  $('tradePlan').hidden = $('source').value !== 'TradePort';
+  if (!$('tradePlan').hidden) {
+    const plan = tradePortPlan(results,drafts);
+    const subset = tradePortPlan(chosen(),drafts);
+    $('planSummary').textContent = plan.additions.length+' new drafts · '+sui(plan.total)+' SUI in asking prices · '+
+      plan.existing+' existing · '+plan.held+' locked across all matching pages';
+    $('copyAll').disabled = !plan.additions.length;
+    $('copySelected').disabled = !subset.additions.length;
+    $('copyAll').textContent = 'Copy all matching ('+plan.additions.length+')';
+    $('copySelected').textContent = 'Copy selected ('+subset.additions.length+')';
+    $('copyAll').onclick = () => copyPrices(plan);
+    $('copySelected').onclick = () => copyPrices(subset);
+  }
   const pages = Math.max(1,Math.ceil(results.length/size));
   page = Math.min(page,pages-1);
   const visible = results.slice(page*size,(page+1)*size);
@@ -290,10 +308,42 @@ function update() {
   preview();
 }
 function reset() {
+  $('planStatus').textContent = '';
   selected.clear();
   page = 0;
   update();
 }
+function persist(next) {
+  if (localStorage.getItem(storageKey)!==stored) throw Error();
+  const json = JSON.stringify(next);
+  localStorage.setItem(storageKey,json);
+  stored = json;
+  drafts = next;
+}
+async function copyPrices(plan) {
+  if (!review || !plan.additions.length || $('workspace').inert) return;
+  if (!confirm('Copy '+plan.additions.length+' TradePort prices totaling '+sui(plan.total)+
+      ' SUI into new browser drafts? Existing drafts and live listings stay unchanged.')) return;
+  const attempt = epoch;
+  $('workspace').inert = true;
+  $('adminBar').inert = true;
+  $('planStatus').textContent = 'Rechecking custody and listing prices…';
+  try {
+    const [grove,feed] = await Promise.all([get('/api/nftree-grove?owner='+admin),get('/api/nftree-listings')]);
+    if (attempt !== epoch || !review) return;
+    checkSnapshot(grove,feed,Date.now());
+    const fresh = inventory(review,grove,feed);
+    persist(copyBatch(plan,fresh,drafts));
+  } catch {
+    if (attempt === epoch) $('planStatus').textContent = 'Nothing copied. Refresh inventory and check browser storage before retrying.';
+    return;
+  } finally {
+    if (attempt === epoch) $('workspace').inert = $('adminBar').inert = false;
+  }
+  reset();
+  $('planStatus').textContent = plan.additions.length+' drafts saved. Open Drafts to edit prices or mark items for review.';
+}
+
 function change(action) {
   const list = chosen();
   if (!review || !list.length) return;
@@ -306,13 +356,9 @@ function change(action) {
     for (const x of list) {
       if (action==='remove') delete next[x.id];
       else if (action==='stage') next[x.id] = {...next[x.id],review:stage};
-      else next[x.id] = {price:priceMist($('price').value),source:x.source,ask:x.ask,review:false};
+      else next[x.id] = draft(x,priceMist($('price').value));
     }
-    if (localStorage.getItem(storageKey)!==stored) throw Error();
-    const json = JSON.stringify(next);
-    localStorage.setItem(storageKey,json);
-    stored = json;
-    drafts = next;
+    persist(next);
   } catch { feedback('Could not save. Check storage and refresh before retrying.'); return; }
   reset();
   feedback(action==='remove'?'Drafts discarded.':'Saved in this browser.');
@@ -322,6 +368,7 @@ function download() {
   if (!review || localStorage.getItem(storageKey)!==stored) { status('Drafts changed in another tab. Refresh before exporting.'); return; }
   const items = rows.filter(x=>!x.locked && drafts[x.id]).map(x=>({
     original:x.id,number:x.number,source:x.source,externalPriceMist:x.ask,
+    tradePortListing:x.listing,kiosk:x.kiosk,listedAt:x.listedAt,
     proposedMist:drafts[x.id].price,proposedSui:sui(drafts[x.id].price),
     status:current(x)?state(x):'Recheck source',approved:false,
   }));

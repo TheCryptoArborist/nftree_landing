@@ -1,3 +1,5 @@
+import { SUI_NETWORK, proofText, validWallet, validCode, suiLinkSeed } from './protocol.js?v=3';
+import { allocation, payouts } from './allocation.js';
 import { artwork } from '../grove-media.js';
 import { suiPrice, tradeportLink } from '../grove-market.js';
 import { rarityStyle } from '../card-design.js';
@@ -34,6 +36,7 @@ function presentAccount() {
 }
 
 function resetAccount() {
+  if ($('detail').open) $('detail').close();
   unsubscribe?.();
   unsubscribe = account = null;
   $('detail').close();
@@ -83,6 +86,73 @@ function row(label,value) {
   $('summary').append(ui('dt',label),ui('dd',value));
 }
 
+let generation = 0;
+async function official(fields) {
+  const response = await fetch('/.netlify/functions/nftree-partners',{
+    method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+    redirect:'error',body:JSON.stringify({...fields,network:SUI_NETWORK}),signal:AbortSignal.timeout(16000),
+  });
+  const result = await response.json();
+  if (!response.ok || result.network !== SUI_NETWORK) throw Error('Refresh the listing and try again.');
+  return result;
+}
+
+function officialReview(item) {
+  const version = ++generation;
+  const connected = account;
+  const current = () => generation === version && connected === account && $('detail').open;
+  const buyer = connected?.accountAddress;
+  row('Official price',money(item.price));
+  $('terms').textContent = 'Check your confirmed referral and the full price split. Payments are disabled.';
+  if (!validWallet(buyer)) {
+    $('result').textContent = 'Close this window and connect a Sui wallet to review.';
+    return;
+  }
+  const button = ui('button','Sign to view payout breakdown','action');
+  $('actions').append(button);
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      const challenge = await official({action:'challenge',purpose:'review',wallet:buyer,selection:item});
+      if (!current()) return;
+      const matches = value => ['listing','revision','id','fixed','price'].every(k=>item[k]===value[k]);
+      if (challenge.wallet !== buyer || challenge.purpose !== 'review' || !validCode(challenge.nonce) ||
+          !validWallet(challenge.review.market) || !matches(challenge.review) ||
+          !(Date.parse(challenge.expires) > Date.now())) throw Error('Listing changed.');
+      const {signature} = await wallet().signReferralClaim({...connected,message:proofText(challenge)});
+      if (!current()) return;
+      const {order:quote,payments} = await official({action:'verify',wallet:buyer,nonce:challenge.nonce,signature});
+      if (!current()) return;
+      if (payments !== false || quote.nonce !== challenge.nonce || quote.buyer !== buyer ||
+          quote.market !== challenge.review.market || !(quote.expires > Date.now()) ||
+          !matches(quote) || quote.recipient === buyer ||
+          JSON.stringify(payouts(item.price,quote.recipient)) !== JSON.stringify(quote.legs))
+        throw Error('Listing or payout details changed.');
+      if (quote.recipient) {
+        const bytes = new TextEncoder().encode(suiLinkSeed(quote.recipient));
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+        if (Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('') !== quote.code ||
+            !(Date.parse(quote.until)>Date.now())) throw Error('Referral changed or expired.');
+      }
+      if (!current()) return;
+      const split = allocation(quote.price,!!quote.recipient);
+      row('Tree Treasury',money(split.treasury));
+      row('Tree Fund donation reserve',money(split.donation));
+      row('Project dev fee',money(split.project));
+      row('Referral commission',money(split.referral));
+      row('Referrer',quote.recipient || 'None');
+      button.remove();
+      $('terms').textContent = 'Review only. No purchase or payment occurred.';
+      $('result').textContent = 'Valid until '+new Date(quote.expires).toLocaleTimeString()+'.';
+      setTimeout(()=>{
+        if (current()) $('result').textContent = 'Review expired. Reopen the listing to refresh.';
+      },Math.max(0,quote.expires-Date.now()));
+    } catch {
+      if (current()) $('result').textContent = 'Could not verify this sale. Refresh the marketplace to retry.';
+    }
+  };
+}
+
 function review(item) {
   $('detail').showModal();
   $('preview').replaceChildren(artwork(item,true));
@@ -92,6 +162,7 @@ function review(item) {
   $('actions').replaceChildren();
   $('result').textContent = '';
   row('Object ID',item.id);
+  if (item.source === 'official') return officialReview(item);
   if (item.source === 'external') {
     row('Listed by',item.owner || 'Unavailable');
     row('Asking price',money(item.price));
@@ -160,7 +231,7 @@ async function start() {
   sdk.onerror = () => { $('notice').textContent = 'Wallet connection unavailable.'; };
   document.head.append(sdk);
   $('wallet').onclick = chooseWallet;
-  $('detail').onclose = () => $('preview').replaceChildren();
+  $('detail').onclose = () => { generation++; $('preview').replaceChildren(); };
   const update = () => { limit = 16; render(); };
   for (const id of ['search','max','order','rarity']) $(id).oninput = update;
   for (const tab of document.querySelectorAll('[data-view]')) tab.onclick = () => {
@@ -182,6 +253,11 @@ async function start() {
   get('sale-pools').then(pool => {
     $('stock').textContent = pool.totalAvailable.toLocaleString()+' available · '+money(pool.mintPriceMist);
   }).catch(()=>{ $('stock').textContent = 'Pool inventory unavailable'; });
+  try {
+    const {offers} = await official({action:'official'});
+    for (const x of offers) items.push({...x,source:'official',name:'NFTree #'+x.number,
+      image:media(x.image),rarity:x.rarity || 'Unranked'});
+  } catch { $('notice').textContent = 'Official inventory unavailable.'; }
   try {
     const external = await get('listings');
     const seen = new Set(items.map(x=>x.id));

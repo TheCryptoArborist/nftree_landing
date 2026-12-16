@@ -1,4 +1,6 @@
-import { SUI_NETWORK, suiLinkSeed, proofText, validCode, validWallet } from './protocol.js?v=2';
+import { allocation, poolPrice } from './allocation.js';
+import { suiPrice } from '../grove-market.js';
+import { SUI_NETWORK, suiLinkSeed, proofText, validCode, validWallet } from './protocol.js?v=3';
 
 const origin = 'https://nftree.net';
 async function verifyLink(wallet,code) {
@@ -29,7 +31,22 @@ function mount() {
     return result;
   };
 
+  let expiryTimer;
+  const estimate = document.createElement('p');
+  $('affiliateInvite').after(estimate);
   function render() {
+    clearTimeout(expiryTimer);
+    estimate.hidden = !snapshot;
+    estimate.textContent = '';
+    if (snapshot) {
+      const expiry = Date.parse(snapshot.binding?.expires_at);
+      const active = expiry > Date.now();
+      const split = allocation(poolPrice,active);
+      estimate.textContent = 'Your 25 SUI official purchase example · Referral '+suiPrice(split.referral)+
+        ' · Project dev fee '+suiPrice(split.project)+'. Your total stays 25 SUI before gas. Sales are inactive.';
+      if (active) expiryTimer = setTimeout(render,Math.min(2147483647,expiry-Date.now()+10));
+      else if (snapshot.binding) snapshot = {...snapshot,binding:null};
+    }
     const wallet = account?.accountAddress;
     const own = snapshot?.affiliate;
     const binding = snapshot?.binding;
@@ -94,6 +111,11 @@ function mount() {
       if (version !== revision) return;
       if (result.affiliate && !await verifyLink(wallet,result.affiliate.code))
         throw Error('Registration does not match this wallet.');
+      if (version !== revision) return;
+      if (result.binding && (result.binding.recipient === wallet ||
+          !await verifyLink(result.binding.recipient,result.binding.code) ||
+          !Number.isFinite(Date.parse(result.binding.expires_at))))
+        throw Error('Unable to verify the confirmed referral.');
       if (version !== revision) return;
       snapshot = result;
       status(purpose === 'register' ? 'Your referral link is ready.' : purpose === 'confirm'

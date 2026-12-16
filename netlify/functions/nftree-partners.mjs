@@ -1,3 +1,4 @@
+import { catalog, review, saveReview } from '../../marketplace/checkout.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { getDatabase } from '@netlify/database';
 import { SuiGrpcClient } from '@mysten/sui/grpc';
@@ -80,6 +81,7 @@ export default async function partners(request, context) {
     const { network = SUI_NETWORK, action, wallet, purpose, code=null, nonce, signature } = input;
     const adapter = adapters.get(network);
     if (!adapter) return fail('Unsupported referral network.');
+    if (action === 'official') return reply({network,offers:await catalog(client),payments:false});
     const {sql} = getDatabase();
     if (!await rateLimit(sql,context.ip || 'unknown')) return fail('Please wait a minute before trying again.',429);
     if (action === 'open' || action === 'resolve') {
@@ -89,7 +91,7 @@ export default async function partners(request, context) {
     }
     if (!adapter.validWallet(wallet)) return fail('A connected Sui wallet is required.');
     if (action === 'challenge') {
-      if (!['register','dashboard','confirm'].includes(purpose)) return fail('Invalid purpose.');
+      if (!['register','dashboard','confirm','review'].includes(purpose)) return fail('Invalid purpose.');
       let recipient = null;
       if (purpose === 'confirm') {
         if (!validCode(code)) return fail('Invalid referral link.');
@@ -99,9 +101,13 @@ export default async function partners(request, context) {
       } else if (code !== null) return fail('Unexpected referral code.');
       const challenge = {network,wallet,purpose,code,recipient,nonce:randomBytes(32).toString('hex'),
         expires:new Date(Date.now()+300000).toISOString()};
+      if (purpose === 'review') {
+        if (network !== SUI_NETWORK) return fail('Sui only.');
+        challenge.review = await review(client,input.selection);
+      }
       const message = proofText(challenge);
-      await sql`INSERT INTO nftree_affiliate_challenges(network,nonce,wallet,purpose,code,message,expires_at)
-        VALUES(${network},${challenge.nonce},${wallet},${purpose},${code},${message},${challenge.expires})`;
+      await sql`INSERT INTO nftree_affiliate_challenges(network,nonce,wallet,purpose,code,message,expires_at,review)
+        VALUES(${network},${challenge.nonce},${wallet},${purpose},${code},${message},${challenge.expires},${challenge.review ? JSON.stringify(challenge.review) : null}::jsonb)`;
       return reply(challenge);
     }
     if (action !== 'verify' || !validCode(nonce) || typeof signature !== 'string' || signature.length>8192)
@@ -114,8 +120,12 @@ export default async function partners(request, context) {
     // Only the winner of this conditional delete can apply the signed operation.
     const [claim] = await sql`DELETE FROM nftree_affiliate_challenges
       WHERE network=${network} AND nonce=${nonce} AND wallet=${wallet} AND expires_at>now()
-      RETURNING purpose,code`;
+      RETURNING purpose,code,review`;
     if (!claim) return fail('Expired or used message. Please sign again.',409);
+    if (claim.purpose === 'review') {
+      const order = await saveReview(sql,client,wallet,nonce,claim.review);
+      return order ? reply({network,order,payments:false}) : fail('Review expired or changed. Refresh the listing.',409);
+    }
     if (claim.purpose === 'register') {
       await sql`INSERT INTO nftree_affiliates(wallet,code) VALUES(${wallet},${adapter.codeFor(wallet)})
         ON CONFLICT(wallet) DO NOTHING`;
@@ -132,6 +142,7 @@ export default async function partners(request, context) {
     }
     return await dashboard(sql,network,wallet);
   } catch (error) {
+    if (error?.message === 'Listing unavailable') return fail('This official listing is unavailable.',409);
     console.error('NFTree referral service',error?.name,error?.code);
     return fail('Referral verification is temporarily unavailable. Please retry.',503);
   }

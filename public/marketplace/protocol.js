@@ -5,11 +5,12 @@ export const SUI_NETWORK = 'sui:mainnet';
 export const REFERRAL_BPS = 400;
 export const suiLinkSeed = wallet => 'nftree.net/mainnet/affiliate/v1/'+wallet;
 
-export function proofText({network = SUI_NETWORK, wallet, purpose, code, recipient, nonce, expires}) {
+export function proofText({network = SUI_NETWORK, wallet, purpose, code, recipient, nonce, expires, review}) {
   // Preserve the exact v1 signed bytes, including the network label.
   if (network !== SUI_NETWORK) throw Error('Unsupported referral network.');
   const actions = {
     register: 'Register this wallet for a free '+(REFERRAL_BPS/100)+'% referral link and view my dashboard.',
+    review: 'Review an official NFTree sale. No purchase authorization.',
     dashboard: 'View my private referral dashboard.',
     confirm: 'Confirm this referrer for 30 days on eligible official NFTree sales.',
   };
@@ -18,6 +19,11 @@ export function proofText({network = SUI_NETWORK, wallet, purpose, code, recipie
     actions[purpose],
     'Wallet '+wallet,
     ...(purpose === 'confirm' ? ['Referrer '+recipient, 'Code '+code] : []),
+    ...(purpose === 'review' ? [
+      'Market '+review.market, 'Listing '+review.listing+' revision '+review.revision,
+      'NFT '+review.id, 'Total '+review.price+' MIST',
+      'Show my verified referral and payout breakdown for this listing.',
+    ] : []),
     'Personal message only. No payment, transfer or transaction approval.',
     'Expires '+expires, 'Nonce '+nonce,
   ].join('\n');

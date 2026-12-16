@@ -16,6 +16,8 @@ const PETER: address = @0x18d72fc2a3df6d92d0806da3b04d92be056e2d6d35882a56c16ddb
 const DEV2: address = @0x0de00c55730739622b2f7acc92ca571d3c344b219e7c0d63a3660d58774c83f1;
 const ADMIN: address = @0x485953e2eadf4aa02af950cf8e914fbd2b67523385e73c36118341459d8d45c4;
 const ORIGINAL: vector<u8> = b"f6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT";
+// Prior pool purchase 55zdHr5TQgaoHjMz9Af3vBjbdXCcg1fpk9YMaNeADkaE.
+const EXCLUDED_221: address = @0xd004b6085b247f51223ccccfa9a293496f1b0fe86ddfd3258632e7cc4df24ce0;
 const FIXED: u64 = 25000000000;
 
 const EWrongType: u64 = 1;
@@ -27,31 +29,52 @@ const EAdmin: u64 = 6;
 const EStale: u64 = 7;
 
 public struct AdminCap has key { id: UID }
+public struct Approval has store, drop {
+    original: address, fixed: bool, evidence: address, valid_until: u64,
+}
+
+// Release manifest. Intentionally empty until provenance, custody, price
+// class and an expiry are independently approved for each original.
+fun sealed_approvals(): vector<Approval> { vector[] }
+
 public struct Market has key {
     id: UID,
     accepted: vector<u8>,
     paused: bool,
     // One entry per original. Consumed sales remain recorded permanently.
     admitted: Table<ID, bool>,
+    eligible: Table<ID, Approval>,
+    used: Table<address, bool>,
     authority: vector<u8>,
+    verifier: vector<u8>,
+    generation: u64,
+    confirmed: u8,
 }
 public struct Listing<T: key + store> has key {
     id: UID,
     item: T,
+    evidence: address,
     price: u64,
     fixed: bool,
     revision: u64,
 }
-public struct AuthoritySet has copy, drop { market: ID, key: vector<u8> }
+public struct AuthoritySet has copy, drop {
+    market: ID, generation: u64, key: vector<u8>, verifier: vector<u8>,
+}
+public struct MarketState has copy, drop { market: ID, generation: u64, paused: bool }
+public struct Consent has copy, drop { market: ID, generation: u64, wallet: address }
+public struct KeyProof has drop {
+    domain: vector<u8>, market: ID, generation: u64, key: vector<u8>, verifier: vector<u8>,
+}
 public struct Order has drop {
     domain: vector<u8>, market: ID, listing: ID, item: ID, buyer: address,
-    price: u64, revision: u64, referrer: Option<address>, expires: u64, nonce: address,
+    price: u64, fixed: bool, revision: u64, generation: u64, issued: u64, referrer: Option<address>, expires: u64, nonce: address,
 }
 public struct InventoryChange has copy, drop {
     listing: ID, item: ID, price: u64, fixed: bool, revision: u64, cancelled: bool,
 }
 public struct Sale has copy, drop {
-    nonce: address, settled_ms: u64, listing: ID, item: ID, buyer: address, price: u64, fixed: bool,
+    nonce: address, settled_ms: u64, market: ID, generation: u64, revision: u64, listing: ID, item: ID, buyer: address, price: u64, fixed: bool,
     referrer: Option<address>, commission: u64, buyback: u64, fund: u64, each_developer: u64,
 }
 public struct Payout has copy, drop {
@@ -64,9 +87,19 @@ fun init(ctx: &mut TxContext) {
 
 fun setup(accepted: vector<u8>, ctx: &mut TxContext) {
     transfer::transfer(AdminCap { id: object::new(ctx) }, ADMIN);
+    // The reviewed manifest is sealed at initialization. No runtime admin
+    // method can add IDs. Values distinguish fixed pools from priced originals.
+    let mut eligible: Table<ID, Approval> = table::new(ctx);
+    let mut approvals = sealed_approvals();
+    while (!approvals.is_empty()) {
+        let grant = approvals.pop_back();
+        assert!(grant.original != EXCLUDED_221 && grant.evidence != @0x0, EAdmitted);
+        eligible.add(object::id_from_address(grant.original), grant);
+    };
     transfer::share_object(Market {
         id: object::new(ctx), accepted, paused: true,
-        admitted: table::new(ctx), authority: vector[],
+        admitted: table::new(ctx), eligible, used: table::new(ctx),
+        authority: vector[], verifier: vector[], generation: 0, confirmed: 0,
     });
 }
 
@@ -75,21 +108,69 @@ public fun fixture<T>(ctx: &mut TxContext) {
     setup(type_name::with_original_ids<T>().into_string().into_bytes(), ctx);
 }
 
+#[test_only]
+public fun approve_fixture(market: &mut Market, id: ID, fixed: bool) {
+    market.eligible.add(id, Approval {
+        original: id.to_address(), fixed, evidence: @0x1, valid_until: 60000,
+    });
+}
+
+#[test_only]
+public fun fixture_keys(market: &mut Market, key: vector<u8>, verifier: vector<u8>) {
+    market.authority = key;
+    market.verifier = verifier;
+    market.confirmed = 15;
+    market.generation = 1;
+}
+
 fun check_admin(ctx: &TxContext) {
     assert!(ctx.sender() == ADMIN, EAdmin);
 }
 
 public fun set_paused(_: &AdminCap, market: &mut Market, paused: bool, ctx: &TxContext) {
     check_admin(ctx);
+    if (paused) {
+        market.generation = market.generation + 1;
+    } else {
+        assert!(market.authority.length() == 32 && market.verifier.length() == 32
+            && market.confirmed == 15, EAdmin);
+    };
     market.paused = paused;
+    event::emit(MarketState { market: object::id(market), generation: market.generation, paused });
 }
 
-/// One-time order verification key. A compromised signer requires a pause.
-public fun set_authority(_: &AdminCap, market: &mut Market, key: vector<u8>, ctx: &TxContext) {
+/// Rotation always clears all four consents. Each proof binds both roles.
+public fun set_authority(
+    _: &AdminCap, market: &mut Market, key: vector<u8>, verifier: vector<u8>,
+    signature: vector<u8>, counter_signature: vector<u8>, ctx: &TxContext,
+) {
     check_admin(ctx);
-    assert!(market.paused && market.authority.is_empty() && key.length() == 32, EAdmin);
+    assert!(market.paused && key.length() == 32 && verifier.length() == 32 && key != verifier, EAdmin);
+    let generation = market.generation + 1;
+    let proof = bcs::to_bytes(&KeyProof {
+        domain: b"nftree.net/sui:mainnet/keys/v2", market: object::id(market), generation, key, verifier,
+    });
+    assert!(ed25519::ed25519_verify(&signature, &key, &proof)
+        && ed25519::ed25519_verify(&counter_signature, &verifier, &proof), EAdmin);
     market.authority = key;
-    event::emit(AuthoritySet { market: object::id(market), key });
+    market.verifier = verifier;
+    market.generation = generation;
+    market.confirmed = 0;
+    event::emit(AuthoritySet { market: object::id(market), generation, key, verifier });
+}
+
+/// A sponsor cannot substitute the sender. Bind consent to the exact key pair.
+public fun confirm_keys(
+    market: &mut Market, generation: u64, key: vector<u8>, verifier: vector<u8>, ctx: &TxContext,
+) {
+    assert!(market.paused && key.length() == 32 && market.generation == generation
+        && market.authority == key && market.verifier == verifier, EAdmin);
+    let wallet = ctx.sender();
+    let bit: u8 = if (wallet == BUYBACK) 1 else if (wallet == FUND) 2
+        else if (wallet == PETER) 4 else if (wallet == DEV2) 8 else abort EAdmin;
+    assert!((market.confirmed & bit) == 0, EAdmin);
+    market.confirmed = market.confirmed | bit;
+    event::emit(Consent { market: object::id(market), generation, wallet });
 }
 
 fun validate_price(price: u64, fixed: bool) {
@@ -105,7 +186,7 @@ fun record<T: key + store>(listing: &Listing<T>, cancelled: bool) {
 }
 
 public fun list<T: key + store>(
-    _: &AdminCap, market: &mut Market, item: T, price: u64, fixed: bool, ctx: &mut TxContext,
+    _: &AdminCap, market: &mut Market, item: T, price: u64, fixed: bool, clock: &Clock, ctx: &mut TxContext,
 ) {
     check_admin(ctx);
     assert!(!market.paused, EPaused);
@@ -113,8 +194,12 @@ public fun list<T: key + store>(
     validate_price(price, fixed);
     let token = object::id(&item);
     assert!(!market.admitted.contains(token), EAdmitted);
+    assert!(token.to_address() != EXCLUDED_221 && market.eligible.contains(token), EAdmitted);
+    let grant = market.eligible.remove(token);
+    assert!(grant.fixed == fixed && grant.original == token.to_address(), EAdmitted);
+    assert!(clock.timestamp_ms() < grant.valid_until, EStale);
     market.admitted.add(token, true);
-    let listing = Listing { id: object::new(ctx), item, price, fixed, revision: 0 };
+    let listing = Listing { id: object::new(ctx), item, evidence: grant.evidence, price, fixed, revision: 0 };
     record(&listing, false);
     transfer::share_object(listing);
 }
@@ -135,7 +220,8 @@ public fun cancel<T: key + store>(
     check_admin(ctx);
     record(&listing, true);
     let Listing { id, item, .. } = listing;
-    market.admitted.remove(object::id(&item));
+    // Cancellation cannot resurrect the old inventory approval.
+    assert!(market.admitted.contains(object::id(&item)), EAdmitted);
     id.delete();
     transfer::public_transfer(item, ADMIN);
 }
@@ -148,36 +234,25 @@ fun pay(payment: &mut Coin<SUI>, amount: u64, recipient: address, listing: ID, l
 /// Every purchase requires a short-lived order, including ordinary sales.
 /// Consuming the unique shared listing prevents a second execution.
 public fun buy<T: key + store>(
-    market: &Market, listing: Listing<T>, revision: u64, payment: Coin<SUI>,
-    referrer: Option<address>, expires: u64, nonce: address,
-    signature: vector<u8>, clock: &Clock, ctx: &mut TxContext,
-) {
-    let now = clock.timestamp_ms();
-    assert!(expires > now && expires - now <= 120000, EStale);
-    let order = Order {
-        domain: b"nftree.net/sui:mainnet/primary/v1", market: object::id(market),
-        listing: object::id(&listing), item: object::id(&listing.item), buyer: ctx.sender(),
-        price: listing.price, revision, referrer, expires, nonce,
-    };
-    assert!(market.authority.length() == 32 && signature.length() == 64, EReferral);
-    assert!(ed25519::ed25519_verify(&signature, &market.authority, &bcs::to_bytes(&order)), EReferral);
-    settle(market, listing, revision, payment, referrer, nonce, now, ctx);
-}
-
-#[test_only]
-public fun fixture_settle<T: key + store>(
-    market: &Market, listing: Listing<T>, revision: u64, payment: Coin<SUI>,
-    referrer: Option<address>, ctx: &mut TxContext,
-) {
-    settle(market, listing, revision, payment, referrer, @0x0, 0, ctx);
-}
-
-fun settle<T: key + store>(
-    market: &Market, listing: Listing<T>, revision: u64, mut payment: Coin<SUI>,
-    referrer: Option<address>, nonce: address, settled_ms: u64, ctx: &mut TxContext,
+    market: &mut Market, listing: Listing<T>, revision: u64, mut payment: Coin<SUI>,
+    referrer: Option<address>, issued: u64, expires: u64, nonce: address,
+    signature: vector<u8>, counter_signature: vector<u8>, clock: &Clock, ctx: &mut TxContext,
 ) {
     assert!(!market.paused, EPaused);
-    assert!(listing.revision == revision, EStale);
+    let now = clock.timestamp_ms();
+    assert!(issued <= now && now < expires && expires - issued <= 120000, EStale);
+    assert!(listing.revision == revision && !market.used.contains(nonce), EStale);
+    let order = Order {
+        domain: b"nftree.net/sui:mainnet/primary/v2", market: object::id(market),
+        listing: object::id(&listing), item: object::id(&listing.item), buyer: ctx.sender(),
+        price: listing.price, fixed: listing.fixed, revision, generation: market.generation,
+        issued, referrer, expires, nonce,
+    };
+    let bytes = bcs::to_bytes(&order);
+    assert!(signature.length() == 64 && counter_signature.length() == 64, EReferral);
+    assert!(ed25519::ed25519_verify(&signature, &market.authority, &bytes)
+        && ed25519::ed25519_verify(&counter_signature, &market.verifier, &bytes), EReferral);
+    market.used.add(nonce, true);
     let buyer = ctx.sender();
     let sale = object::id(&listing);
     let Listing { id, item, price, fixed, .. } = listing;
@@ -199,7 +274,7 @@ fun settle<T: key + store>(
     pay(&mut payment, each_developer, DEV2, sale, 4, ctx);
     coin::destroy_zero(payment);
     event::emit(Sale {
-        nonce, settled_ms, listing: sale, item: object::id(&item), buyer, price, fixed,
+        nonce, settled_ms: now, market: object::id(market), generation: market.generation, revision, listing: sale, item: object::id(&item), buyer, price, fixed,
         referrer, commission, buyback, fund, each_developer,
     });
     id.delete();

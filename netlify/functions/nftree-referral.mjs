@@ -104,6 +104,10 @@ export function createReferralHandler({
   };
 }
 
-export default createReferralHandler();
+// Legacy helpers are retained for tests and a future universal program.
+// Do not issue challenges or write commission records for the retired partner.
+export default function retiredReferralHandler() {
+  return response({ error: "The legacy referral program has ended." }, 410);
+}
 
 export const config = { method: ["POST"] };

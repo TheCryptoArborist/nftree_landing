@@ -75,15 +75,24 @@
   to = "/.netlify/functions/nftree-sale-pools"
   status = 200
 
+# Retired ambassador route. Send old links to the normal mint page.
 [[redirects]]
   from = "/r/mischief-finance"
-  to = "/r/mischief-finance/index.html"
-  status = 200
+  to = "/mint"
+  status = 301
+  force = true
 
 [[redirects]]
   from = "/r/mischief-finance/"
-  to = "/r/mischief-finance/index.html"
-  status = 200
+  to = "/mint"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/r/mischief-finance/*"
+  to = "/mint"
+  status = 301
+  force = true
 
 [[redirects]]
   from = "/battle"

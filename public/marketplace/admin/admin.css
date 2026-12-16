@@ -36,3 +36,32 @@ input[type=checkbox]{accent-color:var(--mint);width:18px;height:18px;min-height:
  #search{flex-basis:100%}
  main{padding-top:1.5rem}
 }
+
+#gate label{display:block;margin-top:1.25rem;color:var(--mint);font-weight:700}
+#gate .tools{margin:.5rem 0}
+#gate select{flex:1;max-width:100%;min-width:10rem}
+#account{display:block;width:100%;margin-top:.5rem}
+#required{font: .82rem/1.55 monospace;overflow-wrap:anywhere}
+#help{color:var(--gold)}
+#heading{color:var(--ink)}
+header .row{flex-wrap:wrap;padding:.8rem 0}
+.session{display:flex;flex-wrap:wrap;gap:.5rem}
+.site-nav{flex-wrap:wrap;justify-content:center;gap:.5rem 1rem;font-size:.85rem}
+.site-nav a{white-space:nowrap}
+.admin-bar{background:#0c1d25;border-bottom:1px solid var(--line)}
+.admin-bar .wrap{display:flex;align-items:center;gap:2rem}
+.admin-bar .tabs{border:none;min-width:0;flex-wrap:wrap;gap:0 1.3rem}
+.admin-bar button span{margin-left:.4rem;font-size:.76rem;padding:.12rem .4rem;border-radius:8px;background:#ffffff0e;font-variant-numeric:tabular-nums}
+.admin-bar button:hover{color:var(--mint)}
+.admin-bar button{padding:.85rem 0}
+#gate:focus{outline:2px solid var(--mint);outline-offset:4px}
+@media(max-width:1250px){
+ .site-nav{order:3;width:100%;justify-content:flex-start;border-top:1px solid var(--line);padding-top:.75rem}
+}
+@media(max-width:760px){
+ .admin-bar .wrap{display:block;padding-top:.55rem}
+ .admin-bar .tabs{gap:0 1rem}
+ .admin-bar button{font-size:.83rem;padding:.5rem 0}
+ .session button{padding:.4rem .6rem;font-size:.8rem}
+ .site-nav a{padding:.25rem 0}
+}

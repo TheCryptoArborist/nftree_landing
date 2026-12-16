@@ -7,24 +7,59 @@
 <meta name="referrer" content="no-referrer">
 <title>Project inventory · NFTree</title>
 <link rel="stylesheet" href="../market.css">
-<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="admin.css?v=3">
 </head>
 <body>
 <header><div class="wrap row">
 <a href="/" class="brand"><img alt="" src="/assets/thickquidity-token-logo.jpg">NFTree</a>
-<a href="/marketplace/">Marketplace ↗</a>
-<button hidden class="ghost" id="lock">Lock dashboard</button>
+<nav class="site-nav" aria-label="Primary">
+        <a href="/">Home</a>
+        <a href="/#nfts">Marketplace</a>
+        <a href="/#referrals">Referrals</a>
+        <a href="/grove" class="grove-nav-link">My NFTrees</a>
+        <a href="/holders" class="holders-nav-link">Top 10 holders</a>
+        <a href="https://tree-token.xyz/play/" rel="noreferrer" target="_blank">TREE Arcade</a>
+        <a href="https://treedrop.xyz" rel="noreferrer" target="_blank">Rewards</a>
+        <a href="https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items" rel="noreferrer" target="_blank">TradePort</a>
+      </nav>
+<div class="session">
+<button id="switchWallet" class="ghost">Wallet</button>
+<button hidden class="ghost" id="lock">Lock dashboard</button></div>
 </div></header>
+<div class="admin-bar" id="adminBar" hidden>
+<div class="wrap">
+<small>Admin</small>
+<div class="tabs" role="group" aria-label="Admin inventory views">
+<button data-view="" data-source="">Inventory</button>
+<button data-view="" data-source="TradePort">TradePort listings</button>
+<button data-view="Unpriced" data-source="">Unpriced</button>
+<button data-view="Draft" data-source="">Drafts</button>
+<button data-view="For review" data-source="">For review</button>
+<button data-view="Locked" data-source="">Locked</button>
+</div>
+</div>
+</div>
 <main class="wrap">
 <small>Project admin &nbsp; / &nbsp; Sui</small>
-<h1>Inventory<span>.</span></h1>
+<h1><span id="heading">Inventory</span><span>.</span></h1>
 <p>Plan individual listings. Publishing, transfers and TradePort changes are disabled.</p>
-<section id="gate">
+<section id="gate" tabindex="-1">
 <h2>Connect your admin wallet</h2>
-<p>In Slush, select the account shown below. Allow NFTree.net to access it, then sign the read-only inventory message. No gas or transaction is needed.</p>
-<p><strong id="required"></strong></p>
-<p>The menu selects the wallet app. Change accounts inside your wallet.</p>
-<div class="tools"><select id="wallet" aria-label="Sui wallet"></select><button id="open">Connect admin wallet</button><button class="ghost" id="detect">Rescan wallet apps</button></div>
+<p>Connect here, then choose the address that can open this workspace.</p>
+<label for="wallet">1. Wallet app</label>
+<div class="tools">
+<select id="wallet" disabled></select><button id="connect" disabled>Connect wallet</button>
+<button class="ghost" id="detect">Rescan</button>
+</div>
+<label for="account">2. Sui account</label>
+<select id="account" disabled aria-describedby="required"><option value="">Connect to see shared accounts</option></select>
+<p id="required"></p>
+<p id="help" hidden>Missing an account? Allow this site to access it in your wallet, then refresh accounts. You can also disconnect and reconnect here.</p>
+<div class="tools">
+<button id="open" disabled>Verify admin account</button>
+<button id="disconnect" class="ghost" hidden>Disconnect wallet</button>
+</div>
+<p>Verification requests a read-only message signature. No transaction or gas is required.</p>
 </section>
 <p role="status" id="status"></p>
 <div hidden id="workspace">
@@ -59,5 +94,5 @@
 </div>
 </div>
 </main>
-<script type="module" src="admin.js?v=2"></script>
+<script type="module" src="admin.js?v=3"></script>
 </body></html>

@@ -1,4 +1,5 @@
 // Synthetic verification, gated to the official NFTree.net production build.
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { admin, inventory, priceMist, sui } from '../public/marketplace/admin/model.js';
@@ -9,7 +10,7 @@ import review from '../marketplace/admin-review.mjs';
 
 const env = process.env;
 const git = (...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
-if (git('log','-1','--format=%s') !== 'Build NFTree inventory draft dashboard') process.exit(0);
+if (git('log','-1','--format=%s') !== 'Add NFTree admin navigation and wallet account selection') process.exit(0);
 if (env.NETLIFY !== 'true' || env.CONTEXT !== 'production' || env.BRANCH !== 'main' ||
     env.SITE_ID !== '4d62f7a3-d5c0-4808-a01e-d00b6e232d88' ||
     env.URL?.replace(/\/$/,'') !== 'https://nftree.net') throw Error('NFTree.net production builder required');
@@ -24,7 +25,19 @@ const request = (origin,time)=>handler(new Request('https://nftree.net/.netlify/
   method:'POST',headers:{origin,'content-type':'application/json'},
   body:JSON.stringify({time,nonce:'0'.repeat(32),signature:'invalid'}),
 }));
+const html = readFileSync('public/marketplace/admin/index.html','utf8');
+const home = readFileSync('public/index.html','utf8');
+const links = page => [...page.match(/<nav class="site-nav"[\s\S]*?<\/nav>/)[0].matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
 const checks = {
+  'Home and all primary links present':()=>assert.deepEqual(links(html),['/',...links(home)]),
+  'Six admin views initially hidden':()=>{
+    assert.match(html,/id="adminBar" hidden/);
+    assert.deepEqual([...html.matchAll(/data-view="([^"]*)" data-source="([^"]*)"/g)].map(m=>m[1]||m[2]),
+      ['','TradePort','Unpriced','Draft','For review','Locked']);
+  },
+  'Separate account picker and verification initially disabled':()=>{
+    for (const id of ['wallet','account','connect','open']) assert.ok(html.includes('id="'+id+'" disabled'));
+  },
   'Exact decimal conversion':()=>assert.equal(sui(priceMist('25.0000002')),'25.0000002'),
   'Invalid or inexact prices':()=>{for (const x of ['0','1e2','-1','0.000000001','25.0000000001','18446744074']) assert.throws(()=>priceMist(x));},
   'Referred split':()=>assert.equal(allocation(priceMist('25'),true).referral,'1000000000'),
@@ -47,4 +60,4 @@ for (const [name,check] of Object.entries(checks)) {
   await check();
   console.log('PASS',name);
 }
-assert.equal(Object.keys(checks).length,17);
+assert.equal(Object.keys(checks).length,20);

@@ -1,7 +1,12 @@
 # NFTree inventory workspace
 
-After an approved website release, open **Inventory** in the marketplace
-with the project wallet connected, or visit https://nftree.net/marketplace/admin/.
+Open https://nftree.net/marketplace/admin/ directly. Choose the wallet app,
+press Connect wallet and choose the Sui address marked Project admin.
+If missing, share it in the wallet and choose Refresh accounts.
+Switch wallet locks the workspace and returns to this selector.
+The first navigation row links to the NFTree site. Once signed in, use the
+second row for Inventory, TradePort listings, Unpriced, Drafts, For review
+and Locked. These views reset filters and selection. Save edits first.
 Verify the project wallet with a read-only personal message. The page never
 asks for a seed phrase, coin payment or transaction approval.
 
@@ -35,7 +40,7 @@ list. No changes to the original NFTree contract are needed.
 
 ## Verification
 
-The commit-specific NFTree.net production build runs 17 synthetic checks.
+The commit-specific NFTree.net production build runs 17 synthetic checks and three markup checks.
 They do not validate a real admin signature or the visual workflow.
 After publishing, verify the page and locked state on NFTree.net. The owner
 can exercise wallet verification, single and bulk edits, refresh, export,

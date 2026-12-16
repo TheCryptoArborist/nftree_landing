@@ -629,6 +629,31 @@ function onConnectedWalletChange({ walletName, accountAddress }, callback) {
   });
 }
 
+// Inventory uses the exact wallet name and only currently shared mainnet accounts.
+function inventoryWallet(walletName) {
+  const wallet = walletsApi.get().find(w => w.name === walletName);
+  if (!wallet?.features?.[SUI_SIGN_PERSONAL_MESSAGE]?.signPersonalMessage ||
+      !wallet.features[StandardConnect]?.connect) throw Error("Wallet unavailable");
+  return wallet;
+}
+
+async function inventoryAccounts(walletName) {
+  const wallet = inventoryWallet(walletName);
+  const connection = await wallet.features[StandardConnect].connect();
+  return [...new Set(Array.from(connection.accounts ?? wallet.accounts)
+    .filter(a => a.chains?.includes(MAINNET_CHAIN))
+    .map(a => a.address))];
+}
+
+async function signInventoryReview({walletName, accountAddress, message}) {
+  const wallet = inventoryWallet(walletName);
+  const account = exactMainnetAccount(wallet.accounts, accountAddress);
+  if (!account) throw Error("Account no longer shared");
+  return wallet.features[SUI_SIGN_PERSONAL_MESSAGE].signPersonalMessage({
+    account, message: new TextEncoder().encode(message),
+  });
+}
+
 function availableWallets() {
   return mintCapableWallets().map((wallet) => ({
     name: wallet.name,
@@ -655,6 +680,8 @@ function onWalletsChanged(callback) {
 }
 
 window.NFTreeWalletMint = {
+  inventoryAccounts,
+  signInventoryReview,
   availableWallets,
   availableWalletNames,
   connectWallet,

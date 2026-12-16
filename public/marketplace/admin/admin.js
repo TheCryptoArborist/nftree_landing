@@ -67,8 +67,18 @@ async function open() {
   try {
     const connected = await api().connectWallet({walletName:$('wallet').value});
     if (attempt !== epoch) return;
-    if (connected.account !== admin) throw Error('Choose the project admin account.');
     const account = {walletName:connected.walletName,accountAddress:admin};
+    // Slush may share several accounts with the site. Sign only with the pinned admin.
+    if (connected.account !== admin) {
+      const match = await api().restoreWalletConnection(account);
+      if (attempt !== epoch) return;
+      if (!match.connected || match.account !== admin) {
+        lock();
+        status(connected.walletName+' returned '+connected.account.slice(0,8)+'…'+connected.account.slice(-6)+
+          '. In your wallet, disconnect NFTree.net from connected apps. Reconnect and share only the admin account shown above.');
+        return;
+      }
+    }
     unsubscribe = api().onConnectedWalletChange(account,state=>{
       if (!state.connected || state.account !== admin) lock();
     });
@@ -88,7 +98,7 @@ async function open() {
   } catch (err) {
     if (attempt !== epoch) return;
     lock();
-    status(err.message === 'Choose the project admin account.' ? err.message : 'Verification failed or expired. Reconnect to try again.');
+    status('Verification failed or expired. Reconnect to try again.');
   }
 }
 
@@ -249,6 +259,7 @@ function download() {
 }
 
 function start() {
+  $('required').textContent = 'Required Sui address · '+admin;
   $('detect').onclick = detect;
   $('open').onclick = open;
   $('lock').onclick = lock;

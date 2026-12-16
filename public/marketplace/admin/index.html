@@ -20,9 +20,11 @@
 <h1>Inventory<span>.</span></h1>
 <p>Plan individual listings. Publishing, transfers and TradePort changes are disabled.</p>
 <section id="gate">
-<h2>Open your workspace</h2>
-<p>Connect the project wallet and sign a read-only message. No gas or transaction is needed.</p>
-<div class="tools"><select id="wallet" aria-label="Sui wallet"></select><button id="open">Connect &amp; verify</button><button class="ghost" id="detect">Find wallets</button></div>
+<h2>Connect your admin wallet</h2>
+<p>In Slush, select the account shown below. Allow NFTree.net to access it, then sign the read-only inventory message. No gas or transaction is needed.</p>
+<p><strong id="required"></strong></p>
+<p>The menu selects the wallet app. Change accounts inside your wallet.</p>
+<div class="tools"><select id="wallet" aria-label="Sui wallet"></select><button id="open">Connect admin wallet</button><button class="ghost" id="detect">Rescan wallet apps</button></div>
 </section>
 <p role="status" id="status"></p>
 <div hidden id="workspace">
@@ -57,5 +59,5 @@
 </div>
 </div>
 </main>
-<script type="module" src="admin.js"></script>
+<script type="module" src="admin.js?v=2"></script>
 </body></html>

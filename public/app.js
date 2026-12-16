@@ -1,3 +1,4 @@
+import { tradeportLink } from "/grove-market.js";
 import { setGroveWallet } from "/grove.js";
 import { ALLOWED_REFERRAL_CODE, readStoredReferral } from "/referral-storage.js";
 import { clearPreparedReferralClaim, prepareReferralClaim } from "/referral-preflight.js";
@@ -568,7 +569,7 @@ function renderListingCard(listing) {
   const imageUrl = escapeHtml(listing.imageUrl || "");
   const numberLabel = listing.nftreeNumber ? `#${escapeHtml(listing.nftreeNumber)}` : "NFTree";
   const priceLabel = escapeHtml(listing.priceLabel || "Open");
-  const link = escapeHtml(listing.tradeportUrl || COLLECTION_URL);
+  const link = escapeHtml(tradeportLink({nftree:true, id:listing.nftObjectId}) || COLLECTION_URL);
 
   return `
     <article class="listing-card">
@@ -583,7 +584,13 @@ function renderListingCard(listing) {
           <span>${rarity}</span>
         </div>
         <p class="price-line">${priceLabel}</p>
-        <a class="button button-secondary" href="${link}" rel="noreferrer" target="_blank">Buy on TradePort</a>
+        <details class="market-details">
+          <summary>Listing details</summary>
+          <p>Seller · ${escapeHtml(listing.owner || "Unavailable")}</p>
+          <p>Object ID · ${escapeHtml(listing.nftObjectId || "Unavailable")}</p>
+          <p>External sale · No referral. Verify price and fees on TradePort.</p>
+        </details>
+        <a class="button button-secondary" href="${link}" rel="noreferrer" target="_blank">View on TradePort</a>
       </div>
     </article>
   `;
@@ -641,8 +648,21 @@ function applySalePools(payload, live = true) {
   updateMintButtons();
 }
 
-function renderListings() {
-  const visibleListings = state.listings.filter(listingMatches);
+const marketMax = document.querySelector("#marketMax");
+const marketOrder = document.querySelector("#marketOrder");
+const marketMore = document.querySelector("#marketMore");
+let marketLimit = 16;
+function renderListings(expand = false) {
+  marketLimit = expand === true ? marketLimit + 16 : 16;
+  const value = marketMax.value;
+  const [whole, fraction = ""] = value.split(".");
+  const max = /^\d+(\.\d{0,9})?$/.test(value) ? BigInt(whole+fraction.padEnd(9,"0")) : null;
+  const visibleListings = state.listings.filter(listing => listingMatches(listing)
+    && (max === null || (listing.priceMist && BigInt(listing.priceMist) <= max)));
+  if (marketOrder.value === "serial") visibleListings.sort((a,b)=>a.nftreeNumber-b.nftreeNumber);
+  else if (marketOrder.value) visibleListings.sort((a,b)=>
+    (marketOrder.value === "low" ? 1 : -1)*Number(BigInt(a.priceMist || 0)-BigInt(b.priceMist || 0)));
+  marketMore.hidden = visibleListings.length <= marketLimit;
 
   if (!visibleListings.length) {
     elements.listingGrid.innerHTML = `
@@ -654,7 +674,7 @@ function renderListings() {
     return;
   }
 
-  elements.listingGrid.innerHTML = visibleListings.map(renderListingCard).join("");
+  elements.listingGrid.innerHTML = visibleListings.slice(0,marketLimit).map(renderListingCard).join("");
 }
 
 function applyListings(payload) {
@@ -745,6 +765,24 @@ elements.listingSearch.addEventListener("input", (event) => {
   renderListings();
 });
 
+marketMax.addEventListener("input", () => renderListings());
+marketOrder.addEventListener("change", () => renderListings());
+marketMore.addEventListener("click", () => renderListings(true));
+document.querySelector("#marketClear").addEventListener("click", () => {
+  state.search = elements.listingSearch.value = marketMax.value = marketOrder.value = "";
+  document.querySelector('[data-rarity="all"]').click();
+});
+const sources = document.querySelectorAll("#marketBrowse button");
+for (const button of sources) button.addEventListener("click", () => {
+  for (const other of sources) other.setAttribute("aria-pressed", String(other === button));
+  const message = document.querySelector("#marketMessage");
+  const external = button.dataset.source === "external";
+  document.querySelector("#marketResults").hidden = !external;
+  message.hidden = external;
+  message.textContent = external ? "" : button.dataset.source === "official"
+    ? "Choose a specific project-owned NFTree at its individual price. Direct listings are coming soon. Current TradePort listings remain separate."
+    : "Community trading is coming soon. The creator royalty is 2.5%, with no additional marketplace fee.";
+});
 elements.refreshListings.addEventListener("click", loadListings);
 
 function walletInitial(walletName) {

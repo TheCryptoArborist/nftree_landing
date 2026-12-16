@@ -47,7 +47,12 @@
     <p>Registration is coming soon. Eligible official sales will include a 4% commission. No NFT ownership required. Resales, external listings and legacy mint purchases are excluded.</p>
     <h3>Example · 25 SUI official sale</h3>
     <label><input type="checkbox" id="example" checked> With a referral</label>
-    <p id="allocation" aria-live="polite"></p>
+    <dl id="allocation" aria-live="polite" aria-atomic="true">
+      <dt>Tree Treasury</dt><dd>20 SUI</dd>
+      <dt>Tree Fund donation reserve</dt><dd>1.25 SUI</dd>
+      <dt>Project dev fee</dt><dd id="projectFee">2.75 SUI</dd>
+      <dt>Referral commission</dt><dd id="commission">1 SUI</dd>
+    </dl>
   </section>
   <footer>Purchase review only · Transactions are disabled. No funds can be sent from this page.</footer>
 </main>
@@ -58,5 +63,6 @@
   <div id="preview"></div><small id="channel"></small><h2 id="title"></h2>
   <dl id="summary"></dl><p id="terms"></p><div id="actions"></div><p id="result" role="status"></p>
 </dialog>
+<script type="module" src="/marketplace/example.js"></script>
 <script type="module" src="/marketplace/market.js"></script>
 </body></html>

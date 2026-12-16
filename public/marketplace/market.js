@@ -141,7 +141,7 @@ function render() {
   $('grid').replaceChildren(...filtered.slice(0,limit).map(card));
   if (!filtered.length && view !== 'community') {
     const empty = view === 'official' && !items.some(x=>x.source === view)
-      ? 'No verified official listings are available yet.' : 'No matching listings. Try clearing the filters.';
+      ? 'Individually priced, project-owned NFTrees will appear here once direct listings open.' : 'No matching listings. Try clearing the filters.';
     $('grid').append(ui('p',empty,'empty'));
   }
   $('more').hidden = limit >= filtered.length;
@@ -159,14 +159,6 @@ async function start() {
   sdk.onerror = () => { $('notice').textContent = 'Wallet connection unavailable.'; };
   document.head.append(sdk);
   $('wallet').onclick = chooseWallet;
-  const showSplit = () => {
-    const referred = $('example').checked;
-    const dev = referred ? '1.375' : '1.875';
-    $('allocation').textContent = 'TREE buybacks 20 SUI · Tree Fund 1.25 SUI · Each developer '+dev+
-      ' SUI · Referrer '+(referred ? '1' : '0')+' SUI';
-  };
-  $('example').onchange = showSplit;
-  showSplit();
   $('detail').onclose = () => $('preview').replaceChildren();
   const update = () => { limit = 16; render(); };
   for (const id of ['search','max','order','rarity']) $(id).oninput = update;

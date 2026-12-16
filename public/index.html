@@ -27,8 +27,7 @@
         </span>
       </a>
       <nav class="site-nav" aria-label="Primary">
-        <a href="/#nfts">Shop</a>
-        <a href="/marketplace/">Marketplace</a>
+        <a href="/#nfts">Marketplace</a>
         <a href="/grove" class="grove-nav-link">My NFTrees</a>
         <a href="/holders" class="holders-nav-link">Top 10 holders</a>
         <a href="https://tree-token.xyz/play/" rel="noreferrer" target="_blank">TREE Arcade</a>
@@ -143,14 +142,14 @@
               </span>
               Buy a surprise NFTree
             </a>
-            <a class="button button-secondary" href="https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items" target="_blank" rel="noopener noreferrer">
+            <a class="button button-secondary" href="#marketBrowse">
               <span aria-hidden="true">
                 <svg viewBox="0 0 20 20">
                   <circle cx="9" cy="9" r="5" />
                   <path d="m13 13 4 4" />
                 </svg>
               </span>
-              Choose your NFTree on TradePort
+              Browse the marketplace
             </a>
             <a class="button button-primary mint-now-button" id="saleMintNowButton" href="#walletPicker" data-mint-trigger>
               Connect wallet for sales pool
@@ -178,8 +177,8 @@
       <section class="shop-section" id="nfts" aria-labelledby="shop-title">
         <div class="section-heading">
           <div>
-            <p class="microcopy">NFTREE SHOP</p>
-            <h2 id="shop-title">Buy an NFTree</h2>
+            <p class="microcopy">ORIGINAL COLLECTION · SUI</p>
+            <h2 id="shop-title">NFTree Marketplace</h2>
           </div>
           <div class="shop-actions">
             <button class="icon-button" id="refreshListings" type="button" aria-label="Refresh listings">
@@ -221,8 +220,8 @@
           </article>
           <aside class="acquisition-card listing-path-card" aria-label="NFTree listing path">
             <span>Browse listed NFTrees</span>
-            <h3>Pick your artwork on TradePort</h3>
-            <p>Use listings when you want to inspect artwork, number, rarity, and listed price before buying.</p>
+            <h3>Choose your NFTree</h3>
+            <p>Browse artwork and prices below. Current listings open on TradePort.</p>
             <div class="stats-grid compact listing-market-stats" aria-label="NFTree listing stats">
               <div class="stat-card">
                 <span>Listed</span>
@@ -237,6 +236,25 @@
           </aside>
         </div>
 
+        <details class="market-example" id="referrals">
+          <summary>How a 25 SUI official sale will be split</summary>
+          <p>The 4% referral program is coming soon. Current pool purchases and external sales do not qualify.</p>
+          <label><input type="checkbox" id="example" checked> With a referral</label>
+          <dl id="allocation" aria-live="polite" aria-atomic="true">
+            <dt>Tree Treasury</dt><dd>20 SUI</dd>
+            <dt>Tree Fund donation reserve</dt><dd>1.25 SUI</dd>
+            <dt>Project dev fee</dt><dd id="projectFee">2.75 SUI</dd>
+            <dt>Referral commission</dt><dd id="commission">1 SUI</dd>
+          </dl>
+        </details>
+        <div id="marketBrowse" class="market-sources" role="group" aria-label="Listing source">
+          <button type="button" data-source="external" aria-pressed="true">TradePort listings</button>
+          <button type="button" data-source="official" aria-pressed="false">Official collection</button>
+          <button type="button" data-source="community" aria-pressed="false">Community</button>
+          <a href="/marketplace/">Full marketplace ↗</a>
+        </div>
+        <p id="marketMessage" role="status" hidden></p>
+        <div id="marketResults">
         <div class="shop-toolbar" aria-label="NFTree shop filters">
           <label class="search-box" for="listingSearch">
             <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -255,8 +273,18 @@
           </div>
         </div>
 
+        <div class="market-controls">
+          <label>Max SUI <input type="number" id="marketMax" min="0" step="any" placeholder="Any"></label>
+          <select id="marketOrder" aria-label="Sort listings">
+            <option value="">Featured</option><option value="low">Lowest price</option>
+            <option value="high">Highest price</option><option value="serial">Serial number</option>
+          </select>
+          <button type="button" id="marketClear">Reset filters</button>
+        </div>
         <div class="status-line" id="listingStatus" aria-live="polite">Loading current TradePort listings.</div>
         <div class="listing-grid" id="listingGrid" aria-live="polite"></div>
+        <button class="button button-secondary" id="marketMore" type="button" hidden>Show more NFTrees</button>
+        </div>
       </section>
 
       <section class="footer-arcade-promo" aria-label="TREE Arcade">
@@ -363,6 +391,7 @@
     </div>
 
     <script src="/assets/nftree-wallet-mint.js"></script>
+    <script type="module" src="/marketplace/example.js"></script>
     <script type="module" src="/app.js"></script>
   <script type="module" src="/holders.js"></script>
   </body>

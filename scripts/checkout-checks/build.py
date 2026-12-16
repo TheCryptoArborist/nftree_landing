@@ -1,0 +1,120 @@
+"""NFTree.net build only. Never import a live database connection."""
+import base64
+import ctypes as c
+import errno
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tarfile
+import tempfile
+
+marker = 'Verify NFTree checkout integration in disposable PostgreSQL 17'
+site = '4d62f7a3-d5c0-4808-a01e-d00b6e232d88'
+url = 'https://registry.npmjs.org/@embedded-postgres/linux-x64/-/linux-x64-17.12.0-beta.19.tgz'
+integrity = '8N6O9R9fadbb8Fnab2DUwhjVr4zKck8+Z1kTuEKiMdPvlzySv1vVNZLCttsv3ErkIkDwvHq0eWBNi9kAmfrPcw=='
+root = Path(__file__).resolve().parents[2]
+here = Path(__file__).resolve().parent
+
+
+def guard():
+    # Block all socket families except AF_UNIX before starting PostgreSQL or Node.
+    class Comparison(c.Structure):
+        _fields_ = [('arg',c.c_uint),('op',c.c_int),('a',c.c_uint64),('b',c.c_uint64)]
+    lib = c.CDLL('libseccomp.so.2')
+    lib.seccomp_init.restype = c.c_void_p
+    ctx = c.c_void_p(lib.seccomp_init(0x7fff0000))
+    cmp = Comparison(0,1,1,0)  # SCMP_CMP_NE, AF_UNIX
+    for name in (b'socket',b'io_uring_setup'):
+        nr = lib.seccomp_syscall_resolve_name(name)
+        if not ctx or nr<0 or lib.seccomp_rule_add_array(ctx,0x50000|errno.EPERM,nr,
+                int(name==b'socket'),c.byref(cmp)):
+            os._exit(125)
+    if lib.seccomp_load(ctx):
+        os._exit(125)
+
+
+def run(work):
+    safe = dict(HOME=str(work),TMPDIR=str(work),PATH='/usr/bin:/bin',LANG='C',LC_ALL='C')
+    def command(*args, isolated=True, timeout=60):
+        subprocess.run(args, cwd=work, env=safe, check=True, timeout=timeout,
+                       stdin=subprocess.DEVNULL, preexec_fn=guard if isolated else None)
+
+    # Copy only committed source and selected migrations to scratch space.
+    for name in ['marketplace/checkout.mjs','public/marketplace/protocol.js',
+                 'public/marketplace/allocation.js','netlify/functions/grove-core.mjs',
+                 'netlify/functions/nftree-partners.mjs'] + [
+                     'netlify/database/migrations/'+n+'.sql' for n in
+                     ['20261216220000_nftree_referrals','20261217010000_referral_networks',
+                      '20261217020000_primary_reviews']]:
+        (work/name).parent.mkdir(exist_ok=True,parents=True)
+        shutil.copyfile(root/name,work/name)
+    command('git','apply','--unidiff-zero','--whitespace=error',here/'isolated.patch')
+    (work/'package.json').write_text('{"type":"module"}')
+    (work/'node_modules').symlink_to(root/'node_modules',target_is_directory=True)
+    shutil.copyfile(here/'suite.mjs',work/'suite.mjs')
+    # Replace dependencies in the throwaway copy only. No live RPC or database.
+    def replace(path,old,new):
+        p=work/path
+        text=p.read_text()
+        if text.count(old)!=1:
+            raise RuntimeError('Unexpected dependency in '+path)
+        p.write_text(text.replace(old,new))
+    replace('marketplace/checkout.mjs','const approved = null;',
+            'const approved = globalThis.fixture.config;')
+    fn='netlify/functions/nftree-partners.mjs'
+    replace(fn,"import { getDatabase } from '@netlify/database';",
+            'const getDatabase = () => globalThis.fixture.db;')
+    replace(fn,"import { SuiGrpcClient } from '@mysten/sui/grpc';",'')
+    replace(fn,"const client = new SuiGrpcClient({network:'mainnet',baseUrl:process.env.SUI_GRPC_URL || 'https://fullnode.mainnet.sui.io:443'});",
+            'const client = globalThis.fixture.client;')
+    archive=work/'pg.tgz'
+    command('curl','-q','-fsSL','--proto','=https','--retry','1','-o',archive,url,isolated=False)
+    if hashlib.sha512(archive.read_bytes()).digest()!=base64.b64decode(integrity):
+        raise RuntimeError('PostgreSQL integrity failure')
+    with tarfile.open(archive) as tar:
+        for item in tar:
+            if not item.isfile() or not item.name.startswith('package/native/'):
+                continue
+            dest=(work/item.name).resolve()
+            if not dest.is_relative_to(work/'package/native'):
+                raise RuntimeError('Invalid path')
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            with dest.open('xb') as f:
+                shutil.copyfileobj(tar.extractfile(item),f)
+            dest.chmod(0o700 if dest.parent.name=='bin' else 0o600)
+    native=work/'package/native'
+    for link in json.loads((native/'pg-symlinks.json').read_text()):
+        src,dst=[(work/'package'/link[k]).resolve() for k in ['source','target']]
+        if src.parent!=native/'lib' or dst.parent!=native/'lib':
+            raise RuntimeError('Invalid library link')
+        dst.symlink_to(src)
+    safe['LD_LIBRARY_PATH']=str(native/'lib')
+    pg=native/'bin'
+    data=work/'data'
+    command(pg/'initdb','--no-sync','-A','trust','-U','fixture','-E','UTF8','-D',data)
+    with (data/'postgresql.conf').open('a') as f:
+        f.write("\nlisten_addresses = ''\nunix_socket_directories = '"+str(work)+"'\nunix_socket_permissions = 0700\n")
+    command(pg/'pg_ctl','-D',data,'-l',work/'pg.log','-w','start')
+    try:
+        del safe['LD_LIBRARY_PATH']
+        safe['NFTREE_CHECKOUT_FIXTURE']=str(work)
+        command(shutil.which('node'),work/'suite.mjs',timeout=90)
+    finally:
+        safe['LD_LIBRARY_PATH']=str(native/'lib')
+        command(pg/'pg_ctl','-D',data,'-m','immediate','-w','stop')
+
+
+if __name__=='__main__':
+    def git(*args):
+        return subprocess.check_output(['git',*args],text=True).strip()
+    if git('log','-1','--format=%s')==marker:
+        expected={'NETLIFY':'true','CONTEXT':'production','BRANCH':'main','SITE_ID':site,
+                  'COMMIT_REF':git('rev-parse','HEAD')}
+        if os.getenv('URL','').rstrip('/')!='https://nftree.net' or any(
+                os.getenv(k)!=v for k,v in expected.items()):
+            raise SystemExit('NFTree.net production builder required')
+        with tempfile.TemporaryDirectory(prefix='nftree-orders-',dir='/tmp') as tmp:
+            run(Path(tmp))

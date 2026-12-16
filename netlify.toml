@@ -1,5 +1,5 @@
 [build]
-  command = "python3 scripts/nftree-move-build.py && npm run build"
+  command = "python3 scripts/nftree-move-build.py && python3 scripts/checkout-checks/build.py && npm run build"
   publish = "public"
 
 [build.environment]

@@ -1,0 +1,314 @@
+diff --git a/marketplace/checkout.mjs b/marketplace/checkout.mjs
+index e80699b..c39afd1 100644
+--- a/marketplace/checkout.mjs
++++ b/marketplace/checkout.mjs
+@@ -0,0 +1,7 @@
++import { Ed25519PublicKey } from '@mysten/sui/keypairs/ed25519';
++import { createHash } from 'node:crypto';
++import { allocation, payouts } from '../public/marketplace/allocation.js';
++import { SUI_NETWORK, suiLinkSeed, orderConsent } from '../public/marketplace/protocol.js';
++
++import { isValidPersonalMessageSignature } from '@mysten/sui/verify';
++import { isDeepStrictEqual } from 'node:util';
+@@ -5,0 +13,9 @@ export const address = value => typeof value === 'string' && /^0x[a-f0-9]{64}$/.
++const excluded = '0xd004b6085b247f51223ccccfa9a293496f1b0fe86ddfd3258632e7cc4df24ce0';
++const sha256 = value => createHash('sha256').update(value).digest('hex');
++const keyHex = value => {
++  if (Array.isArray(value) && value.length===32 && value.every(n=>Number.isInteger(n)&&n>=0&&n<=255))
++    return Buffer.from(value).toString('hex');
++  if (typeof value==='string' && /^[A-Za-z0-9+/]{43}=$/.test(value))
++    return Buffer.from(value,'base64').toString('hex');
++  throw Error('Missing verification key');
++};
+@@ -13,2 +29,4 @@ export async function inventory(client, config) {
+-  if (!address(packageId) || !address(marketId) || !Array.isArray(listings)
+-      || new Set(listings.map(x => x.listing)).size !== listings.length || listings.length > 49 || listings.some(x => !address(x.listing) || !address(x.item))
++  if (!/^[a-f0-9]{64}$/.test(config.publicKey) || !/^[a-f0-9]{64}$/.test(config.verifier)
++      || config.publicKey===config.verifier || !mist(config.generation) || !address(packageId) || !address(marketId) || !Array.isArray(listings)
++      || new Set(listings.map(x => x.listing)).size !== listings.length || listings.length > 49 || listings.some(x => !address(x.listing) || !address(x.item) ||
++        x.item===excluded || typeof x.fixed!=='boolean' || !/^[a-f0-9]{64}$/.test(x.evidenceHash))
+@@ -15,0 +34,2 @@ export async function inventory(client, config) {
++  const {chainIdentifier} = await client.getChainIdentifier();
++  if (!config.chainIdentifier || chainIdentifier !== config.chainIdentifier || client.network !== 'mainnet') throw Error('Wrong Sui network');
+@@ -21 +41,3 @@ export async function inventory(client, config) {
+-      || !market.owner?.Shared || market.json?.paused !== false) throw Error('Market unavailable');
++      || !market.owner?.Shared || market.json?.paused !== false || market.json.confirmed!==15
++      || market.json.generation!==config.generation || keyHex(market.json.authority)!==config.publicKey
++      || keyHex(market.json.verifier)!==config.verifier) throw Error('Market unavailable');
+@@ -26,0 +49 @@ export async function inventory(client, config) {
++        || fields?.evidence !== '0x'+listings[i].evidenceHash
+@@ -30 +53 @@ export async function inventory(client, config) {
+-        || (fields.fixed && fields.price !== '25000000000')) throw Error('Unverified offer');
++        || fields.fixed !== listings[i].fixed || (fields.fixed && fields.price !== '25000000000')) throw Error('Unverified offer');
+@@ -40,5 +62,0 @@ export async function inventory(client, config) {
+-import { Ed25519PublicKey } from '@mysten/sui/keypairs/ed25519';
+-import { createHash } from 'node:crypto';
+-import { allocation, payouts } from '../public/marketplace/allocation.js';
+-import { SUI_NETWORK, suiLinkSeed } from '../public/marketplace/protocol.js';
+-
+@@ -55 +73 @@ export async function review(client,selection) {
+-  return {market:approved.marketId, listing:item.listing, id:item.id, price:item.price,
++  return {market:approved.marketId, generation:approved.generation, listing:item.listing, id:item.id, price:item.price,
+@@ -61 +79 @@ export async function saveReview(sql,client,buyer,nonce,previous) {
+-  if (previous.market !== item.market) return null;
++  if (previous.market !== item.market || previous.generation !== item.generation) return null;
+@@ -87 +105 @@ const Order = bcs.struct('Order',{
+-  buyer:bcs.Address,price:bcs.u64(),revision:bcs.u64(),referrer:bcs.option(bcs.Address),
++  buyer:bcs.Address,price:bcs.u64(),fixed:bcs.bool(),revision:bcs.u64(),generation:bcs.u64(),issued:bcs.u64(),referrer:bcs.option(bcs.Address),
+@@ -92 +110 @@ export function orderBytes(order) {
+-  return Order.serialize({...order,domain:Array.from(new TextEncoder().encode('nftree.net/sui:mainnet/primary/v1')),
++  return Order.serialize({...order,domain:Array.from(new TextEncoder().encode('nftree.net/sui:mainnet/primary/v2')),
+@@ -96,2 +114,2 @@ export function orderBytes(order) {
+-// For a future isolated order authority. No key, signing or submission here.
+-export async function draft(client,order,signature) {
++// Internal only. Never accept a browser-constructed order.
++async function draft(client,order,signature,counterSignature) {
+@@ -99,3 +117,5 @@ export async function draft(client,order,signature) {
+-      order.recipient === order.buyer || !Number.isSafeInteger(order.expires) ||
+-      order.expires <= Date.now() || order.expires > Date.now()+120000 ||
+-      !await new Ed25519PublicKey(approved.publicKey).verify(orderBytes(order),signature))
++      order.generation!==approved.generation || order.issued>Date.now() ||
++      order.expires-order.issued>120000 || order.recipient === order.buyer || !Number.isSafeInteger(order.expires) ||
++      order.expires <= Date.now() || order.expires <= order.issued ||
++      !await new Ed25519PublicKey(Buffer.from(approved.publicKey,'hex')).verify(orderBytes(order),signature) ||
++      !await new Ed25519PublicKey(Buffer.from(approved.verifier,'hex')).verify(orderBytes(order),counterSignature))
+@@ -112,2 +132,2 @@ export async function draft(client,order,signature) {
+-      payment,tx.pure.option('address',order.recipient),tx.pure.u64(order.expires),
+-      tx.pure.address('0x'+order.nonce),tx.pure.vector('u8',Array.from(signature)),tx.object.clock()],
++      payment,tx.pure.option('address',order.recipient),tx.pure.u64(order.issued),tx.pure.u64(order.expires),
++      tx.pure.address('0x'+order.nonce),tx.pure.vector('u8',Array.from(signature)),tx.pure.vector('u8',Array.from(counterSignature)),tx.object.clock()],
+@@ -119 +139 @@ const Sale = bcs.struct('Sale',{
+-  nonce:bcs.Address, settled:bcs.u64(), listing:bcs.Address, id:bcs.Address,
++  nonce:bcs.Address, settled:bcs.u64(), market:bcs.Address,generation:bcs.u64(),revision:bcs.u64(),listing:bcs.Address, id:bcs.Address,
+@@ -130,0 +151,3 @@ export async function reconcile(sql,client,digest,index) {
++  if (client.network!=='mainnet' || !approved.chainIdentifier ||
++      (await client.getChainIdentifier()).chainIdentifier!==approved.chainIdentifier)
++    throw Error('Wrong settlement network');
+@@ -137,2 +160,6 @@ export async function reconcile(sql,client,digest,index) {
+-  const [record] = await sql`SELECT buyer,snapshot,code,expires_at FROM nftree_primary_reviews
+-    WHERE nonce=${nonce} AND network=${SUI_NETWORK}`;
++  const [record] = await sql`SELECT r.buyer,r.snapshot,r.code,o.issued_ms,o.expires_ms,o.payload_hash,
++      o.signature,o.counter_signature,o.buyer_proof
++    FROM nftree_primary_reviews r JOIN nftree_primary_orders o USING(nonce,buyer)
++    WHERE nonce=${nonce} AND network=${SUI_NETWORK} AND o.signature IS NOT NULL
++      AND o.listing=(r.snapshot->>'listing') AND o.generation::text=(r.snapshot->>'generation')
++      AND o.expires_ms=floor(extract(epoch FROM r.expires_at)*1000)`;
+@@ -141,2 +168,4 @@ export async function reconcile(sql,client,digest,index) {
+-      Number(sale.settled) >= Date.parse(record.expires_at) ||
+-      !['id','listing','price','fixed','recipient'].every(k=>sale[k]===snapshot[k]) ||
++      Number(sale.settled) < Number(record.issued_ms) || Number(sale.settled) >= Number(record.expires_ms) ||
++      record.payload_hash!==sha256(orderBytes({...snapshot,nonce,buyer:record.buyer,
++        issued:Number(record.issued_ms),expires:Number(record.expires_ms)})) ||
++      !['id','listing','price','fixed','recipient','market','generation','revision'].every(k=>sale[k]===snapshot[k]) ||
+@@ -144,0 +174,18 @@ export async function reconcile(sql,client,digest,index) {
++  // Verify the original evidence even for delayed or replayed receipts.
++  // Fail closed on a key rotation until the previous generation is pinned.
++  const keys = sale.generation===approved.generation ? approved :
++    approved.retiredGenerations?.find(x=>x.generation===sale.generation);
++  const original = {...snapshot,nonce,buyer:record.buyer,issued:Number(record.issued_ms),
++    expires:Number(record.expires_ms)};
++  const bytes=orderBytes(original);
++  if (!keys || keys.publicKey===keys.verifier ||
++      !await new Ed25519PublicKey(Buffer.from(keys.publicKey,'hex')).verify(bytes,Buffer.from(record.signature,'hex')) ||
++      !await new Ed25519PublicKey(Buffer.from(keys.verifier,'hex')).verify(bytes,Buffer.from(record.counter_signature,'hex')) ||
++      !await isValidPersonalMessageSignature(new TextEncoder().encode(orderConsent(original)),
++        record.buyer_proof,{address:record.buyer,client}))
++    throw Error('Invalid settlement authorization');
++  if (record.code!==snapshot.code || sale.recipient===sale.buyer ||
++      record.code!==(sale.recipient===null ? null : sha256(suiLinkSeed(sale.recipient))) ||
++      (sale.recipient!==null && !(Date.parse(snapshot.until)>=original.expires)) ||
++      !isDeepStrictEqual(snapshot.legs,payouts(sale.price,sale.recipient)))
++    throw Error('Settlement referral mismatch');
+@@ -153 +200 @@ export async function reconcile(sql,client,digest,index) {
+-  return sql`WITH receipt AS (
++  const receipts = await sql`WITH receipt AS (
+@@ -162,0 +210,100 @@ export async function reconcile(sql,client,digest,index) {
++  if (receipts.length) return receipts;
++  const prior = await sql`SELECT digest,event_index FROM nftree_primary_receipts
++    WHERE nonce=${nonce} AND digest=${digest} AND event_index=${index}
++      AND listing=${sale.listing} AND item=${sale.id}`;
++  if (!prior.length) throw Error('Conflicting receipt. Quarantine this order.');
++  return prior;
++}
++
++async function verifiedTerms(db,client,r,nonce,buyerProof) {
++  const {buyer,snapshot:s} = r;
++  const selection = await review(client,s);
++  const {rows:[binding]} = await db.query(`SELECT t.code,t.expires_at FROM nftree_attribution t
++    WHERE t.network='sui:mainnet' AND t.buyer=$1 AND t.expires_at>clock_timestamp()`,[buyer]);
++  let recipient=null;
++  if (binding) {
++    const {rows:[wallet]} = await db.query(`SELECT w.address FROM nftree_referral_wallets w
++      JOIN nftree_affiliates a USING(code) WHERE w.network='sui:mainnet' AND w.code=$1
++      AND a.wallet=w.address`,[binding.code]);
++    if (!address(wallet?.address) || wallet.address===buyer ||
++        sha256(suiLinkSeed(wallet.address))!==binding.code) throw Error('Invalid binding');
++    recipient=wallet.address;
++  }
++  const expected = {...selection,recipient,code:binding?.code ?? null,
++    until:binding ? new Date(binding.expires_at).toISOString() : null,legs:payouts(selection.price,recipient)};
++  const expires = new Date(r.expires_at).getTime();
++  if (r.code!==expected.code || !isDeepStrictEqual(s,expected) ||
++      (binding && expires>Date.parse(expected.until))) throw Error('Review changed. Request new consent.');
++  const order={...expected,buyer,nonce,expires};
++  if (!await isValidPersonalMessageSignature(new TextEncoder().encode(orderConsent(order)),
++      buyerProof,{address:buyer,client})) throw Error('Buyer consent required');
++  return order;
++}
++
++// Run independently inside each isolated signer before authorizing bytes.
++// The caller supplies only a nonce. Each deployment pins its own reviewed
++// manifest, mainnet provider and read access to committed reservations.
++export async function authorizedBytes(pool,client,nonce) {
++  if (!approved || typeof nonce!=='string' || !/^[a-f0-9]{64}$/.test(nonce)) throw Error('Authorization disabled');
++  const {rows:[r]}=await pool.query(`SELECT r.*,o.issued_ms,o.expires_ms,o.buyer_proof,o.payload_hash
++    FROM nftree_primary_reviews r JOIN nftree_primary_orders o USING(nonce,buyer)
++    WHERE nonce=$1 AND r.network='sui:mainnet' AND o.signature IS NULL
++      AND o.listing=(r.snapshot->>'listing') AND o.generation::text=(r.snapshot->>'generation')
++      AND r.expires_at>clock_timestamp()`,[nonce]);
++  if (!r) throw Error('Missing reservation');
++  const order=await verifiedTerms(pool,client,r,nonce,r.buyer_proof);
++  order.issued=Number(r.issued_ms);
++  const bytes=orderBytes(order);
++  if (Number(r.expires_ms)!==order.expires || order.issued>Date.now() ||
++      order.issued<new Date(r.created_at).getTime() || order.expires<=Date.now() ||
++      order.expires-order.issued>120000 || sha256(bytes)!==r.payload_hash)
++    throw Error('Reservation mismatch');
++  return bytes;
++}
++
++// Internal only. Call with a trusted database pool and independently operated
++// signers. No HTTP route, private key or RPC signing service is installed.
++export async function issueReviewedOrder(pool,client,nonce,buyerProof,issuer,verifier) {
++  if (!approved || typeof nonce!=='string' || !/^[a-f0-9]{64}$/.test(nonce) || typeof buyerProof!=='string' ||
++      buyerProof.length>8192 || issuer===verifier) throw Error('Issuance unavailable');
++  const db = await pool.connect();
++  let order, hash;
++  try {
++    await db.query('BEGIN ISOLATION LEVEL READ COMMITTED');
++    await db.query("SET LOCAL lock_timeout='2s'");
++    await db.query("SET LOCAL idle_in_transaction_session_timeout='20s'");
++    const {rows:[r]} = await db.query(`SELECT * FROM nftree_primary_reviews
++      WHERE nonce=$1 AND network='sui:mainnet' AND expires_at>clock_timestamp() FOR UPDATE`,[nonce]);
++    if (!r) throw Error('Review expired');
++    const {buyer,snapshot:s} = r;
++    for (const lock of ['primary/buyer/'+buyer,'primary/listing/'+s.listing])
++      await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[lock]);
++    order = await verifiedTerms(db,client,r,nonce,buyerProof);
++    const {expires}=order;
++    const {rows:[time]}=await db.query('SELECT floor(extract(epoch FROM clock_timestamp())*1000)::bigint AS ms');
++    order.issued=Number(time.ms);
++    if (expires-order.issued<5000 || expires-order.issued>120000) throw Error('Refresh review');
++    hash=sha256(orderBytes(order));
++    const reserved=await db.query(`INSERT INTO nftree_primary_orders
++      (nonce,buyer,listing,generation,issued_ms,expires_ms,payload_hash,buyer_proof)
++      SELECT $1,$2,$3,$4,$5,$6,$7,$8 WHERE NOT EXISTS (
++        SELECT 1 FROM nftree_primary_orders WHERE (buyer=$2 OR listing=$3) AND expires_ms>$5
++      ) ON CONFLICT DO NOTHING RETURNING nonce`,[nonce,buyer,s.listing,s.generation,order.issued,expires,hash,buyerProof]);
++    if (reserved.rows.length!==1) throw Error('Duplicate or overlapping order');
++    await db.query('COMMIT');
++  } catch (error) {
++    await db.query('ROLLBACK');
++    throw error;
++  } finally { db.release(); }
++
++  // Commit before requesting any signatures. A failed request cannot be
++  // retried with new terms or silently fall back to an unreferred order.
++  // Each isolated signer loads the reservation by nonce and reconstructs it.
++  const [sig,second]=await Promise.all([issuer(nonce),verifier(nonce)]);
++  const tx = await draft(client,order,sig,second);
++  const saved = await pool.query(`UPDATE nftree_primary_orders SET signature=$2,counter_signature=$3
++    WHERE nonce=$1 AND payload_hash=$4 AND signature IS NULL
++      AND expires_ms>extract(epoch FROM clock_timestamp())*1000 RETURNING nonce`,
++    [nonce,Buffer.from(sig).toString('hex'),Buffer.from(second).toString('hex'),hash]);
++  if (!saved.rows.length) throw Error('Authorization expired');
++  return tx;
+diff --git a/netlify/database/migrations/20261217030000_order_guards.sql b/netlify/database/migrations/20261217030000_order_guards.sql
+new file mode 100644
+index 0000000..78847c7
+--- /dev/null
++++ b/netlify/database/migrations/20261217030000_order_guards.sql
+@@ -0,0 +1,53 @@
++-- A reservation never credits a sale. Keep failed attempts until expiry.
++CREATE TABLE nftree_primary_orders (
++  nonce text PRIMARY KEY REFERENCES nftree_primary_reviews(nonce),
++  buyer text NOT NULL,
++  listing text NOT NULL,
++  generation numeric(20,0) NOT NULL,
++  issued_ms bigint NOT NULL,
++  expires_ms bigint NOT NULL,
++  payload_hash text NOT NULL CHECK (payload_hash ~ '^[a-f0-9]{64}$'),
++  buyer_proof text NOT NULL,
++  signature text,
++  counter_signature text,
++  CHECK ((signature IS NULL) = (counter_signature IS NULL)),
++  CHECK (expires_ms > issued_ms AND expires_ms - issued_ms <= 120000)
++);
++CREATE INDEX nftree_order_buyer ON nftree_primary_orders(buyer,expires_ms);
++CREATE INDEX nftree_order_listing ON nftree_primary_orders(listing,expires_ms);
++
++-- A concurrent confirmation must wait for issuance, including when no
++-- previous attribution row exists. Server issuance takes this same lock.
++CREATE FUNCTION nftree_guard_active_order() RETURNS trigger LANGUAGE plpgsql AS $$
++DECLARE
++  who text;
++BEGIN
++  IF TG_OP = 'DELETE' THEN who := OLD.buyer; ELSE who := NEW.buyer; END IF;
++  IF TG_OP = 'UPDATE' AND (NEW.buyer,NEW.network) IS DISTINCT FROM (OLD.buyer,OLD.network) THEN
++    RAISE EXCEPTION 'Cannot move attribution';
++  END IF;
++  PERFORM pg_advisory_xact_lock(hashtextextended('primary/buyer/' || who,0));
++  IF EXISTS (SELECT 1 FROM nftree_primary_orders WHERE buyer=who
++    AND expires_ms > extract(epoch FROM clock_timestamp())*1000) THEN
++    RAISE EXCEPTION 'Active sale review' USING ERRCODE='P0409';
++  END IF;
++  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
++  RETURN NEW;
++END;
++$$;
++CREATE TRIGGER nftree_freeze_attribution BEFORE INSERT OR UPDATE OR DELETE ON nftree_attribution
++  FOR EACH ROW EXECUTE FUNCTION nftree_guard_active_order();
++
++-- A verified Sui link has a fixed recipient. Never let an update change the
++-- meaning of an existing review, including before its reservation is issued.
++CREATE FUNCTION nftree_guard_sui_recipient() RETURNS trigger LANGUAGE plpgsql AS $$
++BEGIN
++  IF OLD.network='sui:mainnet' THEN
++    RAISE EXCEPTION 'Sui referral wallet is immutable';
++  END IF;
++  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
++  RETURN NEW;
++END;
++$$;
++CREATE TRIGGER nftree_keep_sui_recipient BEFORE UPDATE OR DELETE ON nftree_referral_wallets
++  FOR EACH ROW EXECUTE FUNCTION nftree_guard_sui_recipient();
+diff --git a/netlify/functions/nftree-partners.mjs b/netlify/functions/nftree-partners.mjs
+index b764a55..1a1040a 100644
+--- a/netlify/functions/nftree-partners.mjs
++++ b/netlify/functions/nftree-partners.mjs
+@@ -144,0 +145 @@ export default async function partners(request, context) {
++    if (error?.code === 'P0409') return fail('An order is active. Retry after it expires.',409);
+diff --git a/public/marketplace/protocol.js b/public/marketplace/protocol.js
+index a9592ba..9ada0b3 100644
+--- a/public/marketplace/protocol.js
++++ b/public/marketplace/protocol.js
+@@ -30,0 +31,19 @@ export function proofText({network = SUI_NETWORK, wallet, purpose, code, recipie
++
++// A separate, explicit consent step. A dashboard or review signature cannot
++// authorize this order. No transaction is constructed by the browser here.
++export function orderConsent(order) {
++  const labels = ['Tree Treasury','Tree Fund donation reserve','Referrer','Developer 1','Developer 2'];
++  return [
++    'NFTree.net | https://nftree.net | Sui mainnet | order v2',
++    'Request one purchase draft for this exact breakdown. No funds will move.',
++    'Wallet '+order.buyer, 'Market '+order.market+' generation '+order.generation,
++    'Listing '+order.listing+' revision '+order.revision, 'NFT '+order.id,
++    order.fixed ? 'Official fixed price' : 'Individual project price',
++    'Total '+order.price+' MIST before gas',
++    order.code ? 'Referral '+order.code+' until '+order.until : 'No referral',
++    ...[...order.legs].sort((a,b)=>a.leg-b.leg).map(leg=>
++      labels[leg.leg]+' '+leg.amount+' MIST to '+leg.address),
++    'Referral changes wait until order expiry.',
++    'Expires '+new Date(order.expires).toISOString(), 'Nonce '+order.nonce,
++  ].join('\n');
++}

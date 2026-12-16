@@ -29,6 +29,7 @@ function media(value) {
 const names = { official:'Official collection', external:'TradePort', community:'Community' };
 
 function presentAccount() {
+  window.dispatchEvent(new CustomEvent('nftree:account',{detail:account ?? null}));
   $('wallet').textContent = account ? short(account.accountAddress) : 'Connect wallet';
 }
 

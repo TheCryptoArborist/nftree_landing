@@ -13,7 +13,8 @@
     <link rel="stylesheet" href="/holiday-lights.css" />
     <script defer src="/holiday-lights.js"></script>
     <script>if (/^\/grove\/[^/]+\/?$/.test(location.pathname)) document.documentElement.classList.add("public-gallery-route"); if (/^\/holders\/?$/.test(location.pathname)) { document.documentElement.classList.add("holders-route"); document.title = "Top 10 NFTree Holders | NFTree"; } if (/^\/grove(?:\/[^/]+)?\/?$/.test(location.pathname)) { document.documentElement.classList.add("grove-route"); document.title = "My NFTrees | NFTree"; }</script>
-  </head>
+  <link rel="stylesheet" href="/marketplace/referral-panel.css">
+</head>
   <body>
     <a class="skip-link" href="#nfts">Skip to NFTree shop</a>
     <header class="site-header" aria-label="NFTree header">
@@ -28,6 +29,7 @@
       </a>
       <nav class="site-nav" aria-label="Primary">
         <a href="/#nfts">Marketplace</a>
+        <a href="/#referrals">Referrals</a>
         <a href="/grove" class="grove-nav-link">My NFTrees</a>
         <a href="/holders" class="holders-nav-link">Top 10 holders</a>
         <a href="https://tree-token.xyz/play/" rel="noreferrer" target="_blank">TREE Arcade</a>
@@ -236,9 +238,36 @@
           </aside>
         </div>
 
-        <details class="market-example" id="referrals">
+        <section id="referrals" class="market-example" aria-label="Referral program">
+          <h3>Grow the Grove. Earn SUI.</h3>
+          <div id="affiliate" hidden>
+    <p>Register free with a Sui wallet. No NFT required. Earn 4% when eligible official sales launch. Current pool purchases, TradePort sales and resales earn no commission.</p>
+    <p>Confirm one referrer for 30 days, including repeat eligible purchases. Signing a personal message costs no gas. Your referral link identifies your public wallet.</p>
+    <p id="affiliateAccount"></p>
+    <p id="affiliateInvite" hidden></p>
+    <div class="affiliateButtons">
+      <button type="button" id="affiliateConnect">Connect wallet</button>
+      <button type="button" id="affiliateConfirm" hidden>Confirm referrer for 30 days</button>
+      <button type="button" id="affiliateRegister" hidden>Register my referral link</button>
+      <button type="button" id="affiliateView" hidden>View dashboard</button>
+    </div>
+    <div id="affiliateDashboard" hidden>
+      <label for="affiliateLink">Your referral link</label>
+      <input id="affiliateLink" readonly>
+      <div class="affiliateButtons">
+        <button type="button" id="affiliateCopy">Copy link</button>
+        <button type="button" id="affiliateShare" hidden>Share</button>
+      </div>
+      <div class="affiliateStats">
+        <span><b id="affiliateOpens"></b>Link opens</span>
+        <span><b id="affiliateConfirmed"></b>Active confirmed wallets</span>
+      </div>
+      <p>Opens are estimates. Only confirmed wallets count toward attribution. Sales and payouts are inactive. No commissions have accrued.</p>
+    </div>
+    <p role="status" id="affiliateStatus"></p>
+  </div>
+          <details>
           <summary>How a 25 SUI official sale will be split</summary>
-          <p>The 4% referral program is coming soon. Current pool purchases and external sales do not qualify.</p>
           <label><input type="checkbox" id="example" checked> With a referral</label>
           <dl id="allocation" aria-live="polite" aria-atomic="true">
             <dt>Tree Treasury</dt><dd>20 SUI</dd>
@@ -247,6 +276,7 @@
             <dt>Referral commission</dt><dd id="commission">1 SUI</dd>
           </dl>
         </details>
+        </section>
         <div id="marketBrowse" class="market-sources" role="group" aria-label="Listing source">
           <button type="button" data-source="external" aria-pressed="true">TradePort listings</button>
           <button type="button" data-source="official" aria-pressed="false">Official collection</button>
@@ -391,6 +421,7 @@
     </div>
 
     <script src="/assets/nftree-wallet-mint.js"></script>
+    <script type="module" src="/marketplace/referral-panel.js"></script>
     <script type="module" src="/marketplace/example.js"></script>
     <script type="module" src="/app.js"></script>
   <script type="module" src="/holders.js"></script>

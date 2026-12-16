@@ -1200,6 +1200,9 @@ function updateMintButtons() {
 }
 
 function renderWalletState() {
+  window.dispatchEvent(new CustomEvent("nftree:account", {detail: {
+    accountAddress: state.connectedAddress, walletName: state.connectedWallet,
+  }}));
   setGroveWallet(state.connectedAddress || "");
   const isConnected = Boolean(state.connectedAddress && state.connectedWallet);
   const connectedText = isConnected

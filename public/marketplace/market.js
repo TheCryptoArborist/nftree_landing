@@ -1,5 +1,6 @@
-import { SUI_NETWORK, proofText, validWallet, validCode, suiLinkSeed } from './protocol.js?v=3';
-import { allocation, payouts } from './allocation.js';
+import { catalogRows, checkChallenge, checkReview, selection } from './checkout.js';
+import { SUI_NETWORK, proofText, validWallet } from './protocol.js?v=3';
+import { allocation, poolPrice } from './allocation.js';
 import { artwork } from '../grove-media.js';
 import { suiPrice, tradeportLink } from '../grove-market.js';
 import { rarityStyle } from '../card-design.js';
@@ -62,7 +63,9 @@ function actionButton(parent, label, run) {
   parent.append(button);
 }
 
-function chooseWallet() {
+let pickerVersion = 0;
+function chooseWallet(resume) {
+  const attempt = ++pickerVersion;
   const choices = $('choices');
   choices.replaceChildren();
   $('walletStatus').textContent = account?.accountAddress || '';
@@ -76,12 +79,15 @@ function chooseWallet() {
     for (const name of wallet()?.availableWalletNames() ?? []) {
       actionButton(choices, name, async () => {
         const connected = await wallet().connectWallet({ walletName:name });
-        resetAccount();
+        if (attempt !== pickerVersion || !$('picker').open || account) return;
+        if (!validWallet(connected.account)) throw Error('Select a Sui account.');
+        $('picker').close();
         account = { walletName:connected.walletName, accountAddress:connected.account };
         unsubscribe = wallet().onConnectedWalletChange(account, state => {
           if (!state.connected || state.account !== account?.accountAddress) resetAccount();
         });
         presentAccount();
+        if (resume && $('detail').open && $('detail').dataset.id === resume.id) officialReview(resume);
       });
     }
     if (!choices.children.length) $('walletStatus').textContent = 'Open NFTree.net in a Sui wallet browser or enable a Sui wallet extension.';
@@ -104,62 +110,109 @@ async function official(fields) {
   return result;
 }
 
+function disabledPayment() {
+  const pay = ui('button','Buy now · Payments disabled');
+  pay.disabled = true;
+  $('actions').append(pay);
+}
+
+function breakdown(price,referred) {
+  const split = allocation(price,referred);
+  row('Tree Treasury',money(split.treasury));
+  row('Tree Fund donation',money(split.donation));
+  row('Project dev fee',money(split.project));
+  row(referred ? 'Referral · 4%' : 'Referral',money(split.referral));
+  $('summary').append(ui('dt','Total before gas','total'),ui('dd',money(price),'total'));
+}
+
+function previewCheckout() {
+  generation++;
+  $('preview').replaceChildren();
+  $('channel').textContent = 'Example only · Sui';
+  $('title').textContent = 'Official checkout';
+  $('result').textContent = '';
+  $('terms').textContent = 'The referral comes out of the sale price. Network gas is separate. This example uses no wallet or listing.';
+  const toggle = ui('input');
+  toggle.type = 'checkbox';
+  toggle.checked = $('example').checked;
+  const label = ui('label');
+  label.append(toggle,'Include a confirmed referral');
+  $('actions').replaceChildren(label);
+  disabledPayment();
+  toggle.onchange = () => {
+    $('summary').replaceChildren();
+    breakdown(poolPrice,toggle.checked);
+  };
+  toggle.onchange();
+  $('detail').showModal();
+}
+
+let expiryTimer;
 function officialReview(item) {
   const version = ++generation;
+  clearTimeout(expiryTimer);
   const connected = account;
   const current = () => generation === version && connected === account && $('detail').open;
   const buyer = connected?.accountAddress;
+  $('summary').replaceChildren();
+  $('actions').replaceChildren();
+  $('result').textContent = '';
   row('Official price',money(item.price));
-  $('terms').textContent = 'Check your confirmed referral and the full price split. Payments are disabled.';
+  row('NFT object',item.id);
+  $('terms').textContent = 'Check your referral and payout breakdown with a personal message. No purchase, transfer or gas charge.';
   if (!validWallet(buyer)) {
-    $('result').textContent = 'Close this window and connect a Sui wallet to review.';
+    const connect = ui('button','Connect wallet to review');
+    connect.onclick = () => chooseWallet(item);
+    $('actions').append(connect);
+    disabledPayment();
     return;
   }
-  const button = ui('button','Sign to view payout breakdown','action');
+  row('Buyer',short(buyer));
+  const button = ui('button','Verify with wallet');
   $('actions').append(button);
+  disabledPayment();
   button.onclick = async () => {
     button.disabled = true;
     try {
-      const challenge = await official({action:'challenge',purpose:'review',wallet:buyer,selection:item});
+      $('result').textContent = 'Checking the listing…';
+      const challenge = await official({action:'challenge',purpose:'review',wallet:buyer,selection:selection(item)});
       if (!current()) return;
-      const matches = value => ['listing','revision','id','fixed','price'].every(k=>item[k]===value[k]);
-      if (challenge.wallet !== buyer || challenge.purpose !== 'review' || !validCode(challenge.nonce) ||
-          !validWallet(challenge.review.market) || !matches(challenge.review) ||
-          !(Date.parse(challenge.expires) > Date.now())) throw Error('Listing changed.');
+      checkChallenge(item,buyer,challenge);
+      $('result').textContent = 'Review the personal message in your wallet.';
       const {signature} = await wallet().signReferralClaim({...connected,message:proofText(challenge)});
       if (!current()) return;
-      const {order:quote,payments} = await official({action:'verify',wallet:buyer,nonce:challenge.nonce,signature});
+      $('result').textContent = 'Checking referral and payout amounts…';
+      const response = await official({action:'verify',wallet:buyer,nonce:challenge.nonce,signature});
       if (!current()) return;
-      if (payments !== false || quote.nonce !== challenge.nonce || quote.buyer !== buyer ||
-          quote.market !== challenge.review.market || !(quote.expires > Date.now()) ||
-          !matches(quote) || quote.recipient === buyer ||
-          JSON.stringify(payouts(item.price,quote.recipient)) !== JSON.stringify(quote.legs))
-        throw Error('Listing or payout details changed.');
-      if (quote.recipient) {
-        const bytes = new TextEncoder().encode(suiLinkSeed(quote.recipient));
-        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
-        if (Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('') !== quote.code ||
-            !(Date.parse(quote.until)>Date.now())) throw Error('Referral changed or expired.');
-      }
+      const quote = await checkReview(item,buyer,challenge,response);
       if (!current()) return;
-      const split = allocation(quote.price,!!quote.recipient);
-      row('Tree Treasury',money(split.treasury));
-      row('Tree Fund donation reserve',money(split.donation));
-      row('Project dev fee',money(split.project));
-      row('Referral commission',money(split.referral));
-      row('Referrer',quote.recipient || 'None');
-      button.remove();
-      $('terms').textContent = 'Review only. No purchase or payment occurred.';
-      $('result').textContent = 'Valid until '+new Date(quote.expires).toLocaleTimeString()+'.';
-      setTimeout(()=>{
-        if (current()) $('result').textContent = 'Review expired. Reopen the listing to refresh.';
+      const referred = quote.recipient !== null;
+      $('summary').replaceChildren();
+      row('Buyer',short(buyer));
+      row('Referrer',referred ? short(quote.recipient) : 'Direct purchase');
+      breakdown(quote.price,referred);
+      const details = ui('details');
+      details.append(ui('summary','Verify addresses and listing'));
+      const names = ['Tree Treasury','Tree Fund donation','Referral','Developer 1','Developer 2'];
+      for (const [name,value] of [['Buyer',buyer],['NFT object',item.id],['Listing',quote.listing],
+        ['Revision',quote.revision],['Market',quote.market]]) details.append(ui('p',name+' · '+value));
+      for (const leg of quote.legs) details.append(ui('p',names[leg.leg]+' · '+money(leg.amount)+' · '+leg.address));
+      $('actions').replaceChildren(details);
+      disabledPayment();
+      $('terms').textContent = 'No payment has been made. Network gas would be separate.';
+      $('result').textContent = 'Review expires at '+new Date(quote.expires).toLocaleTimeString()+'.';
+      expiryTimer = setTimeout(()=>{
+        if (!current()) return;
+        officialReview(item);
+        $('result').textContent = 'Review expired. Verify again to refresh the price and referral.';
       },Math.max(0,quote.expires-Date.now()));
     } catch {
-      if (current()) $('result').textContent = 'Could not verify this sale. Refresh the marketplace to retry.';
+      if (!current()) return;
+      button.disabled = false;
+      $('result').textContent = 'Review incomplete. No payment occurred. Try again or refresh the marketplace.';
     }
   };
 }
-
 function review(item) {
   $('detail').showModal();
   $('preview').replaceChildren(artwork(item,true));
@@ -168,8 +221,8 @@ function review(item) {
   $('summary').replaceChildren();
   $('actions').replaceChildren();
   $('result').textContent = '';
-  row('Object ID',item.id);
   if (item.source === 'official') return officialReview(item);
+  row('Object ID',item.id);
   if (item.source === 'external') {
     row('Listed by',item.owner || 'Unavailable');
     row('Asking price',money(item.price));
@@ -190,7 +243,7 @@ function card(item) {
   rarity.style.color = rarityStyle(item.rarity)?.color ?? '#c0cdd4';
   top.append(ui('small',names[item.source]),rarity);
   const bottom = ui('div',null,'row');
-  bottom.append(ui('strong',money(item.price)),ui('span',item.source === 'external' ? 'Details ↗' : 'Review →'));
+  bottom.append(ui('strong',money(item.price)),ui('span',item.source === 'external' ? 'Details ↗' : 'Checkout →'));
   meta.append(top,ui('b',item.name),bottom);
   button.append(artwork(item),meta);
   button.onclick = () => { $('detail').dataset.id = item.id; review(item); };
@@ -237,8 +290,15 @@ async function start() {
   sdk.src = '/assets/nftree-wallet-mint.js';
   sdk.onerror = () => { $('notice').textContent = 'Wallet connection unavailable.'; };
   document.head.append(sdk);
-  $('wallet').onclick = chooseWallet;
-  $('detail').onclose = () => { generation++; $('preview').replaceChildren(); };
+  $('wallet').onclick = () => chooseWallet();
+  $('previewCheckout').onclick = previewCheckout;
+  window.addEventListener('pagehide',()=>{ generation++; $('detail').close(); $('picker').close(); });
+  $('detail').onclose = () => {
+    if ($('detail').open) return;
+    generation++;
+    clearTimeout(expiryTimer);
+    for (const id of ['preview','summary','actions','result']) $(id).replaceChildren();
+  };
   const update = () => { limit = 16; render(); };
   for (const id of ['search','max','order','rarity']) $(id).oninput = update;
   for (const tab of document.querySelectorAll('[data-view]')) tab.onclick = () => {
@@ -261,7 +321,7 @@ async function start() {
     $('stock').textContent = pool.totalAvailable.toLocaleString()+' available · '+money(pool.mintPriceMist);
   }).catch(()=>{ $('stock').textContent = 'Pool inventory unavailable'; });
   try {
-    const {offers} = await official({action:'official'});
+    const offers = catalogRows(await official({action:'official'}));
     for (const x of offers) items.push({...x,source:'official',name:'NFTree #'+x.number,
       image:media(x.image),rarity:x.rarity || 'Unranked'});
   } catch { $('notice').textContent = 'Official inventory unavailable.'; }

@@ -74,3 +74,15 @@ pre{overflow:auto;font-size:.8rem}
 #example{accent-color:var(--mint);width:1.1rem}
 #allocation{max-width:28rem;grid-template-columns:minmax(0,1fr) auto;margin:.6rem 0 0;font-size:1rem}
 #allocation dd{color:var(--mint);font-weight:700;font-variant-numeric:tabular-nums}
+#previewCheckout{margin-top:.8rem}
+#detail{max-height:90dvh}
+#detail #title{margin:.3rem 0 .7rem;line-height:1.15}
+#detail #summary{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);font-variant-numeric:tabular-nums}
+#detail .total{border-top:1px solid var(--line);padding-top:.6rem;color:var(--mint);font-weight:750;font-size:1rem}
+#actions{display:grid;gap:.65rem}
+#actions details{font-size:.83rem;overflow-wrap:anywhere}
+#actions summary{cursor:pointer;color:var(--mint)}
+#actions label{display:flex;gap:.55rem;align-items:center;cursor:pointer}
+#actions input{accent-color:var(--mint);width:1.15rem;margin:0}
+#result:empty{display:none}
+#channel{display:block;padding-right:2.5rem}

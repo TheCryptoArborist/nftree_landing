@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="same-origin">
   <title>Marketplace · NFTree</title>
-  <link rel="stylesheet" href="/marketplace/market.css">
+  <link rel="stylesheet" href="/marketplace/market.css?v=5">
 <link rel="stylesheet" href="/marketplace/referral-panel.css">
 </head>
 <body>
@@ -19,6 +19,7 @@
     <div><small>Original collection &nbsp; / &nbsp; Sui mainnet</small>
       <h1>Marketplace<span>.</span></h1>
       <p>Browse artwork, rarity and prices. Referral registration is open. Direct checkout is coming soon.</p>
+      <button id="previewCheckout" class="ghost">Preview checkout · 25 SUI</button>
     </div>
     <article class="mint">
       <small>Original sales pools</small><h2>Surprise artwork</h2>
@@ -76,7 +77,7 @@
     <label><input type="checkbox" id="example" checked> With a referral</label>
     <dl id="allocation" aria-live="polite" aria-atomic="true">
       <dt>Tree Treasury</dt><dd>20 SUI</dd>
-      <dt>Tree Fund donation reserve</dt><dd>1.25 SUI</dd>
+      <dt>Tree Fund donation</dt><dd>1.25 SUI</dd>
       <dt>Project dev fee</dt><dd id="projectFee">2.75 SUI</dd>
       <dt>Referral commission</dt><dd id="commission">1 SUI</dd>
     </dl>
@@ -92,5 +93,5 @@
 </dialog>
 <script type="module" src="/marketplace/referral-panel.js?v=3"></script>
 <script type="module" src="/marketplace/example.js?v=3"></script>
-<script type="module" src="/marketplace/market.js?v=4"></script>
+<script type="module" src="/marketplace/market.js?v=5"></script>
 </body></html>

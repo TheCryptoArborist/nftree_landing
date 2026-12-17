@@ -43,3 +43,27 @@ for all four destinations, explicit deployment and inventory authorization,
 and approved verification of signature parity, substitution, replay, expiry,
 stale prices, cancellation, payout conservation, delivery and reconciliation.
 Never use a real sale as a smoke test.
+
+## Buyer review release
+
+The Marketplace preview uses the existing 25 SUI example and a private
+toggle. It never submits a referral, connects a wallet or reserves a listing.
+The actual official listing path requires a connected account and a signed
+personal message. The client checks the catalog, challenge, quote and each
+payout leg, then removes the breakdown when the review expires. The disabled
+purchase button has no handler. The server manifest stays empty. The hardened
+v2 contract and order services are separate work and cannot be enabled by
+changing that button.
+
+For an authorized NFTree.net production build, preserve the commit subject
+“Add payment-disabled NFTree buyer checkout review” to run the 59 existing
+inventory checks and 22 buyer checks. These cover synthetic data and the empty
+catalog. They cannot prove wallet behavior or on-chain settlement.
+
+After approval and publication, open https://nftree.net/marketplace/ and
+choose Preview checkout. Check keyboard navigation, narrow screens, dismissal,
+reopening and both splits. The displayed pre-gas total must stay at 25 SUI.
+Confirm there is no signature prompt. Check TradePort cards keep their external
+action and no official listings are available. Before payment activation use
+synthetic inventory exclusively on the approved NFTree.net builder to exercise
+wallet cancellation and switching, delayed responses, expiry and recovery.

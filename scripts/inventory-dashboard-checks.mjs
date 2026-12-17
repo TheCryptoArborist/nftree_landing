@@ -13,7 +13,9 @@ import review from '../marketplace/admin-review.mjs';
 
 const env = process.env;
 const git = (...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
-if (git('log','-1','--format=%s') !== 'Add read-only TradePort pilot batch review') process.exit(0);
+const subject = git('log','-1','--format=%s');
+const buyerReview = subject === 'Add payment-disabled NFTree buyer checkout review';
+if (!buyerReview && subject !== 'Add read-only TradePort pilot batch review') process.exit(0);
 if (env.NETLIFY !== 'true' || env.CONTEXT !== 'production' || env.BRANCH !== 'main' ||
     env.SITE_ID !== '4d62f7a3-d5c0-4808-a01e-d00b6e232d88' ||
     env.URL?.replace(/\/$/,'') !== 'https://nftree.net') throw Error('NFTree.net production builder required');
@@ -237,3 +239,9 @@ for (const [name,check] of Object.entries(checks)) {
   console.log('PASS',name);
 }
 assert.equal(Object.keys(checks).length,59);
+
+if (buyerReview) {
+  execFileSync(process.execPath,['--check','public/marketplace/market.js']);
+  const { checkBuyerReview } = await import('./buyer-review-checks.mjs');
+  await checkBuyerReview();
+}

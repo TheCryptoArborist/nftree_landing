@@ -59,15 +59,15 @@ export async function review(client,selection) {
 export async function saveReview(sql,client,buyer,nonce,previous) {
   const item = await review(client,previous);
   if (previous.market !== item.market) return null;
-  const [active] = await sql`SELECT t.code,t.expires_at,w.address
-    FROM nftree_attribution t LEFT JOIN nftree_referral_wallets w USING(network,code)
-    WHERE t.buyer=${buyer} AND t.network=${SUI_NETWORK} AND t.expires_at>now()`;
+  const [active] = await sql`SELECT t.code,t.expires_at,t.permanent,w.address
+    FROM nftree_effective_bindings t LEFT JOIN nftree_referral_wallets w USING(network,code)
+    WHERE t.buyer=${buyer} AND t.network=${SUI_NETWORK}`;
   if (active && (!address(active.address) || active.address === buyer ||
       createHash('sha256').update(suiLinkSeed(active.address)).digest('hex') !== active.code))
     throw Error('Invalid referral');
   const recipient = active?.address ?? null;
   const current = {...item,code:active?.code ?? null, recipient,
-    until:active ? new Date(active.expires_at).toISOString() : null,
+    permanent:active?.permanent === true, until:active && !active.permanent ? new Date(active.expires_at).toISOString() : null,
     legs:payouts(item.price,recipient)};
   // Recheck the active binding within the write.
   const expires = Math.min(Date.now()+110000,current.until ? Date.parse(current.until) : Infinity);
@@ -76,8 +76,8 @@ export async function saveReview(sql,client,buyer,nonce,previous) {
       (nonce,buyer,network,code,snapshot,expires_at)
     SELECT ${nonce},${buyer},${SUI_NETWORK},${current.code},${JSON.stringify(current)}::jsonb,
       ${new Date(expires).toISOString()}::timestamptz
-    WHERE (SELECT code FROM nftree_attribution WHERE buyer=${buyer} AND network=${SUI_NETWORK}
-        AND expires_at>now()) IS NOT DISTINCT FROM ${current.code}::text
+    WHERE (SELECT code FROM nftree_effective_bindings WHERE buyer=${buyer} AND network=${SUI_NETWORK}
+        ) IS NOT DISTINCT FROM ${current.code}::text
     RETURNING nonce`;
   return saved ? {...current,buyer,nonce,expires} : null;
 }

@@ -15,3 +15,6 @@
 .affiliateStats b {display:block;color:#ffda80;font-size:1.45rem}
 #referrals .market-example {margin:1rem 0 0}
 @media(max-width:760px){#referrals {scroll-margin-top:225px}}
+#affiliate #linkAddress {flex:1 1 15rem;min-width:0;max-width:100%;box-sizing:border-box;background:#0d2431;color:white;border:1px solid #395762}
+#buyerWallets,#linkPending {margin:1rem 0;padding:1rem;border:1px solid #31545c;border-radius:14px;background:#07151e}
+#affiliate #linkCancel {background:transparent;color:#c1d5df;border-color:#395762}

@@ -50,22 +50,25 @@ async function resolveLink(sql,network,code,countOpen=false) {
 
 async function dashboard(sql,network,wallet) {
   const [affiliate] = await sql`SELECT a.code,a.registered_at,a.opens::text AS opens,
-    (SELECT count(*)::text FROM nftree_attribution t
-     WHERE t.code=a.code AND t.expires_at>now()) AS confirmed
+    (SELECT count(*)::text FROM nftree_effective_bindings t
+     WHERE t.code=a.code) AS confirmed
     FROM nftree_referral_wallets w JOIN nftree_affiliates a USING(code)
     WHERE w.network=${network} AND w.address=${wallet}`;
-  const [binding] = await sql`SELECT w.address AS recipient,t.code,t.expires_at
-    FROM nftree_attribution t JOIN nftree_referral_wallets w USING(code,network)
-    WHERE t.network=${network} AND t.buyer=${wallet} AND t.expires_at>now()`;
+  const [binding] = await sql`SELECT w.address AS recipient,t.code,t.expires_at,t.permanent,t.root_wallet
+    FROM nftree_effective_bindings t JOIN nftree_referral_wallets w USING(code,network)
+    WHERE t.network=${network} AND t.buyer=${wallet}`;
+  const members = binding?.permanent && binding.root_wallet === wallet
+    ? await sql`SELECT network,buyer FROM nftree_buyer_bindings WHERE root_network=${network}
+        AND root_wallet=${wallet} ORDER BY confirmed_at` : [];
   const networks = affiliate ? await sql`SELECT w.network,w.address,
-    (SELECT count(*)::text FROM nftree_attribution t WHERE t.code=w.code
-      AND t.network=w.network AND t.expires_at>now()) AS confirmed
+    (SELECT count(*)::text FROM nftree_effective_bindings t WHERE t.code=w.code
+      AND t.network=w.network) AS confirmed
     FROM nftree_referral_wallets w WHERE w.code=${affiliate.code} ORDER BY w.network` : [];
   const earnings = affiliate ? await sql`SELECT network,asset,decimals,sum(amount_atomic)::text AS amount_atomic
     FROM nftree_referral_commissions WHERE code=${affiliate.code}
     GROUP BY network,asset,decimals ORDER BY network,asset,decimals` : [];
   return reply({network,commissionBps:REFERRAL_BPS,affiliate:affiliate ?? null,
-    binding:binding ?? null,networks,earnings});
+    binding:binding ?? null,members,networks,earnings});
 }
 
 export default async function partners(request, context) {
@@ -90,10 +93,29 @@ export default async function partners(request, context) {
       return recipient ? reply({network,recipient}) : fail('Unknown referral link.',404);
     }
     if (!adapter.validWallet(wallet)) return fail('A connected Sui wallet is required.');
+    if (action === 'authorizeLink' || action === 'pendingLink') {
+      if (!validCode(nonce)) return fail('Invalid request.');
+      const [pending] = await sql`SELECT message,review,root_signature FROM nftree_affiliate_challenges
+        WHERE nonce=${nonce} AND network=${network} AND purpose='link' AND expires_at>now()`;
+      if (!pending) return fail('Wallet link expired. Start again.',409);
+      const intent = pending.review;
+      if (action === 'pendingLink') {
+        if (!pending.root_signature || intent.wallet !== wallet) return fail('Connect the requested second wallet.',409);
+        return reply(intent);
+      }
+      if (intent.root !== wallet || typeof signature !== 'string' || signature.length>8192 ||
+          !await adapter.verify(pending.message,signature,wallet)) return fail('Original wallet signature required.',401);
+      const [root] = await sql`SELECT buyer FROM nftree_buyer_bindings WHERE network=${network}
+        AND buyer=${wallet} AND root_signature IS NULL AND code=${intent.code}`;
+      if (!root) return fail('Start from the original bound wallet.',409);
+      const [saved] = await sql`UPDATE nftree_affiliate_challenges SET root_signature=${signature}
+        WHERE nonce=${nonce} AND root_signature IS NULL AND purpose='link' AND expires_at>now() RETURNING nonce`;
+      return saved ? reply({network,nonce}) : fail('Expired or used wallet request.',409);
+    }
     if (action === 'challenge') {
-      if (!['register','dashboard','confirm','review'].includes(purpose)) return fail('Invalid purpose.');
+      if (!['register','dashboard','bind','link','review'].includes(purpose)) return fail('Invalid purpose.');
       let recipient = null;
-      if (purpose === 'confirm') {
+      if (purpose === 'bind' || purpose === 'link') {
         if (!validCode(code)) return fail('Invalid referral link.');
         recipient = await resolveLink(sql,network,code);
         if (!recipient) return fail('Unknown referral link.');
@@ -105,9 +127,15 @@ export default async function partners(request, context) {
         if (network !== SUI_NETWORK) return fail('Sui only.');
         challenge.review = await review(client,input.selection);
       }
+      if (purpose === 'link') {
+        if (!validWallet(input.root) || input.root === wallet || input.root === recipient)
+          return fail('Choose a different wallet.');
+        challenge.root = input.root;
+      }
       const message = proofText(challenge);
+      const details = ['bind','link'].includes(purpose) ? challenge : challenge.review;
       await sql`INSERT INTO nftree_affiliate_challenges(network,nonce,wallet,purpose,code,message,expires_at,review)
-        VALUES(${network},${challenge.nonce},${wallet},${purpose},${code},${message},${challenge.expires},${challenge.review ? JSON.stringify(challenge.review) : null}::jsonb)`;
+        VALUES(${network},${challenge.nonce},${wallet},${purpose},${code},${message},${challenge.expires},${details ? JSON.stringify(details) : null}::jsonb)`;
       return reply(challenge);
     }
     if (action !== 'verify' || !validCode(nonce) || typeof signature !== 'string' || signature.length>8192)
@@ -120,7 +148,7 @@ export default async function partners(request, context) {
     // Only the winner of this conditional delete can apply the signed operation.
     const [claim] = await sql`DELETE FROM nftree_affiliate_challenges
       WHERE network=${network} AND nonce=${nonce} AND wallet=${wallet} AND expires_at>now()
-      RETURNING purpose,code,review`;
+      RETURNING purpose,code,review,root_signature`;
     if (!claim) return fail('Expired or used message. Please sign again.',409);
     if (claim.purpose === 'review') {
       const order = await saveReview(sql,client,wallet,nonce,claim.review);
@@ -129,21 +157,32 @@ export default async function partners(request, context) {
     if (claim.purpose === 'register') {
       await sql`INSERT INTO nftree_affiliates(wallet,code) VALUES(${wallet},${adapter.codeFor(wallet)})
         ON CONFLICT(wallet) DO NOTHING`;
-    } else if (claim.purpose === 'confirm') {
-      const [saved] = await sql`INSERT INTO nftree_attribution(network,buyer,code,expires_at)
-        SELECT ${network},${wallet},a.code,now()+interval '30 days' FROM nftree_referral_wallets a
-        WHERE a.code=${claim.code} AND a.network=${network} AND a.address<>${wallet}
-        ON CONFLICT(network,buyer) DO UPDATE SET code=excluded.code,confirmed_at=now(),expires_at=excluded.expires_at
-          WHERE nftree_attribution.expires_at<=now() RETURNING code`;
-      if (!saved) {
-        const [active] = await sql`SELECT code FROM nftree_attribution WHERE network=${network} AND buyer=${wallet} AND expires_at>now()`;
-        if (active?.code !== claim.code) return fail('Another referral is active. View your dashboard for its expiry.',409);
-      }
+    } else if (claim.purpose === 'bind' || claim.purpose === 'link') {
+      const intent = claim.review;
+      if (!intent || intent.purpose !== claim.purpose || intent.wallet !== wallet ||
+          intent.code !== claim.code || intent.network !== network || nonce !== intent.nonce ||
+          proofText(intent) !== proof.message || intent.recipient !== await resolveLink(sql,network,claim.code))
+        return fail('Referral details changed. Please start again.',409);
+      const linking = claim.purpose === 'link';
+      if (linking && (!claim.root_signature || intent.root === wallet ||
+          !await adapter.verify(proof.message,claim.root_signature,intent.root)))
+        return fail('Both wallets must approve the same request.',401);
+      const [saved] = await sql`INSERT INTO nftree_buyer_bindings
+        (network,buyer,root_network,root_wallet,code,recipient,nonce,message,buyer_signature,root_signature)
+        VALUES(${network},${wallet},${network},${linking ? intent.root : wallet},${claim.code},
+          ${intent.recipient},${nonce},${proof.message},${signature},${linking ? claim.root_signature : null})
+        ON CONFLICT(network,buyer) DO NOTHING RETURNING code`;
+      if (!saved) return fail('This wallet is already permanently bound. Refresh your dashboard.',409);
+    } else if (claim.purpose !== 'dashboard') {
+      return fail('Please refresh and sign the current referral terms.',409);
     }
     return await dashboard(sql,network,wallet);
   } catch (error) {
+    const dbCode = error?.cause?.code ?? error?.code;
+    if (dbCode === 'P0409') return fail('An order is active. Retry after it expires.',409);
+    if (dbCode === '23514') return fail('Wallet conflicts with an existing referral.',409);
     if (error?.message === 'Listing unavailable') return fail('This official listing is unavailable.',409);
-    console.error('NFTree referral service',error?.name,error?.code);
+    console.error('NFTree referral service',error?.name,dbCode);
     return fail('Referral verification is temporarily unavailable. Please retry.',503);
   }
 }

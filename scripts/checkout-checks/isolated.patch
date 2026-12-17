@@ -128,7 +128,7 @@ index e80699b..568d3dd 100644
 +    throw Error('Invalid settlement authorization');
 +  if (record.code!==snapshot.code || sale.recipient===sale.buyer ||
 +      record.code!==(sale.recipient===null ? null : sha256(suiLinkSeed(sale.recipient))) ||
-+      (sale.recipient!==null && !(Date.parse(snapshot.until)>=original.expires)) ||
++      (sale.recipient!==null && !(snapshot.permanent ? snapshot.until===null : Date.parse(snapshot.until)>=original.expires)) ||
 +      !isDeepStrictEqual(snapshot.legs,payouts(sale.price,sale.recipient)))
 +    throw Error('Settlement referral mismatch');
 @@ -153 +211 @@ export async function reconcile(sql,client,digest,index) {
@@ -146,8 +146,8 @@ index e80699b..568d3dd 100644
 +async function verifiedTerms(db,client,r,nonce,buyerProof) {
 +  const {buyer,snapshot:s} = r;
 +  const selection = await review(client,s);
-+  const {rows:[binding]} = await db.query(`SELECT t.code,t.expires_at FROM nftree_attribution t
-+    WHERE t.network='sui:mainnet' AND t.buyer=$1 AND t.expires_at>clock_timestamp()`,[buyer]);
++  const {rows:[binding]} = await db.query(`SELECT t.code,t.expires_at,t.permanent FROM nftree_effective_bindings t
++    WHERE t.network='sui:mainnet' AND t.buyer=$1`,[buyer]);
 +  let recipient=null;
 +  if (binding) {
 +    const {rows:[wallet]} = await db.query(`SELECT w.address FROM nftree_referral_wallets w
@@ -158,10 +158,10 @@ index e80699b..568d3dd 100644
 +    recipient=wallet.address;
 +  }
 +  const expected = {...selection,recipient,code:binding?.code ?? null,
-+    until:binding ? new Date(binding.expires_at).toISOString() : null,legs:payouts(selection.price,recipient)};
++    permanent:binding?.permanent === true, until:binding && !binding.permanent ? new Date(binding.expires_at).toISOString() : null,legs:payouts(selection.price,recipient)};
 +  const expires = new Date(r.expires_at).getTime();
 +  if (r.code!==expected.code || !isDeepStrictEqual(s,expected) ||
-+      (binding && expires>Date.parse(expected.until))) throw Error('Review changed. Request new consent.');
++      (binding && !binding.permanent && expires>Date.parse(expected.until))) throw Error('Review changed. Request new consent.');
 +  const order={...expected,buyer,nonce,expires};
 +  if (!await isValidPersonalMessageSignature(new TextEncoder().encode(orderConsent(order)),
 +      buyerProof,{address:buyer,client})) throw Error('Buyer consent required');
@@ -294,17 +294,11 @@ index 0000000..78847c7
 +$$;
 +CREATE TRIGGER nftree_keep_sui_recipient BEFORE UPDATE OR DELETE ON nftree_referral_wallets
 +  FOR EACH ROW EXECUTE FUNCTION nftree_guard_sui_recipient();
-diff --git a/netlify/functions/nftree-partners.mjs b/netlify/functions/nftree-partners.mjs
-index b764a55..1a1040a 100644
---- a/netlify/functions/nftree-partners.mjs
-+++ b/netlify/functions/nftree-partners.mjs
-@@ -144,0 +145 @@ export default async function partners(request, context) {
-+    if (error?.code === 'P0409') return fail('An order is active. Retry after it expires.',409);
 diff --git a/public/marketplace/protocol.js b/public/marketplace/protocol.js
 index a9592ba..9ada0b3 100644
 --- a/public/marketplace/protocol.js
 +++ b/public/marketplace/protocol.js
-@@ -30,0 +31,19 @@ export function proofText({network = SUI_NETWORK, wallet, purpose, code, recipie
+@@ -35,0 +36,19 @@ export function proofText({network = SUI_NETWORK, wallet, purpose, code, recipie
 +
 +// A separate, explicit consent step. A dashboard or review signature cannot
 +// authorize this order. No transaction is constructed by the browser here.
@@ -317,7 +311,7 @@ index a9592ba..9ada0b3 100644
 +    'Listing '+order.listing+' revision '+order.revision, 'NFT '+order.id,
 +    order.fixed ? 'Official fixed price' : 'Individual project price',
 +    'Total '+order.price+' MIST before gas',
-+    order.code ? 'Referral '+order.code+' until '+order.until : 'No referral',
++    order.code ? 'Referral '+order.code+(order.permanent ? ' permanent' : ' until '+order.until) : 'No referral',
 +    ...[...order.legs].sort((a,b)=>a.leg-b.leg).map(leg=>
 +      labels[leg.leg]+' '+leg.amount+' MIST to '+leg.address),
 +    'Referral changes wait until order expiry.',

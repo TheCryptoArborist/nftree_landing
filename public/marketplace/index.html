@@ -6,7 +6,7 @@
   <meta name="referrer" content="same-origin">
   <title>Marketplace · NFTree</title>
   <link rel="stylesheet" href="/marketplace/market.css?v=5">
-<link rel="stylesheet" href="/marketplace/referral-panel.css">
+<link rel="stylesheet" href="/marketplace/referral-panel.css?v=4">
 </head>
 <body>
 <header><div class="wrap row">
@@ -48,14 +48,31 @@
     <small>Referral program</small><h2>Grow the Grove. Earn SUI.</h2>
 <div id="affiliate" hidden>
     <p>Register free with a Sui wallet. No NFT required. Earn 4% when eligible official sales launch. Current pool purchases, TradePort sales and resales earn no commission.</p>
-    <p>Confirm one referrer for 30 days, including repeat eligible purchases. Signing a personal message costs no gas. Your referral link identifies your public wallet.</p>
+    <p>Choose one permanent referrer for all eligible purchases across your linked wallets. You cannot change or remove this choice. Signing a personal message costs no gas. Your referral link identifies your public wallet.</p>
     <p id="affiliateAccount"></p>
     <p id="affiliateInvite" hidden></p>
     <div class="affiliateButtons">
       <button type="button" id="affiliateConnect">Connect wallet</button>
-      <button type="button" id="affiliateConfirm" hidden>Confirm referrer for 30 days</button>
+      <button type="button" id="affiliateConfirm" hidden>Confirm permanent referrer</button>
       <button type="button" id="affiliateRegister" hidden>Register my referral link</button>
       <button type="button" id="affiliateView" hidden>View dashboard</button>
+    </div>
+    <section id="buyerWallets" hidden>
+      <h3>Linked buyer wallets</h3>
+      <p id="linkedMembers"></p>
+      <p>Only link wallets you own. Both wallets must sign. The same 4% referral will apply permanently.</p>
+      <label for="linkAddress">Additional Sui wallet address</label>
+      <div class="affiliateButtons">
+        <input id="linkAddress" placeholder="0x…" autocomplete="off" spellcheck="false" maxlength="66">
+        <button type="button" id="linkStart">Verify original wallet</button>
+      </div>
+    </section>
+    <div id="linkPending" hidden>
+      <p id="linkInstructions"></p>
+      <div class="affiliateButtons">
+        <button type="button" id="linkFinish">Sign with second wallet</button>
+        <button type="button" id="linkCancel">Dismiss request</button>
+      </div>
     </div>
     <div id="affiliateDashboard" hidden>
       <label for="affiliateLink">Your referral link</label>
@@ -91,7 +108,7 @@
   <div id="preview"></div><small id="channel"></small><h2 id="title"></h2>
   <dl id="summary"></dl><p id="terms"></p><div id="actions"></div><p id="result" role="status"></p>
 </dialog>
-<script type="module" src="/marketplace/referral-panel.js?v=3"></script>
+<script type="module" src="/marketplace/referral-panel.js?v=4"></script>
 <script type="module" src="/marketplace/example.js?v=3"></script>
-<script type="module" src="/marketplace/market.js?v=5"></script>
+<script type="module" src="/marketplace/market.js?v=6"></script>
 </body></html>

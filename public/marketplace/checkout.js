@@ -50,11 +50,11 @@ export async function checkReview(item,buyer,challenge,response) {
         return actual.leg !== leg || actual.address !== address || actual.amount !== amount;
       })) invalid();
   if (q.recipient === null) {
-    if (q.code !== null || q.until !== null) invalid();
+    if (q.code !== null || q.until !== null || q.permanent === true) invalid();
   } else {
     const hash = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(suiLinkSeed(q.recipient)));
     const code = Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
-    if (code !== q.code || !(Date.parse(q.until) >= q.expires)) invalid();
+    if (code !== q.code || (q.permanent === true ? q.until !== null : !(Date.parse(q.until) >= q.expires))) invalid();
   }
   if (q.expires <= Date.now()) invalid();
   return q;

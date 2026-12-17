@@ -1,6 +1,6 @@
 import { allocation, poolPrice } from './allocation.js';
 import { suiPrice } from '../grove-market.js';
-import { SUI_NETWORK, suiLinkSeed, proofText, validCode, validWallet } from './protocol.js?v=3';
+import { SUI_NETWORK, suiLinkSeed, proofText, validCode, validWallet } from './protocol.js?v=4';
 
 const origin = 'https://nftree.net';
 async function verifyLink(wallet,code) {
@@ -31,7 +31,70 @@ function mount() {
     return result;
   };
 
-  let expiryTimer;
+  const pendingKey = 'nftree:pending-wallet:v1';
+  function pending() {
+    try {
+      const p = JSON.parse(sessionStorage.getItem(pendingKey));
+      if (validCode(p?.nonce) && validWallet(p.wallet) && validWallet(p.root) &&
+          validCode(p.code) && validWallet(p.recipient) && Date.parse(p.expires)>Date.now()) return p;
+    } catch {}
+    return null;
+  }
+  async function linkWallet(finish) {
+    if (!account || busy) return;
+    const version = revision;
+    const current = account.accountAddress;
+    const binding = snapshot?.binding;
+    const request = finish ? pending() : {
+      wallet:$('linkAddress').value.trim(),root:current,recipient:binding?.recipient,code:binding?.code,
+    };
+    if (!request || !validWallet(request.wallet) || request.wallet === request.root ||
+        request.wallet === request.recipient || (finish ? request.wallet !== current :
+        !binding?.permanent || binding.root_wallet !== current))
+      return status('Choose a different Sui wallet you control and check the full address.');
+    busy = true;
+    render();
+    try {
+      const intent = await api(finish ? {action:'pendingLink',wallet:current,nonce:request.nonce} :
+        {action:'challenge',purpose:'link',wallet:request.wallet,root:current,code:request.code});
+      if (intent.purpose !== 'link' || !validCode(intent.nonce) ||
+          (finish && intent.nonce !== request.nonce) || !(Date.parse(intent.expires)>Date.now()) ||
+          ['wallet','root','recipient','code'].some(k=>intent[k]!==request[k]) ||
+          !await verifyLink(intent.recipient,intent.code)) throw Error('Link details changed. Start again.');
+      if (version !== revision) return;
+      if (!window.confirm('Permanently link '+intent.wallet+' to '+intent.root+
+        ' for referrals? Both wallets will always use referrer '+intent.recipient+'. This cannot be undone.')) return;
+      const {signature} = await window.NFTreeWalletMint.signReferralClaim({...account,message:proofText(intent)});
+      if (version !== revision) return;
+      const data = await api({action:finish?'verify':'authorizeLink',wallet:current,nonce:intent.nonce,signature});
+      if (version !== revision) return;
+      if (finish) {
+        if (!data.binding?.permanent || data.binding.root_wallet !== intent.root ||
+            data.binding.code !== intent.code || data.binding.recipient !== intent.recipient)
+          throw Error('Refresh your dashboard to verify the binding.');
+        snapshot = data;
+        sessionStorage.removeItem(pendingKey);
+        status('Wallet linked permanently. No funds moved.');
+      } else {
+        // Keep only the public request details in this tab. No signatures.
+        sessionStorage.setItem(pendingKey,JSON.stringify(intent));
+        $('linkAddress').value = '';
+        status('Original wallet verified. Connect the second wallet in this tab within five minutes.');
+      }
+    } catch (error) {
+      if (version === revision) status(error.message || 'Unable to link wallets. Refresh your dashboard.');
+    } finally {
+      if (version === revision) {busy=false; render();}
+    }
+  }
+  $('linkStart').onclick = () => linkWallet(false);
+  $('linkFinish').onclick = () => linkWallet(true);
+  $('linkCancel').onclick = () => {
+    sessionStorage.removeItem(pendingKey);
+    status('Request hidden. Unfinished requests expire automatically.');
+    render();
+  };
+  let expiryTimer, pendingTimer;
   const estimate = document.createElement('p');
   $('affiliateInvite').after(estimate);
   function render() {
@@ -40,12 +103,12 @@ function mount() {
     estimate.textContent = '';
     if (snapshot) {
       const expiry = Date.parse(snapshot.binding?.expires_at);
-      const active = expiry > Date.now();
+      const active = snapshot.binding?.permanent === true || expiry > Date.now();
       const split = allocation(poolPrice,active);
       estimate.textContent = 'Your 25 SUI official purchase example · Referral '+suiPrice(split.referral)+
         ' · Project dev fee '+suiPrice(split.project)+'. Your total stays 25 SUI before gas. Sales are inactive.';
-      if (active) expiryTimer = setTimeout(render,Math.min(2147483647,expiry-Date.now()+10));
-      else if (snapshot.binding) snapshot = {...snapshot,binding:null};
+      if (active && !snapshot.binding.permanent) expiryTimer = setTimeout(render,Math.min(2147483647,expiry-Date.now()+10));
+      else if (!active && snapshot.binding) snapshot = {...snapshot,binding:null};
     }
     const wallet = account?.accountAddress;
     const own = snapshot?.affiliate;
@@ -55,10 +118,22 @@ function mount() {
     $('affiliateView').hidden = !wallet;
     $('affiliateView').textContent = snapshot ? 'Refresh dashboard' : 'View dashboard';
     $('affiliateAccount').textContent = wallet ? 'Sui mainnet · '+wallet.slice(0,8)+'…'+wallet.slice(-6) : '';
-    $('affiliateConfirm').hidden = !wallet || !recipient || recipient === wallet || Boolean(binding);
+    const wait = pending();
+    clearTimeout(pendingTimer);
+    if (wait) pendingTimer = setTimeout(render,Math.min(300010,Date.parse(wait.expires)-Date.now()+10));
+    $('linkPending').hidden = !wait;
+    $('linkFinish').hidden = !wait || wallet !== wait.wallet;
+    $('linkInstructions').textContent = wait ? 'Connect '+wait.wallet+' in this tab by '+
+      new Date(wait.expires).toLocaleTimeString()+' to confirm '+wait.recipient+' as your permanent referrer.' : '';
+    $('buyerWallets').hidden = !binding?.permanent || binding.root_wallet !== wallet || Boolean(wait);
+    $('linkedMembers').textContent = (snapshot?.members ?? []).map(x=>x.buyer).join(' · ');
+    $('affiliateConfirm').textContent = binding && !binding.permanent ? 'Make this referral permanent' : 'Confirm permanent referrer';
+    $('affiliateConfirm').hidden = !wallet || Boolean(wait) || (binding ? binding.permanent :
+      !recipient || recipient === wallet);
     $('affiliateInvite').hidden = !recipient && !binding;
     $('affiliateInvite').textContent = binding
-      ? 'Your confirmed referrer is '+binding.recipient+' until '+new Date(binding.expires_at).toLocaleString()+'.'
+      ? binding.permanent ? 'Permanent referrer · '+binding.recipient+'. This cannot be changed.'
+      : 'Your confirmed referrer is '+binding.recipient+' until '+new Date(binding.expires_at).toLocaleString()+'.'
       : recipient === wallet ? 'This is your own link. Self-referrals are excluded.'
       : recipient ? 'Invited by '+recipient+'. Confirm only if you recognize this wallet.' : '';
     $('affiliateDashboard').hidden = !own;
@@ -82,6 +157,7 @@ function mount() {
     const next = event.detail;
     if (account?.accountAddress === next?.accountAddress && account?.walletName === next?.walletName) return;
     revision++;
+    $('linkAddress').value = '';
     account = validWallet(next?.accountAddress) ? next : null;
     snapshot = null;
     busy = false;
@@ -93,7 +169,11 @@ function mount() {
     if (busy || !account) return;
     const version = revision;
     const wallet = account.accountAddress;
-    const link = purpose === 'confirm' ? code : null;
+    const link = purpose === 'bind' ? snapshot?.binding?.code ?? code : null;
+    const expected = link ? snapshot?.binding?.recipient ?? recipient : null;
+    if (purpose === 'bind' && (!validCode(link) || !validWallet(expected))) return;
+    if (link && !window.confirm('Permanently confirm '+expected+
+      ' as your referrer for all eligible purchases across linked wallets? This cannot be undone.')) return;
     busy = true;
     render();
     status('Preparing a single-use message…');
@@ -101,7 +181,7 @@ function mount() {
       const challenge = await api({action:'challenge',wallet,purpose,code:link});
       if (version !== revision) return;
       if (challenge.wallet !== wallet || challenge.code !== link || challenge.purpose !== purpose ||
-          !validCode(challenge.nonce) || challenge.recipient !== (link ? recipient : null) ||
+          !validCode(challenge.nonce) || challenge.recipient !== expected ||
           !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(challenge.expires))
         throw Error('Wallet or referral changed. Review the link again.');
       status('Review the personal message in your wallet. There is no transaction.');
@@ -114,12 +194,15 @@ function mount() {
       if (version !== revision) return;
       if (result.binding && (result.binding.recipient === wallet ||
           !await verifyLink(result.binding.recipient,result.binding.code) ||
-          !Number.isFinite(Date.parse(result.binding.expires_at))))
+          (result.binding.permanent ? result.binding.expires_at !== null || !validWallet(result.binding.root_wallet)
+          : !Number.isFinite(Date.parse(result.binding.expires_at)))))
         throw Error('Unable to verify the confirmed referral.');
       if (version !== revision) return;
+      if (link && (!result.binding?.permanent || result.binding.code !== link))
+        throw Error('Refresh your dashboard to verify the binding.');
       snapshot = result;
-      status(purpose === 'register' ? 'Your referral link is ready.' : purpose === 'confirm'
-        ? 'Referral confirmed. No payment was made.' : result.affiliate ? 'Dashboard updated.' : 'You haven’t registered a referral link yet.');
+      status(purpose === 'register' ? 'Your referral link is ready.' : purpose === 'bind'
+        ? 'Referral confirmed permanently. No payment was made.' : result.affiliate ? 'Dashboard updated.' : 'You haven’t registered a referral link yet.');
     } catch (error) {
       if (version === revision) status(error.message || 'Verification cancelled. You can try again.');
     } finally {
@@ -133,7 +216,7 @@ function mount() {
     button.click();
   };
   $('affiliateRegister').onclick = () => sign('register');
-  $('affiliateConfirm').onclick = () => sign('confirm');
+  $('affiliateConfirm').onclick = () => sign('bind');
   $('affiliateView').onclick = () => sign('dashboard');
   $('affiliateCopy').onclick = async () => {
     try { await navigator.clipboard.writeText($('affiliateLink').value); status('Link copied.'); }

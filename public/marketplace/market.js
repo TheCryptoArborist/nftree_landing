@@ -1,4 +1,4 @@
-import { catalogRows, checkChallenge, checkReview, selection } from './checkout.js';
+import { catalogRows, checkChallenge, checkReview, selection } from './checkout.js?v=2';
 import { SUI_NETWORK, proofText, validWallet } from './protocol.js?v=3';
 import { allocation, poolPrice } from './allocation.js';
 import { artwork } from '../grove-media.js';
@@ -189,7 +189,7 @@ function officialReview(item) {
       const referred = quote.recipient !== null;
       $('summary').replaceChildren();
       row('Buyer',short(buyer));
-      row('Referrer',referred ? short(quote.recipient) : 'Direct purchase');
+      row(quote.permanent ? 'Permanent referrer' : 'Referrer',referred ? short(quote.recipient) : 'Direct purchase');
       breakdown(quote.price,referred);
       const details = ui('details');
       details.append(ui('summary','Verify addresses and listing'));

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {randomBytes} from 'node:crypto';
+import {randomBytes,createHash} from 'node:crypto';
 import {readFile,readdir} from 'node:fs/promises';
 import {bcs} from '@mysten/sui/bcs';
 import {Ed25519Keypair} from '@mysten/sui/keypairs/ed25519';
@@ -21,7 +21,7 @@ const config={chainIdentifier:'synthetic-only',packageId:id(),marketId:id(),gene
   publicKey:pub(a),verifier:pub(b),listings};
 const type=config.packageId+'::primary::';
 const {NFTREE_TYPE}=await import('./netlify/functions/grove-core.mjs');
-const {proofText,orderConsent}=await import('./public/marketplace/protocol.js');
+const {proofText,orderConsent,suiLinkSeed}=await import('./public/marketplace/protocol.js');
 const shared={Shared:{initialSharedVersion:'1'}};
 const market={objectId:config.marketId,type:type+'Market',owner:shared,json:{paused:false,confirmed:15,
   authority:[...a.getPublicKey().toRawBytes()],verifier:[...b.getPublicKey().toRawBytes()],generation:'1'}};
@@ -37,7 +37,7 @@ const {default:partners}=await import('./netlify/functions/nftree-partners.mjs')
 const origin='https://nftree.net';
 const api=async (body,status=200)=>{
   const response=await partners(new Request(origin+'/.netlify/functions/nftree-partners',{
-    method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(body)}),{ip:'fixture'});
+    method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(body)}),{ip:body.wallet || 'fixture'});
   const value=await response.json();
   assert.equal(response.status,status,body.action+' '+(value.error??''));
   return value;
@@ -79,8 +79,18 @@ async function evidence(order){
 try {
   const path='netlify/database/migrations/';
   const migrations=(await readdir(path)).filter(x=>x.endsWith('.sql')).sort();
-  assert.equal(migrations.length,4);
-  for (const file of migrations) await pool.query(await readFile(path+file,'utf8'));
+  assert.equal(migrations.length,5);
+  const legacy=key(),expired=key();
+  for (const file of migrations) {
+    if (file.endsWith('permanent_referrals.sql')) {
+      const oldCode=createHash('sha256').update(suiLinkSeed(ref.toSuiAddress())).digest('hex');
+      await pool.query('INSERT INTO nftree_affiliates(wallet,code) VALUES ($1,$2)',[ref.toSuiAddress(),oldCode]);
+      await pool.query(`INSERT INTO nftree_attribution(buyer,code,expires_at)
+        VALUES ($1,$3,now()+interval '1 day'),($2,$3,now()-interval '1 day')`,
+        [legacy.toSuiAddress(),expired.toSuiAddress(),oldCode]);
+    }
+    await pool.query(await readFile(path+file,'utf8'));
+  }
   assert.equal((await pool.query('SELECT inet_server_addr() AS ip')).rows[0].ip,null);
   pass('Disposable PostgreSQL migrations on private socket');
   {
@@ -109,10 +119,71 @@ try {
   const registered=await signed(ref,'register');
   const {code}=registered.data.affiliate;
   await api(registered.verify,409);
-  await api({action:'challenge',purpose:'confirm',code,wallet:ref.toSuiAddress()},400);
+  await api({action:'challenge',purpose:'bind',code,wallet:ref.toSuiAddress()},400);
   pass('Registration, replay and self-referral protection');
-  const confirmed=await signed(buyer,'confirm',{code});
+  const confirmed=await signed(buyer,'bind',{code});
   assert.equal(confirmed.data.binding.recipient,ref.toSuiAddress());
+  const alternate=key(), other=(await signed(alternate,'register')).data.affiliate.code;
+  const bindProof=async(k,c)=>{
+    const wallet=k.toSuiAddress();
+    const intent=await api({action:'challenge',wallet,purpose:'bind',code:c});
+    return {action:'verify',nonce:intent.nonce,wallet,signature:await sign(k,proofText(intent))};
+  };
+  assert.equal(confirmed.data.binding.permanent,true);
+  assert.equal(confirmed.data.binding.expires_at,null);
+  await api(confirmed.verify,409);
+  await api(await bindProof(buyer,other),409);
+  await api({action:'challenge',wallet:buyer.toSuiAddress(),purpose:'confirm',code},400);
+  await api({action:'challenge',wallet:buyer.toSuiAddress(),purpose:'bind',network:'sui:testnet',code},400);
+  pass('No replay, replacement, obsolete proof purpose or wrong network');
+  const temp=(await signed(legacy,'dashboard')).data.binding;
+  assert.equal(temp.permanent,false);
+  assert.ok(Date.parse(temp.expires_at)>Date.now());
+  await api(await bindProof(legacy,other),409);
+  assert.equal((await signed(legacy,'bind',{code})).data.binding.permanent,true);
+  assert.equal((await signed(expired,'dashboard')).data.binding,null);
+  pass('Preserve temporary terms and require fresh consent for permanent enrollment');
+  const racer=key();
+  const pending=await Promise.all([bindProof(racer,code),bindProof(racer,other)]);
+  const outcomes=await Promise.all(pending.map(async body=>{
+    const res=await partners(new Request(origin+'/.netlify/functions/nftree-partners',{
+      method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(body)}),{ip:'race'});
+    return res.status;
+  }));
+  assert.deepEqual(outcomes.sort(),[200,409]);
+  pass('Competing confirmations have exactly one winner');
+  const secondary=key(),wallet=secondary.toSuiAddress(),root=buyer.toSuiAddress();
+  const requestLink=()=>api({action:'challenge',purpose:'link',wallet,root,code});
+  const orphan=await requestLink();
+  await api({action:'verify',nonce:orphan.nonce,wallet,signature:await sign(secondary,proofText(orphan))},401);
+  const intent=await requestLink(),nonce=intent.nonce;
+  const authorize={action:'authorizeLink',wallet:root,nonce,signature:await sign(buyer,proofText(intent))};
+  await api({...authorize,signature:await sign(buyer,proofText(orphan))},401);
+  await api(authorize);
+  await api(authorize,409);
+  await api({action:'pendingLink',wallet:root,nonce},409);
+  const second=await api({action:'pendingLink',wallet,nonce});
+  assert.equal(proofText(second),proofText(intent));
+  pass('Both wallets must sign the same one-time link');
+  const finish={action:'verify',wallet,nonce,signature:await sign(secondary,proofText(second))};
+  await api({...finish,signature:authorize.signature},401);
+  const linked=await api(finish);
+  assert.equal(linked.binding.root_wallet,root);
+  assert.equal(linked.binding.code,code);
+  await api(finish,409);
+  await api(await bindProof(secondary,other),409);
+  assert.equal((await signed(buyer,'dashboard')).data.members.length,2);
+  pass('Linked buyer shares one permanent referrer and cannot rebind');
+  const linkedReview=await review(secondary,0);
+  assert.equal(linkedReview.permanent,true);
+  assert.equal(linkedReview.until,null);
+  assert.equal(linkedReview.recipient,ref.toSuiAddress());
+  assert.equal(linkedReview.legs.find(x=>x.leg===2).amount,'1000000000');
+  pass('Automatic 4% from a second verified Sui wallet');
+  await assert.rejects(pool.query('DELETE FROM nftree_buyer_bindings WHERE buyer=$1',[wallet]));
+  await assert.rejects(pool.query('UPDATE nftree_buyer_bindings SET code=$1 WHERE buyer=$2',[other,wallet]));
+  await assert.rejects(pool.query('UPDATE nftree_referral_wallets SET address=$1 WHERE code=$2',[id(),code]));
+  pass('Database rejects removal and payout redirection');
   const order=await review(buyer,0);
   assert.equal(order.code,code);
   assert.equal(order.legs.find(x=>x.leg===2).amount,'1000000000');
@@ -134,7 +205,7 @@ try {
   await assert.rejects(issue(stale,await sign(direct,orderConsent(stale))),/Listing unavailable/);
   pass('Stale listing rejected');
   const changed=key(),prior=await review(changed,2);
-  await signed(changed,'confirm',{code});
+  await signed(changed,'bind',{code});
   await assert.rejects(issue(prior,await sign(changed,orderConsent(prior))),/Review changed/);
   pass('New referral requires fresh buyer consent');
   const dual=key(),bad=await review(dual,3);
@@ -156,8 +227,7 @@ try {
   assert.equal(ordinary.recipient,null);
   assert.equal(ordinary.legs.length,4);
   await issue(ordinary,await sign(direct,orderConsent(ordinary)));
-  await assert.rejects(pool.query("INSERT INTO nftree_attribution(network,buyer,code,expires_at) VALUES ('sui:mainnet',$1,$2,now()+interval '1 day')",
-    [ordinary.buyer,code]),{code:'P0409'});
+  await api(await bindProof(direct,code),409);
   pass('Direct order for 42 SUI and reservation protection');
   const {tx,row,reconcile}=await evidence(order);
   const updateSignature=s=>pool.query('UPDATE nftree_primary_orders SET counter_signature=$1 WHERE nonce=$2',[s,order.nonce]);
@@ -190,6 +260,6 @@ try {
   const dashboard=(await signed(ref,'dashboard')).data;
   assert.deepEqual(dashboard.earnings,[{network:'sui:mainnet',asset:'0x2::sui::SUI',decimals:9,amount_atomic:'1000000000'}]);
   pass('Signed dashboard reports exactly one simulated SUI');
-  assert.equal(checks.length,20);
+  assert.equal(checks.length,27);
   console.log('NFTree.net checkout suite complete',checks.length);
 } finally {await pool.end()}

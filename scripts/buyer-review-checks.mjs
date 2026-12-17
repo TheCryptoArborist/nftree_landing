@@ -40,6 +40,8 @@ export async function checkBuyerReview() {
     'Changed price':()=>reject({price:'42000000000'}),
     'Changed nonce':()=>reject({nonce:'7'.repeat(64)}),
     'Expired review':()=>reject({expires:Date.now()-1}),
+    'Permanent referral':async()=>assert.equal((await verify({...referred,until:null,permanent:true})).recipient,recipient),
+    'Inconsistent permanent terms':()=>reject({permanent:true}),
     'Short binding':()=>reject({until:new Date(Date.now()+1000).toISOString()}),
     'Bad referral code':()=>reject({code:'8'.repeat(64)}),
     'Self referral':()=>reject({recipient:buyer,legs:payouts(item.price,buyer),

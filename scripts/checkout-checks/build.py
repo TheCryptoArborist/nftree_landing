@@ -11,7 +11,7 @@ import subprocess
 import tarfile
 import tempfile
 
-marker = 'Verify NFTree inventory 67d7a643 on the production builder'
+marker = 'Bind verified NFTree buyer wallets permanently'
 site = '4d62f7a3-d5c0-4808-a01e-d00b6e232d88'
 url = 'https://registry.npmjs.org/@embedded-postgres/linux-x64/-/linux-x64-17.12.0-beta.19.tgz'
 integrity = '8N6O9R9fadbb8Fnab2DUwhjVr4zKck8+Z1kTuEKiMdPvlzySv1vVNZLCttsv3ErkIkDwvHq0eWBNi9kAmfrPcw=='
@@ -48,10 +48,13 @@ def run(work):
                  'netlify/functions/nftree-partners.mjs'] + [
                      'netlify/database/migrations/'+n+'.sql' for n in
                      ['20261216220000_nftree_referrals','20261217010000_referral_networks',
-                      '20261217020000_primary_reviews']]:
+                      '20261217020000_primary_reviews','20261217040000_permanent_referrals']]:
         (work/name).parent.mkdir(exist_ok=True,parents=True)
         shutil.copyfile(root/name,work/name)
     command('git','apply','--unidiff-zero','--whitespace=error',here/'isolated.patch')
+    for name in ['public/marketplace/referral-panel.js','public/marketplace/market.js','public/marketplace/checkout.js']:
+        shutil.copyfile(root/name,work/name)
+        command(shutil.which('node'),'--check',work/name)
     (work/'package.json').write_text('{"type":"module"}')
     (work/'node_modules').symlink_to(root/'node_modules',target_is_directory=True)
     shutil.copyfile(here/'suite.mjs',work/'suite.mjs')

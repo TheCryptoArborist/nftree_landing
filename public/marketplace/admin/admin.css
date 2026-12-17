@@ -99,3 +99,12 @@ header .row{flex-wrap:wrap;padding:.8rem 0}
  .site-nav{flex-wrap:nowrap;overflow-x:auto}
  .session:has(#switchWallet[hidden]){display:none}
 }
+#pilotHint{font-size:.88rem;margin-bottom:.3rem}
+#workspace[data-locked] #pilotHint{display:none}
+#report{width:min(680px,94vw);max-height:88dvh}
+#report table{width:100%;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}
+#report caption{color:var(--mint);text-align:left;font-weight:700;padding-top:1rem}
+#report td,#report th{padding:.55rem .25rem;border-bottom:1px solid var(--line);text-align:right;overflow-wrap:anywhere}
+#report td:first-child,#report th:first-child{text-align:left}
+#report table:first-child tr:last-child{font-weight:700}
+@media(max-width:520px){#report{padding:1rem}#report table{font-size:.77rem;table-layout:fixed}}

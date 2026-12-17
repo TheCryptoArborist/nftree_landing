@@ -48,7 +48,7 @@ list. No changes to the original NFTree contract are needed.
 
 ## Verification
 
-The commit-specific NFTree.net production build runs 49 checks covering inventory, sign-in and layout.
+The commit-specific NFTree.net production build runs 59 checks covering inventory, sign-in and layout.
 They do not validate a real admin signature or the visual workflow.
 After publishing, verify the page and locked state on NFTree.net. The owner
 can exercise wallet verification, single and bulk edits, refresh, export,
@@ -75,3 +75,19 @@ stay locked. A new batch rechecks the entire custody path before saving. Check t
 replacement history of #1002 separately. Never include prior sale #221.
 Independent unsold provenance and custody checks are still required for
 every draft before any separately authorized on-chain step.
+
+## Pilot review
+
+Start with one to three saved TradePort drafts. Select the rows, choose
+Mark for review, then Check pilot batch. The count includes all marked
+TradePort drafts across filters and pages. Save price edits first.
+The check re-reads the site feeds. A missing or changed record stops the
+report. Refresh inventory and check the For review tab. Clear pilot marks
+returns all marked TradePort proposals to draft status without changing
+prices, even when a marked original is unavailable.
+
+Compare both referral scenarios and the two asking price columns. Download
+review JSON to keep a dated copy in MIST. The combined project fee already
+includes both developer payments. The report is unsigned, may become stale
+and cannot authorize a sale. Leave TradePort listings active until the
+marketplace checkout is approved and a separate migration is authorized.

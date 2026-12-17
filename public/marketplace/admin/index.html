@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Project inventory · NFTree</title>
 <link rel="stylesheet" href="../market.css">
-<link rel="stylesheet" href="admin.css?v=6">
+<link rel="stylesheet" href="admin.css?v=8">
 </head>
 <body>
 <header><div class="wrap row">
@@ -61,7 +61,8 @@
 </div>
 <p role="status" id="status"></p>
 <div id="workspace" inert data-locked>
-<div class="tools inventory-actions"><strong id="counts"></strong><button class="ghost" id="refresh">Refresh inventory</button><button id="export">Export drafts</button></div>
+<div class="tools inventory-actions"><strong id="counts"></strong><button class="ghost" id="refresh">Refresh inventory</button><button id="pilot" disabled>Check pilot batch</button><button class="ghost" id="export">Export drafts</button></div>
+<p id="pilotHint"></p><button class="ghost" id="clearPilot" hidden>Clear pilot marks</button>
 <p id="stamp"></p>
 <section id="tradePlan" class="panel" hidden>
 <small>TradePort · Copy prices into drafts</small>
@@ -103,5 +104,15 @@
 </div>
 </div>
 </main>
-<script type="module" src="admin.js?v=7"></script>
+<dialog id="report" aria-labelledby="reportHeading">
+<form method="dialog"><button class="close" aria-label="Close report">×</button></form>
+<small>TradePort · Planning only</small>
+<h2 id="reportHeading">Pilot batch</h2>
+<p id="reportTime"></p>
+<div id="reportTables"></div>
+<p>Amounts in SUI before gas. Project dev fee combines both developers. Each column assumes every item sells under the same referral scenario.</p>
+<p>All listings remain on TradePort. Unsold history, release from custody and owner approval still need separate review.</p>
+<button id="saveReport">Download review JSON</button>
+</dialog>
+<script type="module" src="admin.js?v=8"></script>
 </body></html>

@@ -1,3 +1,4 @@
+import { pilotReport, clearMarks } from '../public/marketplace/admin/pilot.js';
 import { hasAdmin, requestAccounts, watchAccounts, signReview } from '../public/marketplace/admin/session.js';
 import { linkedListing } from '../marketplace/listing-custody.mjs';
 // Synthetic verification, gated to the official NFTree.net production build.
@@ -12,7 +13,7 @@ import review from '../marketplace/admin-review.mjs';
 
 const env = process.env;
 const git = (...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
-if (git('log','-1','--format=%s') !== 'Separate admin sign-in from the NFTree homepage wallet') process.exit(0);
+if (git('log','-1','--format=%s') !== 'Add read-only TradePort pilot batch review') process.exit(0);
 if (env.NETLIFY !== 'true' || env.CONTEXT !== 'production' || env.BRANCH !== 'main' ||
     env.SITE_ID !== '4d62f7a3-d5c0-4808-a01e-d00b6e232d88' ||
     env.URL?.replace(/\/$/,'') !== 'https://nftree.net') throw Error('NFTree.net production builder required');
@@ -63,7 +64,54 @@ function walletFixture(shared) {
   }};
   return wallet;
 }
+const marked = {source:'TradePort',review:true,ask:pin.ask,price:'42000000000',
+  listing:pin.listing,kiosk:pin.kiosk,listedAt:pin.listedAt};
+const pilot = (draft={},offer={},options={})=>pilotReport([[id,42,'external',pin]],
+  {...grove,items:[held],fetchedAt:snapshot.fetchedAt},
+  {...snapshot,listings:[{...listing,...offer}],...options},{[id]:{...marked,...draft}},0);
 const checks = {
+  'Pilot preserves separate asks and no approval':()=>{
+    const result=pilot();
+    assert.equal(result.totals.tradePort,pin.ask);
+    assert.equal(result.totals.proposed,marked.price);
+    assert.equal(result.approved,false);
+    assert.equal(result.items[0].approved,false);
+  },
+  'Pilot exact payout scenarios':()=>{
+    const {totals}=pilot();
+    assert.equal(totals.withReferral.referral,'1680000000');
+    assert.equal(totals.direct.referral,'0');
+    assert.equal(totals.withReferral.project,'4620000000');
+    assert.equal(totals.direct.project,'6300000000');
+  },
+  'Direct listing pilot custody':()=>{
+    const result=pilotReport([directRow],{...grove,items:[],verifiedListings:[{id,object:'listing'}],
+      fetchedAt:snapshot.fetchedAt},{...snapshot,listings:[{...listing,nftreeNumber:305}]},
+      {[id]:{...marked,kiosk:null,listingObject:'listing'}},0);
+    assert.equal(result.items[0].container,'listing');
+  },
+  'Pilot excludes unmarked and non-TradePort drafts':()=>{
+    assert.throws(()=>pilot({review:false}));
+    assert.throws(()=>pilot({source:'Wallet'}));
+  },
+  'Pilot rejects outdated custody and price':()=>{
+    for (const d of [{kiosk:'other'},{ask:'200'},{listing:'old'},{listedAt:'old'}]) assert.throws(()=>pilot(d));
+  },
+  'Pilot rejects changed seller and listing':()=>{
+    assert.throws(()=>pilot({},{owner:id}));
+    assert.throws(()=>pilot({},{listingId:'new'}));
+  },
+  'Pilot rejects fractional payout':()=>assert.throws(()=>pilot({price:'201'})),
+  'Pilot rejects incomplete snapshot':()=>assert.throws(()=>pilot({},{},{complete:false})),
+  'Missing marked item blocks whole pilot':()=>assert.throws(()=>pilotReport([[id,42,'external',pin]],
+    {...grove,items:[held],fetchedAt:snapshot.fetchedAt},snapshot,{[id]:marked,[admin]:marked},0),/Recheck/),
+  'Clearing pilot retains prices and unrelated flags':()=>{
+    const next=clearMarks({[id]:marked,[admin]:{...marked,source:'Wallet'}});
+    assert.equal(next[id].price,marked.price);
+    assert.equal(next[id].review,false);
+    assert.equal(next[admin].review,true);
+    assert.equal(marked.review,true);
+  },
   'Admin sign-in never uses the homepage session or site disconnect':()=>{
     for (const file of ['admin.js','session.js']) assert.doesNotMatch(
       readFileSync('public/marketplace/admin/'+file,'utf8'),
@@ -188,4 +236,4 @@ for (const [name,check] of Object.entries(checks)) {
   await check();
   console.log('PASS',name);
 }
-assert.equal(Object.keys(checks).length,49);
+assert.equal(Object.keys(checks).length,59);

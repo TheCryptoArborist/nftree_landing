@@ -1,3 +1,4 @@
+import { markedIds, pilotReport, clearMarks } from './pilot.js';
 import { admin, inventory, priceMist, sui, tradePortPlan, checkSnapshot, copyBatch, draft } from './model.js?v=5';
 import { allocation } from '../allocation.js';
 import { providers, accounts, hasAdmin, requestAccounts, watchAccounts, signReview } from './session.js';
@@ -33,6 +34,12 @@ function readDrafts() {
 
 function lock() {
   epoch++;
+  if ($('report').open) $('report').close();
+  clearReport();
+  $('clearPilot').hidden = true;
+  $('pilot').disabled = true;
+  $('pilot').textContent = 'Check pilot batch';
+  $('pilotHint').textContent = '';
   $('workspace').inert = true;
   $('workspace').toggleAttribute('data-locked',true);
   $('workspace').hidden = $('adminBar').inert = false;
@@ -258,6 +265,13 @@ function draw() {
   $('counts').textContent = rows.length+' NFTrees · '+active.length+' drafts · '+active.filter(x=>state(x)==='For review').length+' for review'
     +(missing?' · '+missing+' unavailable drafts withheld':'');
   $('export').disabled = !active.length;
+  const marked = markedIds(drafts).length;
+  $('clearPilot').hidden = !marked || $('view').value !== 'For review';
+  $('pilot').disabled = !marked;
+  $('pilot').textContent = marked ? 'Check pilot batch ('+marked+')' : 'Check pilot batch';
+  $('pilotHint').textContent = marked
+    ? 'Includes all TradePort drafts marked for review across pages and filters. Only saved prices are checked.'
+    : 'For a pilot, select one to three saved TradePort drafts and choose Mark for review.';
   $('position').textContent = (page+1)+' / '+pages;
   $('matches').textContent = results.length+' results';
   $('prev').disabled = !page;
@@ -403,10 +417,73 @@ function download() {
     proposedMist:drafts[x.id].price,proposedSui:sui(drafts[x.id].price),
     status:current(x)?state(x):'Recheck source',approved:false,
   }));
-  const data = JSON.stringify({purpose:'Planning only',admin,exported:new Date(),items},null,2);
+  saveJSON({purpose:'Planning only',admin,exported:new Date(),items},'NFTree-drafts.json');
+}
+
+function saveJSON(value,filename) {
+  const data = JSON.stringify(value,null,2);
   const url = URL.createObjectURL(new Blob([data],{type:'application/json'}));
-  Object.assign(document.createElement('a'),{href:url,download:'NFTree-drafts.json'}).click();
+  Object.assign(document.createElement('a'),{href:url,download:filename}).click();
   setTimeout(()=>URL.revokeObjectURL(url),15000);
+}
+
+function clearReport() {
+  $('reportTables').replaceChildren();
+  $('reportTime').textContent = '';
+  $('saveReport').onclick = null;
+}
+function reportTable(title,columns,lines) {
+  const table = node('table','');
+  table.append(node('caption',title));
+  const head = table.createTHead().insertRow();
+  for (const col of columns) head.append(node('th',col));
+  const body = table.createTBody();
+  for (const line of lines) {
+    const row = body.insertRow();
+    for (const value of line) row.insertCell().textContent = value;
+  }
+  $('reportTables').append(table);
+}
+function showReport(report) {
+  clearReport();
+  const {items,totals} = report;
+  $('reportTime').textContent = items.length+' listings checked · '+new Date(report.checkedAt).toLocaleString();
+  reportTable('Asking prices in SUI',['NFTree','Custody','TradePort','Proposed'],[
+    ...items.map(x=>['#'+x.number,x.custody,sui(x.tradePort),sui(x.proposed)]),
+    ['Total','',sui(totals.tradePort),sui(totals.proposed)]
+  ]);
+  reportTable('Projected distribution in SUI',['Recipient','With referral','Direct'],
+    [['Tree Treasury','treasury'],['Tree Fund donation','donation'],['Referral','referral'],['Project dev fee','project']]
+      .map(([name,key])=>[name,sui(totals.withReferral[key]),sui(totals.direct[key])]));
+  $('saveReport').onclick = () => {
+    if (!review || localStorage.getItem(storageKey)!==stored) {
+      $('report').close();
+      status('Drafts changed. Refresh and check the batch again.');
+      return;
+    }
+    saveJSON(report,'NFTree-pilot-review.json');
+  };
+  $('report').showModal();
+}
+async function checkPilot() {
+  if (!review || $('workspace').inert || !markedIds(drafts).length) return;
+  const attempt = epoch;
+  $('workspace').inert = $('adminBar').inert = true;
+  status('Checking marked drafts against the latest wallet and TradePort records…');
+  try {
+    const [grove,feed] = await Promise.all([get('/api/nftree-grove?tradeport=1&owner='+admin),get('/api/nftree-listings')]);
+    if (attempt !== epoch || !review) return;
+    if (localStorage.getItem(storageKey)!==stored) throw Error('Drafts changed in another tab.');
+    const report = pilotReport(review,grove,feed,drafts,Date.now());
+    status('');
+    showReport(report);
+  } catch (err) {
+    if (attempt !== epoch) return;
+    const reason = err.message.startsWith('Recheck ') ? err.message : 'Inventory or draft details could not be confirmed.';
+    status(reason+' Refresh inventory and review the marked drafts. Nothing was changed.');
+  } finally {
+    if (attempt === epoch) $('workspace').inert = $('adminBar').inert = false;
+  }
 }
 
 function start() {
@@ -444,6 +521,15 @@ function start() {
   $('lock').onclick = lock;
   $('refresh').onclick = refresh;
   $('export').onclick = download;
+  $('pilot').onclick = checkPilot;
+  $('clearPilot').onclick = () => {
+    if (!review || !confirm('Return all marked TradePort drafts to Drafts? This keeps every saved price.')) return;
+    try { persist(clearMarks(drafts)); }
+    catch { status('Refresh inventory before changing marks.'); return; }
+    reset();
+    status('Pilot marks cleared. Draft prices preserved.');
+  };
+  $('report').onclose = clearReport;
   for (const id of ['search','source','view']) $(id).oninput = reset;
   $('prev').onclick = () => { page--; selected.clear(); update(); };
   $('next').onclick = () => { page++; selected.clear(); update(); };

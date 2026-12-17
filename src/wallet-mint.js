@@ -1,3 +1,4 @@
+import { canReviewOrder, preparePrimaryOrder } from './primary-order.js';
 import {reviewTransfer,buildReviewedTransfer} from './nftree-transfer.js';
 import {buildAvatarTransaction} from './suins-avatar.js';
 import { SuiGrpcClient } from "@mysten/sui/grpc";
@@ -695,6 +696,8 @@ window.NFTreeWalletMint = {
   onWalletsChanged,
   restoreWalletConnection,
   signReferralClaim,
+  canReviewOrder,
+  preparePrimaryOrder,
   signCollectorProfile,
   setSuinsAvatar,
   reviewNFTreeTransfer,

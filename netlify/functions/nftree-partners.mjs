@@ -1,10 +1,13 @@
-import { catalog, review, saveReview } from '../../marketplace/checkout.mjs';
+import { catalog, review, saveReview, issueReviewedOrder } from '../../marketplace/checkout.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { getDatabase } from '@netlify/database';
 import { SuiGrpcClient } from '@mysten/sui/grpc';
 import { isValidPersonalMessageSignature } from '@mysten/sui/verify';
 import { SUI_NETWORK, REFERRAL_BPS, suiLinkSeed, validCode, validWallet, proofText } from '../../public/marketplace/protocol.js';
 
+// No runtime flag, browser parameter or environment variable can enable this.
+// A future reviewed release must supply independent nonce-only signing clients.
+const orderSigners = null;
 const origin = 'https://nftree.net';
 const client = new SuiGrpcClient({network:'mainnet',baseUrl:process.env.SUI_GRPC_URL || 'https://fullnode.mainnet.sui.io:443'});
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -85,7 +88,8 @@ export default async function partners(request, context) {
     const adapter = adapters.get(network);
     if (!adapter) return fail('Unsupported referral network.');
     if (action === 'official') return reply({network,offers:await catalog(client),payments:false});
-    const {sql} = getDatabase();
+    if (action === 'authorizeOrder' && !orderSigners) return fail('Order authorization disabled.',403);
+    const {sql,pool} = getDatabase();
     if (!await rateLimit(sql,context.ip || 'unknown')) return fail('Please wait a minute before trying again.',429);
     if (action === 'open' || action === 'resolve') {
       if (!validCode(code)) return fail('Invalid referral link.');
@@ -93,6 +97,19 @@ export default async function partners(request, context) {
       return recipient ? reply({network,recipient}) : fail('Unknown referral link.',404);
     }
     if (!adapter.validWallet(wallet)) return fail('A connected Sui wallet is required.');
+    if (action === 'authorizeOrder') {
+      if (network !== SUI_NETWORK || !validCode(nonce) || typeof signature !== 'string' ||
+          !signature.length || signature.length>8192 || Object.keys(input).some(k=>
+            !['action','network','wallet','nonce','signature'].includes(k)))
+        return fail('Invalid authorization request.');
+      try {
+        const {envelope} = await issueReviewedOrder(pool,client,nonce,signature,
+          orderSigners.issuer,orderSigners.verifier,wallet);
+        return reply({network,envelope,payments:false});
+      } catch {
+        return fail('Order unavailable. Request a fresh review before trying again.',409);
+      }
+    }
     if (action === 'authorizeLink' || action === 'pendingLink') {
       if (!validCode(nonce)) return fail('Invalid request.');
       const [pending] = await sql`SELECT message,review,root_signature FROM nftree_affiliate_challenges

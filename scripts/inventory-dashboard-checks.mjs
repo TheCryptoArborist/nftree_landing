@@ -15,7 +15,7 @@ const env = process.env;
 const git = (...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
 const subject = git('log','-1','--format=%s');
 const buyerReview = subject === 'Add payment-disabled NFTree buyer checkout review' ||
-  subject === 'Bind verified NFTree buyer wallets permanently';
+  subject === 'Integrate disabled NFTree payment authorization';
 if (!buyerReview && subject !== 'Add read-only TradePort pilot batch review') process.exit(0);
 if (env.NETLIFY !== 'true' || env.CONTEXT !== 'production' || env.BRANCH !== 'main' ||
     env.SITE_ID !== '4d62f7a3-d5c0-4808-a01e-d00b6e232d88' ||

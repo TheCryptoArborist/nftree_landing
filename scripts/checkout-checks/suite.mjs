@@ -31,7 +31,9 @@ const objects=listings.map((o,i)=>({objectId:o.listing,type:type+'Listing<'+NFTR
 const txs=new Map();
 const client={network:'mainnet',getChainIdentifier:async()=>({chainIdentifier:config.chainIdentifier}),
   getObjects:async()=>({objects:[market,...objects]}),getTransaction:async({digest})=>({Transaction:txs.get(digest)})};
-globalThis.fixture={config,client,db:{sql,pool}};
+globalThis.fixture={config,client,db:{sql,pool},signers:{
+  issuer:nonce=>signer(a)(nonce),verifier:nonce=>signer(b)(nonce),
+}};
 const checkout=await import('./marketplace/checkout.mjs');
 const {default:partners}=await import('./netlify/functions/nftree-partners.mjs');
 const origin='https://nftree.net';
@@ -52,7 +54,7 @@ async function signed(walletKey,purpose,fields={}){
 const review=async(k,i)=>(await signed(k,'review',{selection:(await checkout.catalog(client))[i]})).data.order;
 const signer=k=>async nonce=>k.sign(await checkout.authorizedBytes(pool,client,nonce));
 const issue=(order,proof,x=signer(a),y=signer(b))=>
-  checkout.issueReviewedOrder(pool,client,order.nonce,proof,x,y);
+  checkout.issueReviewedOrder(pool,client,order.nonce,proof,x,y,order.buyer);
 const count=async()=>Number((await pool.query('SELECT count(*) FROM nftree_referral_commissions')).rows[0].count);
 const checks=[];
 const pass=name=>{checks.push(name); console.log('PASS',name)};
@@ -79,7 +81,7 @@ async function evidence(order){
 try {
   const path='netlify/database/migrations/';
   const migrations=(await readdir(path)).filter(x=>x.endsWith('.sql')).sort();
-  assert.equal(migrations.length,5);
+  assert.equal(migrations.length,6);
   const legacy=key(),expired=key();
   for (const file of migrations) {
     if (file.endsWith('permanent_referrals.sql')) {
@@ -219,10 +221,40 @@ try {
   const concurrent=await Promise.allSettled([issue(order,consent),issue(order,consent)]);
   assert.equal(concurrent.filter(x=>x.status==='fulfilled').length,1);
   assert.match(concurrent.find(x=>x.status==='rejected').reason.message,/Duplicate or overlapping/);
-  const txDraft=concurrent.find(x=>x.status==='fulfilled').value;
+  const {transaction:txDraft,envelope}=concurrent.find(x=>x.status==='fulfilled').value;
   assert.equal(txDraft.sender,order.buyer);
   assert.equal(txDraft.commands[1].MoveCall.function,'buy');
   pass('Concurrent issuance creates a single unsigned draft');
+  const {checkedDraft,preparePrimaryOrder,canReviewOrder}=await import('./src/primary-order.js');
+  assert.equal(canReviewOrder(),false);
+  await assert.rejects(preparePrimaryOrder(order.buyer,order,envelope),/Authorization unavailable/);
+  pass('Wallet authorization disabled without independent pins');
+  const reconstructed=await checkedDraft(config,order.buyer,order,envelope);
+  assert.deepEqual(reconstructed,txDraft);
+  assert.equal(reconstructed.commands.length,2);
+  assert.equal(reconstructed.commands[0].$kind,'SplitCoins');
+  assert.equal(reconstructed.commands[1].MoveCall.module,'primary');
+  assert.deepEqual(reconstructed.commands[1].MoveCall.typeArguments,[NFTREE_TYPE]);
+  pass('Wallet reproduces exactly the two intended commands');
+  await assert.rejects(checkedDraft(config,direct.toSuiAddress(),order,envelope));
+  await assert.rejects(checkedDraft(config,order.buyer,{...order,expires:Date.now()-1},envelope));
+  await assert.rejects(checkedDraft(config,order.buyer,order,{...envelope,nonce:id().slice(2)}));
+  await assert.rejects(checkedDraft(config,order.buyer,order,{...envelope,counterSignature:envelope.signature}));
+  await assert.rejects(checkedDraft(config,order.buyer,{...order,revision:'99'},envelope));
+  pass('Wallet rejects substitution, duplicate signatures and expiry');
+  const fresh=key(),q=await review(fresh,5);
+  const request={action:'authorizeOrder',network:'sui:mainnet',wallet:q.buyer,nonce:q.nonce,
+    signature:await sign(fresh,orderConsent(q))};
+  await api({...request,price:q.price},400);
+  await api({...request,wallet:order.buyer},409);
+  await api({...request,signature:consent},409);
+  pass('Authorization API rejects extra terms, wrong buyer and unrelated consent');
+  const result=await api(request);
+  assert.equal(result.payments,false);
+  assert.deepEqual(Object.keys(result.envelope).sort(),['counterSignature','issued','nonce','signature']);
+  assert.equal((await checkedDraft(config,q.buyer,q,result.envelope)).sender,q.buyer);
+  await api(request,409);
+  pass('Signed request returns authorizations once and never supplies executable commands');
   const ordinary=await review(direct,1);
   assert.equal(ordinary.recipient,null);
   assert.equal(ordinary.legs.length,4);
@@ -257,9 +289,23 @@ try {
   assert.equal(await count(),1);
   assert.equal((await pool.query('SELECT count(*) AS n FROM nftree_primary_receipts')).rows[0].n,'2');
   pass('Unreferred purchase creates receipt without commission');
+  const secondOrder=await review(secondary,2);
+  const linkedAuthorization=await issue(secondOrder,await sign(secondary,orderConsent(secondOrder)));
+  assert.equal(linkedAuthorization.transaction.sender,secondary.toSuiAddress());
+  pass('Both enrollment signatures reverified before authorizing a linked buyer');
+  const forged=key(), forgedBuyer=forged.toSuiAddress(), fakeNonce=id().slice(2);
+  const fakeMessage=proofText({wallet:forgedBuyer,code,purpose:'bind',nonce:fakeNonce,
+    recipient:ref.toSuiAddress(),expires:new Date(Date.now()+300000).toISOString()});
+  await pool.query(`INSERT INTO nftree_buyer_bindings
+    (network,buyer,root_network,root_wallet,code,recipient,nonce,message,buyer_signature)
+    VALUES ('sui:mainnet',$1,'sui:mainnet',$1,$2,$3,$4,$5,$6)`,
+    [forgedBuyer,code,ref.toSuiAddress(),fakeNonce,fakeMessage,await sign(alternate,fakeMessage)]);
+  const forgedReview=await review(forged,3);
+  await assert.rejects(issue(forgedReview,await sign(forged,orderConsent(forgedReview))),/Unverified enrollment/);
+  pass('Stored referral with an invalid enrollment signature cannot authorize a draft');
   const dashboard=(await signed(ref,'dashboard')).data;
   assert.deepEqual(dashboard.earnings,[{network:'sui:mainnet',asset:'0x2::sui::SUI',decimals:9,amount_atomic:'1000000000'}]);
   pass('Signed dashboard reports exactly one simulated SUI');
-  assert.equal(checks.length,27);
+  assert.equal(checks.length,34);
   console.log('NFTree.net checkout suite complete',checks.length);
 } finally {await pool.end()}

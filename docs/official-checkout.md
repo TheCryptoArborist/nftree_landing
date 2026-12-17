@@ -1,4 +1,8 @@
-# Official Sui checkout review
+# Official checkout history
+
+See [the current authorization review](payment-authorization-review.md) for the dual-signature candidate. The notes below describe earlier releases.
+
+## Original Sui checkout review
 
 The site release keeps the approved manifest empty. It cannot take payment,
 register a signing key or list an NFT. No production marketplace contract

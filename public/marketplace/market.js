@@ -1,5 +1,5 @@
 import { catalogRows, checkChallenge, checkReview, selection } from './checkout.js?v=2';
-import { SUI_NETWORK, proofText, validWallet } from './protocol.js?v=3';
+import { SUI_NETWORK, proofText, validWallet, orderConsent } from './protocol.js?v=5';
 import { allocation, poolPrice } from './allocation.js';
 import { artwork } from '../grove-media.js';
 import { suiPrice, tradeportLink } from '../grove-market.js';
@@ -148,6 +148,33 @@ function previewCheckout() {
 }
 
 let expiryTimer;
+// Only signed official reviews reach this path. No transaction can be
+// signed or submitted here. The wallet reconstructs a draft from local pins.
+function offerAuthorization(connected,quote,current) {
+  if (!wallet()?.canReviewOrder?.()) return;
+  const request = ui('button','Request unsigned purchase draft');
+  $('actions').append(request);
+  request.onclick = async () => {
+    request.disabled = true;
+    const fresh = () => current() && quote.expires>Date.now();
+    try {
+      if (!fresh()) return;
+      $('result').textContent = 'Confirm the exact order terms in your wallet. This message cannot move funds.';
+      const {signature} = await wallet().signReferralClaim({...connected,message:orderConsent(quote)});
+      if (!fresh()) return;
+      const response = await official({action:'authorizeOrder',wallet:connected.accountAddress,nonce:quote.nonce,signature});
+      if (!fresh()) return;
+      if (response.payments!==false) throw Error('Unexpected response');
+      const draft = await wallet().preparePrimaryOrder(connected.accountAddress,quote,response.envelope);
+      if (!fresh()) return;
+      if (draft.sender!==connected.accountAddress) throw Error('Wrong buyer');
+      $('result').textContent = 'Both authorizations verified. No payment was signed or sent.';
+    } catch {
+      if (fresh()) $('result').textContent = 'No payment sent. Reopen the listing for a new review.';
+    }
+  };
+}
+
 function officialReview(item) {
   const version = ++generation;
   clearTimeout(expiryTimer);
@@ -198,6 +225,7 @@ function officialReview(item) {
         ['Revision',quote.revision],['Market',quote.market]]) details.append(ui('p',name+' · '+value));
       for (const leg of quote.legs) details.append(ui('p',names[leg.leg]+' · '+money(leg.amount)+' · '+leg.address));
       $('actions').replaceChildren(details);
+      offerAuthorization(connected,quote,current);
       disabledPayment();
       $('terms').textContent = 'No payment has been made. Network gas would be separate.';
       $('result').textContent = 'Review expires at '+new Date(quote.expires).toLocaleTimeString()+'.';

@@ -11,7 +11,7 @@ import subprocess
 import tarfile
 import tempfile
 
-marker = 'Bind verified NFTree buyer wallets permanently'
+marker = 'Integrate disabled NFTree payment authorization'
 site = '4d62f7a3-d5c0-4808-a01e-d00b6e232d88'
 url = 'https://registry.npmjs.org/@embedded-postgres/linux-x64/-/linux-x64-17.12.0-beta.19.tgz'
 integrity = '8N6O9R9fadbb8Fnab2DUwhjVr4zKck8+Z1kTuEKiMdPvlzySv1vVNZLCttsv3ErkIkDwvHq0eWBNi9kAmfrPcw=='
@@ -43,15 +43,14 @@ def run(work):
                        stdin=subprocess.DEVNULL, preexec_fn=guard if isolated else None)
 
     # Copy only committed source and selected migrations to scratch space.
-    for name in ['marketplace/checkout.mjs','public/marketplace/protocol.js',
+    for name in ['src/primary-order.js','marketplace/checkout.mjs','public/marketplace/protocol.js',
                  'public/marketplace/allocation.js','netlify/functions/grove-core.mjs',
                  'netlify/functions/nftree-partners.mjs'] + [
                      'netlify/database/migrations/'+n+'.sql' for n in
                      ['20261216220000_nftree_referrals','20261217010000_referral_networks',
-                      '20261217020000_primary_reviews','20261217040000_permanent_referrals']]:
+                      '20261217020000_primary_reviews','20261217040000_permanent_referrals','20261217050000_order_guards']]:
         (work/name).parent.mkdir(exist_ok=True,parents=True)
         shutil.copyfile(root/name,work/name)
-    command('git','apply','--unidiff-zero','--whitespace=error',here/'isolated.patch')
     for name in ['public/marketplace/referral-panel.js','public/marketplace/market.js','public/marketplace/checkout.js']:
         shutil.copyfile(root/name,work/name)
         command(shutil.which('node'),'--check',work/name)
@@ -73,6 +72,7 @@ def run(work):
     replace(fn,"import { SuiGrpcClient } from '@mysten/sui/grpc';",'')
     replace(fn,"const client = new SuiGrpcClient({network:'mainnet',baseUrl:process.env.SUI_GRPC_URL || 'https://fullnode.mainnet.sui.io:443'});",
             'const client = globalThis.fixture.client;')
+    replace(fn,'const orderSigners = null;', 'const orderSigners = globalThis.fixture.signers;')
     archive=work/'pg.tgz'
     command('curl','-q','-fsSL','--proto','=https','--retry','1','-o',archive,url,isolated=False)
     if hashlib.sha512(archive.read_bytes()).digest()!=base64.b64decode(integrity):

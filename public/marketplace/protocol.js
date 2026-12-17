@@ -33,3 +33,22 @@ export function proofText({network = SUI_NETWORK, wallet, purpose, code, recipie
     'Expires '+expires, 'Nonce '+nonce,
   ].join('\n');
 }
+
+// A separate, explicit consent step. A dashboard or review signature cannot
+// authorize this order. No transaction is constructed by the browser here.
+export function orderConsent(order) {
+  const labels = ['Tree Treasury','Tree Fund donation','Referrer','Developer 1','Developer 2'];
+  return [
+    'NFTree.net | https://nftree.net | Sui mainnet | order v2',
+    'Request one purchase draft for this exact breakdown. No funds will move.',
+    'Wallet '+order.buyer, 'Market '+order.market+' generation '+order.generation,
+    'Listing '+order.listing+' revision '+order.revision, 'NFT '+order.id,
+    order.fixed ? 'Official fixed price' : 'Individual project price',
+    'Total '+order.price+' MIST before gas',
+    order.code ? 'Referral '+order.code+(order.permanent ? ' permanent' : ' until '+order.until) : 'No referral',
+    ...[...order.legs].sort((a,b)=>a.leg-b.leg).map(leg=>
+      labels[leg.leg]+' '+leg.amount+' MIST to '+leg.address),
+    'This draft expires. Permanent referral choices remain in effect.',
+    'Expires '+new Date(order.expires).toISOString(), 'Nonce '+order.nonce,
+  ].join('\n');
+}

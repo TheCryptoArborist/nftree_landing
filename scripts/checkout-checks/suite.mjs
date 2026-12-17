@@ -81,7 +81,15 @@ async function evidence(order){
 try {
   const path='netlify/database/migrations/';
   const migrations=(await readdir(path)).filter(x=>x.endsWith('.sql')).sort();
-  assert.equal(migrations.length,6);
+  // Only the checkout schema is copied into the disposable database.
+  // The old order-guard fixture was replaced by the post-binding migration.
+  assert.deepEqual(migrations,[
+    '20261216220000_nftree_referrals.sql',
+    '20261217010000_referral_networks.sql',
+    '20261217020000_primary_reviews.sql',
+    '20261217040000_permanent_referrals.sql',
+    '20261217050000_order_guards.sql',
+  ]);
   const legacy=key(),expired=key();
   for (const file of migrations) {
     if (file.endsWith('permanent_referrals.sql')) {

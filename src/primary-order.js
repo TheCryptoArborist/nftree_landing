@@ -59,4 +59,3 @@ export async function checkedDraft(approved,buyer,quote,envelope) {
   });
   return tx.getData();
 }
-

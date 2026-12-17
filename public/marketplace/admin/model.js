@@ -64,15 +64,18 @@ export function inventory(review, grove, feed) {
     else if (old.status !== 'external' || !pin || pin.listing !== x.listingId
       || !pin.listedAt || pin.listedAt !== x.listedAt || pin.ask !== x.priceMist)
       reason = 'Listing changed';
-    else if (!pin.kiosk) reason = 'Check listing object';
+    else if (!pin.kiosk) {
+      if (held || !pin.object || !grove.verifiedListings?.some(v=>v.id===id && v.object===pin.object))
+        reason = 'Listing custody unverified';
+    }
     else if (held?.kiosk !== pin.kiosk || !held.listed || held.market?.status !== 'restricted'
       || held.market.id !== id || held.market.currency !== 'SUI' || held.market.priceMist !== x.priceMist)
       reason = 'Check kiosk custody';
-    else {
+    if (!reason) {
       try { allocation(x.priceMist,true); } catch { reason = 'Check price'; }
     }
     if (reason) Object.assign(row,{locked:true,reason});
-    else Object.assign(row,{listing:x.listingId,kiosk:pin.kiosk,listedAt:x.listedAt});
+    else Object.assign(row,{listing:x.listingId,kiosk:pin.kiosk,listingObject:pin.object,listedAt:x.listedAt});
   }
   for (const row of items.values()) {
     if (row.source !== 'TradePort' && history.get(row.id)?.status === 'external')
@@ -88,7 +91,7 @@ export function tradePortPlan(rows, drafts) {
   let total = 0n, held = 0, existing = 0;
   for (const x of rows) {
     if (x.source !== 'TradePort') continue;
-    if (x.locked || !x.listing || !x.kiosk || !x.listedAt) { held++; continue; }
+    if (x.locked || !x.listing || (!x.kiosk && !x.listingObject) || !x.listedAt) { held++; continue; }
     if (drafts[x.id]) { existing++; continue; }
     allocation(x.ask,true);
     additions.push(x);
@@ -107,7 +110,7 @@ export function checkSnapshot(grove,feed,now) {
 }
 
 export function draft(x, price) {
-  return {price,source:x.source,ask:x.ask,review:false,listing:x.listing,kiosk:x.kiosk,listedAt:x.listedAt};
+  return {price,source:x.source,ask:x.ask,review:false,listing:x.listing,kiosk:x.kiosk,listingObject:x.listingObject,listedAt:x.listedAt};
 }
 
 export function copyBatch(plan,fresh,drafts) {
@@ -115,7 +118,7 @@ export function copyBatch(plan,fresh,drafts) {
   const next = {...drafts};
   for (const x of plan.additions) {
     const y = matches.get(x.id);
-    if (!y || y.listing !== x.listing || y.kiosk !== x.kiosk ||
+    if (!y || y.listing !== x.listing || y.kiosk !== x.kiosk || y.listingObject !== x.listingObject ||
         y.listedAt !== x.listedAt || y.ask !== x.ask) throw Error();
     next[y.id] = draft(y,y.ask);
   }

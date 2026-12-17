@@ -1,4 +1,4 @@
-import { admin, message, inventory, priceMist, sui, tradePortPlan, checkSnapshot, copyBatch, draft } from './model.js?v=4';
+import { admin, message, inventory, priceMist, sui, tradePortPlan, checkSnapshot, copyBatch, draft } from './model.js?v=5';
 import { allocation } from '../allocation.js';
 
 const $ = id => document.getElementById(id);
@@ -14,7 +14,7 @@ const feedback = text => { $('feedback').textContent = text; };
 const chosen = () => rows.filter(x=>selected.has(x.id) && !x.locked);
 const current = x => drafts[x.id]?.source === x.source && drafts[x.id]?.ask === x.ask
   && (x.source !== 'TradePort' || (x.listing && drafts[x.id]?.listing === x.listing
-    && drafts[x.id].kiosk === x.kiosk && drafts[x.id].listedAt === x.listedAt));
+    && drafts[x.id].kiosk === x.kiosk && drafts[x.id].listingObject === x.listingObject && drafts[x.id].listedAt === x.listedAt));
 const state = x => x.locked ? 'Locked' : !drafts[x.id] ? 'Unpriced' :
   current(x) && drafts[x.id].review ? 'For review' : 'Draft';
 
@@ -170,7 +170,7 @@ async function refresh() {
   $('adminBar').hidden = $('workspace').hidden = true;
   status('Reading the project wallet, kiosks and TradePort…');
   try {
-    const [grove,feed] = await Promise.all([get('/api/nftree-grove?owner='+admin),get('/api/nftree-listings')]);
+    const [grove,feed] = await Promise.all([get('/api/nftree-grove?tradeport=1&owner='+admin),get('/api/nftree-listings')]);
     if (attempt !== epoch) return;
     rows = inventory(review,grove,feed);
     try { readDrafts(); }
@@ -234,6 +234,7 @@ function draw() {
   $('next').disabled = page+1>=pages;
   const editable = visible.filter(x=>!x.locked);
   $('page').disabled = !editable.length;
+  if (visible.length && !editable.length) $('matches').textContent += ' · All items on this page are locked. Try Next or open Drafts.';
   $('page').checked = editable.length>0 && editable.every(x=>selected.has(x.id));
   $('page').indeterminate = !$('page').checked && editable.some(x=>selected.has(x.id));
   $('page').onchange = () => {
@@ -329,7 +330,7 @@ async function copyPrices(plan) {
   $('adminBar').inert = true;
   $('planStatus').textContent = 'Rechecking custody and listing prices…';
   try {
-    const [grove,feed] = await Promise.all([get('/api/nftree-grove?owner='+admin),get('/api/nftree-listings')]);
+    const [grove,feed] = await Promise.all([get('/api/nftree-grove?tradeport=1&owner='+admin),get('/api/nftree-listings')]);
     if (attempt !== epoch || !review) return;
     checkSnapshot(grove,feed,Date.now());
     const fresh = inventory(review,grove,feed);
@@ -368,7 +369,7 @@ function download() {
   if (!review || localStorage.getItem(storageKey)!==stored) { status('Drafts changed in another tab. Refresh before exporting.'); return; }
   const items = rows.filter(x=>!x.locked && drafts[x.id]).map(x=>({
     original:x.id,number:x.number,source:x.source,externalPriceMist:x.ask,
-    tradePortListing:x.listing,kiosk:x.kiosk,listedAt:x.listedAt,
+    tradePortListing:x.listing,kiosk:x.kiosk,listingObject:x.listingObject,listedAt:x.listedAt,
     proposedMist:drafts[x.id].price,proposedSui:sui(drafts[x.id].price),
     status:current(x)?state(x):'Recheck source',approved:false,
   }));

@@ -1,3 +1,4 @@
+import { linkedListing } from '../marketplace/listing-custody.mjs';
 // Synthetic verification, gated to the official NFTree.net production build.
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -10,7 +11,7 @@ import review from '../marketplace/admin-review.mjs';
 
 const env = process.env;
 const git = (...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
-if (git('log','-1','--format=%s') !== 'Prepare TradePort prices as local NFTree drafts') process.exit(0);
+if (git('log','-1','--format=%s') !== 'Verify direct TradePort listing custody for admin drafts') process.exit(0);
 if (env.NETLIFY !== 'true' || env.CONTEXT !== 'production' || env.BRANCH !== 'main' ||
     env.SITE_ID !== '4d62f7a3-d5c0-4808-a01e-d00b6e232d88' ||
     env.URL?.replace(/\/$/,'') !== 'https://nftree.net') throw Error('NFTree.net production builder required');
@@ -34,7 +35,34 @@ const external = (offer={},custody={},reference={},n=42)=>inventory([[id,n,'exte
   {...grove,items:[{...held,number:String(n),...custody}]},{listings:[{...listing,nftreeNumber:n,...offer}]});
 const snapshot = {collectionId:'c9e46101-b0d0-4251-8731-212792288300',source:'tradeport-graphql',
   count:1,listings:[listing],complete:true,ambiguous:false,fetchedAt:new Date(0).toISOString()};
+const directPin = {...pin,kiosk:null,wrapper:'field',object:'listing',parent:'market'};
+const directRow = [id,305,'external',directPin];
+const direct = (sale={},wrapper={},nft={})=>linkedListing(directRow,new Map([
+  [id,{objectId:id,owner:{ObjectOwner:'field'},type:NFTREE_TYPE,json:{id,number:'305'},...nft}],
+  ['field',{objectId:'field',owner:{ObjectOwner:'listing'},
+    type:'0x2::dynamic_field::Field<0x2::dynamic_object_field::Wrapper<0x2::object::ID>,0x2::object::ID>',
+    json:{id:'field',name:{name:id},value:id},...wrapper}],
+  ['listing',{objectId:'listing',owner:{ObjectOwner:'market'},
+    type:'0xff2251ea99230ed1cbe3a347a209352711c6723fcdcd9286e16636e65bb55cab::tradeport_listings::SimpleListing<'+NFTREE_TYPE+'>',
+    json:{id:'listing',nft_id:id,seller:admin,price:pin.ask,maybe_seller_kiosk_id:null,...sale}}]
+]));
+const directScan = verifiedListings=>inventory([directRow],{...grove,items:[],verifiedListings},
+  {listings:[{...listing,nftreeNumber:305}]});
 const checks = {
+  'Direct listing ownership path':()=>assert.equal(direct(),true),
+  'Wrong seller blocked':()=>assert.ok(!direct({seller:id})),
+  'Wrong price blocked':()=>assert.ok(!direct({price:'200'})),
+  'Wrong NFT blocked':()=>assert.ok(!direct({nft_id:admin})),
+  'Wrong field parent blocked':()=>assert.ok(!direct({},{owner:{ObjectOwner:'other'}})),
+  'Wrong collection blocked':()=>assert.ok(!direct({},{},{type:'other'})),
+  'Unverified direct custody locked':()=>assert.ok(directScan([])[0].locked),
+  'Verified direct selection and draft':()=>{
+    const rows=directScan([{id,object:'listing'}]);
+    assert.equal(rows[0].locked,false);
+    const plan=tradePortPlan(rows,{});
+    assert.equal(copyBatch(plan,rows,{})[id].listingObject,'listing');
+    assert.throws(()=>copyBatch(plan,directScan([]),{}));
+  },
   'Copy preserves exact ask without approval':()=>{
     const fresh = external();
     const plan = tradePortPlan(fresh,{});
@@ -97,4 +125,4 @@ for (const [name,check] of Object.entries(checks)) {
   await check();
   console.log('PASS',name);
 }
-assert.equal(Object.keys(checks).length,32);
+assert.equal(Object.keys(checks).length,40);

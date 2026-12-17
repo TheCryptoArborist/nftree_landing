@@ -40,7 +40,7 @@ list. No changes to the original NFTree contract are needed.
 
 ## Verification
 
-The commit-specific NFTree.net production build runs 29 synthetic checks and three markup checks.
+The commit-specific NFTree.net production build runs 37 synthetic checks and three markup checks.
 They do not validate a real admin signature or the visual workflow.
 After publishing, verify the page and locked state on NFTree.net. The owner
 can exercise wallet verification, single and bulk edits, refresh, export,
@@ -61,7 +61,9 @@ bind them to the reviewed listing before being marked for review.
 
 Open Drafts to adjust prices. Export only creates an unsigned review file.
 No TradePort cancellation, new listing, transfer or on-chain approval occurs.
-The 30 listing objects need separate custody verification. Check the
+For the 30 direct listings, the admin scan reads the original NFT, its
+dynamic field and TradePort listing object. Missing or inconsistent records
+stay locked. A new batch rechecks the entire custody path before saving. Check the
 replacement history of #1002 separately. Never include prior sale #221.
 Independent unsold provenance and custody checks are still required for
 every draft before any separately authorized on-chain step.

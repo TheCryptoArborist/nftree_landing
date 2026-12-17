@@ -10,7 +10,7 @@ import subprocess
 import tarfile
 import tempfile
 
-MARKER = "Integrate disabled NFTree payment authorization"
+MARKER = "Prepare NFTree payout verification and settlement monitoring"
 SITE = "4d62f7a3-d5c0-4808-a01e-d00b6e232d88"
 TREE = "67d7a6433a6d11e166c85ea4aeb76f65d86d2182"
 FRAMEWORK = "2177079a531428cdd05fc726d1fe539ea82ca34c"

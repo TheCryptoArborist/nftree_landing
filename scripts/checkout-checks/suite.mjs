@@ -31,9 +31,12 @@ const objects=listings.map((o,i)=>({objectId:o.listing,type:type+'Listing<'+NFTR
 const txs=new Map();
 const client={network:'mainnet',getChainIdentifier:async()=>({chainIdentifier:config.chainIdentifier}),
   getObjects:async()=>({objects:[market,...objects]}),getTransaction:async({digest})=>({Transaction:txs.get(digest)})};
-globalThis.fixture={config,client,db:{sql,pool},signers:{
-  issuer:nonce=>signer(a)(nonce),verifier:nonce=>signer(b)(nonce),
-}};
+const controllers=Array.from({length:4},key), controllerAdmin=key();
+globalThis.fixture={config,client,db:{sql,pool},signers:{},
+  proofWallets:controllers.map(k=>k.toSuiAddress()),admin:controllerAdmin.toSuiAddress()};
+const {payoutMessage}=await import('./public/marketplace/payout-proof.js');
+const {createOrderSigner,signerClients}=await import('./marketplace/order-service.mjs');
+const {advanceCheckpoint}=await import('./marketplace/settlement.mjs');
 const checkout=await import('./marketplace/checkout.mjs');
 const {default:partners}=await import('./netlify/functions/nftree-partners.mjs');
 const origin='https://nftree.net';
@@ -89,6 +92,7 @@ try {
     '20261217020000_primary_reviews.sql',
     '20261217040000_permanent_referrals.sql',
     '20261217050000_order_guards.sql',
+    '20261217060000_market_readiness.sql',
   ]);
   const legacy=key(),expired=key();
   for (const file of migrations) {
@@ -103,6 +107,48 @@ try {
   }
   assert.equal((await pool.query('SELECT inet_server_addr() AS ip')).rows[0].ip,null);
   pass('Disposable PostgreSQL migrations on private socket');
+  {
+    const service=(role,k)=>createOrderSigner({role,pool,client,sign:bytes=>k.sign(bytes)});
+    const services=globalThis.fixture.signers;
+    services.issuer=service('issuer',a);
+    services.verifier=service('verifier',b);
+    assert.throws(()=>service('unknown',a),/disabled/);
+    await assert.rejects(services.issuer('a'.repeat(64)),/Missing payout proof/);
+    pass('Unknown signer role and incomplete proof set blocked');
+    const endpoint={url:'https://nftree.net/v1/authorize'};
+    assert.throws(()=>signerClients(endpoint,endpoint),/Independent/);
+    await assert.rejects(services.verifier('unsigned bytes'),/Invalid nonce/);
+    pass('Shared endpoint and arbitrary signing payload rejected');
+    const challenge=(k,purpose='payoutProof',status=200)=>
+      api({action:'payoutChallenge',purpose,wallet:k.toSuiAddress()},status);
+    await challenge(buyer,'payoutProof',403);
+    await challenge(controllers[0],'payoutStatus',403);
+    pass('Only the designated role can request its proof or admin status');
+    for (const k of controllers) {
+      const c=await challenge(k);
+      const message=payoutMessage(c);
+      const verify={action:'verify',wallet:c.wallet,nonce:c.nonce};
+      await api({...verify,signature:await sign(buyer,message)},401);
+      verify.signature=await sign(k,message);
+      const result=await api(verify);
+      assert.ok(result.verifiedAt && result.payments===false);
+      await api(verify,409);
+    }
+    pass('Four one-time personal proofs reject wrong signatures and replay');
+    const c=await challenge(controllerAdmin,'payoutStatus');
+    const status=await api({action:'verify',wallet:c.wallet,nonce:c.nonce,
+      signature:await sign(controllerAdmin,payoutMessage(c))});
+    assert.equal(status.records.length,4);
+    assert.ok(status.records.every(r=>r.verified_at && !r.signature && !r.message));
+    pass('Admin sees verification dates without signatures');
+    await pool.query("UPDATE nftree_payout_evidence SET message='changed' WHERE role_id=3");
+    await assert.rejects(services.verifier('a'.repeat(64)),/Unverified payout destination/);
+    const fresh=await challenge(controllers[3]);
+    await api({action:'verify',wallet:fresh.wallet,nonce:fresh.nonce,
+      signature:await sign(controllers[3],payoutMessage(fresh))});
+    await assert.rejects(services.issuer('a'.repeat(64)),/Missing reservation/);
+    pass('Independent signer checks stored proofs and requires a reservation');
+  }
   {
     const many=Array.from({length:209},()=>({...listings[0],listing:id(),item:id()}));
     const rows=new Map(many.map(o=>[o.listing,{...objects[0],objectId:o.listing,
@@ -314,6 +360,33 @@ try {
   const dashboard=(await signed(ref,'dashboard')).data;
   assert.deepEqual(dashboard.earnings,[{network:'sui:mainnet',asset:'0x2::sui::SUI',decimals:9,amount_atomic:'1000000000'}]);
   pass('Signed dashboard reports exactly one simulated SUI');
-  assert.equal(checks.length,34);
+  {
+    const checkpoint={sequenceNumber:11n,digest:'tip',summary:{previousDigest:'anchor',contentDigest:'content'},
+      contents:{digest:'content',transactions:[{transaction:tx.digest,effects:'fx'}]},
+      transactions:[{digest:tx.digest,effects:{digest:'fx',eventsDigest:'ev'},events:{digest:'ev',events:tx.events}}]};
+    const feed=c=>({...client,ledgerService:{
+      getServiceInfo:()=>({response:Promise.resolve({checkpointHeight:11n})}),
+      getCheckpoint:()=>({response:Promise.resolve({checkpoint:c})})}});
+    const step=(c=checkpoint)=>advanceCheckpoint({pool,sql,client:feed(checkpoint),witness:feed(c)});
+    await assert.rejects(step(),/anchor/);
+    pass('Monitoring refuses an unseeded cursor');
+    await pool.query(`INSERT INTO nftree_settlement_cursor(chain_id,package_id,market_id,sequence,digest)
+      VALUES ($1,$2,$3,10,$4)`,[config.chainIdentifier,config.packageId,config.marketId,'anchor']);
+    await assert.rejects(step({...checkpoint,transactions:[]}),/coverage/);
+    await assert.rejects(step({...checkpoint,summary:{...checkpoint.summary,previousDigest:'fork'}}),/continuity/);
+    pass('Incomplete or disconnected checkpoints rejected');
+    await assert.rejects(step({...checkpoint,digest:'other'}),/disagree/);
+    const divergent={...feed(checkpoint),getTransaction:async()=>({Transaction:{...tx,events:[]}})};
+    await assert.rejects(advanceCheckpoint({pool,sql,client:feed(checkpoint),witness:divergent}),/evidence differs/);
+    const state=(await pool.query('SELECT * FROM nftree_settlement_cursor')).rows[0];
+    assert.equal(state.failures,4);
+    assert.equal(String(state.sequence),'10');
+    pass('Witness disagreement leaves cursor unchanged and records failures');
+    assert.deepEqual(await step(),{state:'advanced',sequence:'11',sales:1});
+    assert.equal(await count(),1);
+    assert.deepEqual(await step(),{state:'waiting',next:'12'});
+    pass('Checkpoint replay advances once without duplicate commission and waits at tip');
+  }
+  assert.equal(checks.length,44);
   console.log('NFTree.net checkout suite complete',checks.length);
 } finally {await pool.end()}

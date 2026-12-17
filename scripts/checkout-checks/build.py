@@ -11,7 +11,7 @@ import subprocess
 import tarfile
 import tempfile
 
-marker = 'Integrate disabled NFTree payment authorization'
+marker = 'Prepare NFTree payout verification and settlement monitoring'
 site = '4d62f7a3-d5c0-4808-a01e-d00b6e232d88'
 url = 'https://registry.npmjs.org/@embedded-postgres/linux-x64/-/linux-x64-17.12.0-beta.19.tgz'
 integrity = '8N6O9R9fadbb8Fnab2DUwhjVr4zKck8+Z1kTuEKiMdPvlzySv1vVNZLCttsv3ErkIkDwvHq0eWBNi9kAmfrPcw=='
@@ -44,14 +44,17 @@ def run(work):
 
     # Copy only committed source and selected migrations to scratch space.
     for name in ['src/primary-order.js','marketplace/checkout.mjs','public/marketplace/protocol.js',
+                 'marketplace/order-service.mjs','marketplace/settlement.mjs','public/marketplace/payout-proof.js',
                  'public/marketplace/allocation.js','netlify/functions/grove-core.mjs',
                  'netlify/functions/nftree-partners.mjs'] + [
                      'netlify/database/migrations/'+n+'.sql' for n in
                      ['20261216220000_nftree_referrals','20261217010000_referral_networks',
-                      '20261217020000_primary_reviews','20261217040000_permanent_referrals','20261217050000_order_guards']]:
+                      '20261217020000_primary_reviews','20261217040000_permanent_referrals','20261217050000_order_guards','20261217060000_market_readiness']]:
         (work/name).parent.mkdir(exist_ok=True,parents=True)
         shutil.copyfile(root/name,work/name)
-    for name in ['public/marketplace/referral-panel.js','public/marketplace/market.js','public/marketplace/checkout.js']:
+    for name in ['public/marketplace/referral-panel.js','public/marketplace/market.js','public/marketplace/checkout.js',
+                 'public/marketplace/payouts/payouts.js']:
+        (work/name).parent.mkdir(exist_ok=True,parents=True)
         shutil.copyfile(root/name,work/name)
         command(shutil.which('node'),'--check',work/name)
     (work/'package.json').write_text('{"type":"module"}')
@@ -66,6 +69,10 @@ def run(work):
         p.write_text(text.replace(old,new))
     replace('marketplace/checkout.mjs','const approved = null;',
             'const approved = globalThis.fixture.config;')
+    proof='public/marketplace/payout-proof.js'
+    replace(proof,"import { destinations } from './allocation.js';",'const destinations = globalThis.fixture.proofWallets;')
+    replace(proof,"export const projectAdmin = '0x485953e2eadf4aa02af950cf8e914fbd2b67523385e73c36118341459d8d45c4';",
+            'export const projectAdmin = globalThis.fixture.admin;')
     fn='netlify/functions/nftree-partners.mjs'
     replace(fn,"import { getDatabase } from '@netlify/database';",
             'const getDatabase = () => globalThis.fixture.db;')

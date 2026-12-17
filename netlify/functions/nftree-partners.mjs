@@ -1,3 +1,4 @@
+import { payoutMessage, projectAdmin, destinations } from '../../public/marketplace/payout-proof.js';
 import { catalog, review, saveReview, issueReviewedOrder } from '../../marketplace/checkout.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { getDatabase } from '@netlify/database';
@@ -97,6 +98,15 @@ export default async function partners(request, context) {
       return recipient ? reply({network,recipient}) : fail('Unknown referral link.',404);
     }
     if (!adapter.validWallet(wallet)) return fail('A connected Sui wallet is required.');
+    if (action === 'payoutChallenge') {
+      if (network!==SUI_NETWORK || !(purpose==='payoutStatus' ? wallet===projectAdmin :
+          purpose==='payoutProof' && destinations.includes(wallet))) return fail('Use the designated Sui wallet.',403);
+      const challenge={wallet,network,purpose,nonce:randomBytes(32).toString('hex'),
+        expires:new Date(Date.now()+300000).toISOString()};
+      await sql`INSERT INTO nftree_affiliate_challenges(network,nonce,wallet,purpose,message,expires_at)
+        VALUES(${network},${challenge.nonce},${wallet},${purpose},${payoutMessage(challenge)},${challenge.expires})`;
+      return reply(challenge);
+    }
     if (action === 'authorizeOrder') {
       if (network !== SUI_NETWORK || !validCode(nonce) || typeof signature !== 'string' ||
           !signature.length || signature.length>8192 || Object.keys(input).some(k=>
@@ -165,8 +175,22 @@ export default async function partners(request, context) {
     // Only the winner of this conditional delete can apply the signed operation.
     const [claim] = await sql`DELETE FROM nftree_affiliate_challenges
       WHERE network=${network} AND nonce=${nonce} AND wallet=${wallet} AND expires_at>now()
-      RETURNING purpose,code,review,root_signature`;
+      RETURNING purpose,code,review,root_signature,expires_at`;
     if (!claim) return fail('Expired or used message. Please sign again.',409);
+    if (claim.purpose==='payoutProof' || claim.purpose==='payoutStatus') {
+      const expires=new Date(claim.expires_at).toISOString();
+      if (proof.message!==payoutMessage({wallet,network,nonce,expires,purpose:claim.purpose}))
+        return fail('Incorrect wallet proof.',409);
+      if (claim.purpose==='payoutStatus') {
+        const records=await sql`SELECT role_id,wallet,max(verified_at) AS verified_at FROM nftree_payout_evidence
+          GROUP BY role_id,wallet`;
+        return reply({network,records:records.filter(r=>destinations[r.role_id]===r.wallet),payments:false});
+      }
+      const [saved]=await sql`INSERT INTO nftree_payout_evidence(nonce,wallet,role_id,message,signature,expires_at)
+        SELECT ${nonce},${wallet},${destinations.indexOf(wallet)},${proof.message},${signature},${expires}::timestamptz
+        WHERE clock_timestamp()<${expires}::timestamptz RETURNING verified_at`;
+      return saved ? reply({network,wallet,verifiedAt:saved.verified_at,payments:false}) : fail('Challenge expired.',409);
+    }
     if (claim.purpose === 'review') {
       const order = await saveReview(sql,client,wallet,nonce,claim.review);
       return order ? reply({network,order,payments:false}) : fail('Review expired or changed. Refresh the listing.',409);

@@ -1,0 +1,11 @@
+main.wrap{max-width:1020px;padding:3rem 0}
+main h1{font-size:clamp(2.2rem,6vw,4rem);margin:.4rem 0}
+.columns{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:1rem;margin:1.5rem 0}
+.columns section{margin:0;padding:1.35rem;overflow-wrap:anywhere}
+label,select{display:block;margin:.8rem 0;width:100%}
+ul{list-style:none;padding:0;margin:0}
+li{border-top:1px solid var(--line);padding:.8rem 0}
+li span{float:right;color:var(--gold);font-size:.85rem}
+code{display:block;clear:both;font-size:.82rem;color:var(--muted)}
+#status,li.selected{color:var(--mint)}
+@media(max-width:740px){.columns{grid-template-columns:1fr}main.wrap{padding:1.5rem 0}}

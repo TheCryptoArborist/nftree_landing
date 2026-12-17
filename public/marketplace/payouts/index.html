@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Payout wallets · NFTree</title>
+<link rel="stylesheet" href="../market.css"><link rel="stylesheet" href="payouts.css">
+</head><body>
+<header><div class="wrap row"><a class="brand" href="/"><img alt="" src="/assets/thickquidity-token-logo.jpg">NFTree</a>
+<nav><a href="/marketplace/">Marketplace</a><a href="../admin/">Inventory</a></nav></div></header>
+<main class="wrap">
+<small>Project verification &nbsp; / &nbsp; Sui mainnet</small>
+<h1>Payout wallets<span>.</span></h1>
+<p>Verify your address with a personal message. No gas or payment is required. This does not activate sales.</p>
+<div class="columns">
+<section class="panel"><h2>Verify control</h2>
+<label for="provider">Wallet app</label>
+<select id="provider"></select>
+<button id="connect" disabled>Connect wallet</button>
+<button class="ghost" id="refresh">Find wallets</button>
+<p id="account"></p>
+<button id="sign" hidden>Sign proof of control</button>
+<p role="status" id="status"></p>
+</section>
+<section class="panel"><h2>Fixed destinations</h2>
+<p id="hint">Connect the project admin wallet and sign to see verification dates.</p>
+<ul id="roles"></ul></section>
+</div>
+<p>Each holder signs separately. Check the full address and role before signing. Reject any transaction request. Never enter a recovery phrase or private key here.</p>
+</main>
+<script src="/assets/nftree-admin-registry.js?v=1"></script>
+<script type="module" src="payouts.js"></script>
+</body></html>

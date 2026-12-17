@@ -135,12 +135,18 @@ const Payout = bcs.struct('Payout',{
 
 // Internal reconciliation only. Re-fetch evidence from the pinned Sui provider.
 // No browser-supplied event fields, amounts or payment status are trusted.
-export async function reconcile(sql,client,digest,index) {
+export async function reconcile(sql,client,digest,index,witness) {
   if (!approved || !Number.isSafeInteger(index) || index<0) throw Error('Settlement inactive');
   if (client.network!=='mainnet' || !approved.chainIdentifier ||
       (await client.getChainIdentifier()).chainIdentifier!==approved.chainIdentifier)
     throw Error('Wrong settlement network');
-  const {Transaction:tx} = await client.getTransaction({digest,include:{events:true,effects:true}});
+  const query={digest,include:{events:true,effects:true}};
+  const {Transaction:tx}=await client.getTransaction(query);
+  if (witness) {
+    const {Transaction:other}=await witness.getTransaction(query);
+    const evidence=t=>[t?.digest,t?.status?.success,t?.events,t?.effects?.changedObjects];
+    if (!isDeepStrictEqual(evidence(tx),evidence(other))) throw Error('Settlement evidence differs');
+  }
   const type = approved.packageId+'::primary::';
   if (!tx?.status.success || tx.digest !== digest || tx.events[index]?.eventType !== type+'Sale')
     throw Error('Sale not finalized');
@@ -324,4 +330,15 @@ export async function issueReviewedOrder(pool,client,nonce,buyerProof,issuer,ver
     [nonce,Buffer.from(sig).toString('hex'),Buffer.from(second).toString('hex'),hash]);
   if (!saved.rows.length || order.expires<=Date.now()) throw Error('Authorization expired');
   return tx;
+}
+
+// Signer keys are always derived from this process's reviewed manifest.
+export function signerKey(role) {
+  if (!approved || approved.publicKey===approved.verifier) return null;
+  return role==='issuer' ? approved.publicKey : role==='verifier' ? approved.verifier : null;
+}
+
+export function settlementScope() {
+  if (!approved) throw Error('Settlement inactive');
+  return {chain:approved.chainIdentifier,market:approved.marketId,packageId:approved.packageId};
 }

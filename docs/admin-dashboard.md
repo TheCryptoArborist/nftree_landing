@@ -2,9 +2,16 @@
 
 Open https://nftree.net/marketplace/admin/ directly. Choose the wallet app,
 press Connect wallet and choose the Sui address marked Project admin.
-If missing, share it in the wallet and choose Refresh accounts.
+If Slush already shares the project address, select Verify admin directly.
+If only the personal account appears, allow the project account alongside
+it in Slush and choose Request access. The admin page cannot change Slush
+permissions. If the wallet limits sharing to a single address per site,
+use a second wallet app or separate browser profile. Browser drafts remain
+in the original profile. Do not clear site storage.
+The admin page never reads or updates the homepage wallet selection.
+Clearing the admin selection affects only this tab.
 Switch wallet locks the workspace and returns to this selector.
-Choose a tab before verification to open that view after signing in. The workspace stays empty and editing is disabled until verification. Wallet help contains the required address, rescan and disconnect controls.
+Choose a tab before verification to open that view after signing in. The workspace stays empty and editing is disabled until verification. Wallet help contains the required address, rescan and clear-selection controls.
 The first navigation row links to the NFTree site. Use the
 second row for Inventory, TradePort listings, Unpriced, Drafts, For review
 and Locked. These views reset filters and selection. Save edits first.
@@ -41,7 +48,7 @@ list. No changes to the original NFTree contract are needed.
 
 ## Verification
 
-The commit-specific NFTree.net production build runs 37 synthetic checks and five markup checks.
+The commit-specific NFTree.net production build runs 49 checks covering inventory, sign-in and layout.
 They do not validate a real admin signature or the visual workflow.
 After publishing, verify the page and locked state on NFTree.net. The owner
 can exercise wallet verification, single and bulk edits, refresh, export,

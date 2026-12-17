@@ -1,9 +1,11 @@
-import { admin, message, inventory, priceMist, sui, tradePortPlan, checkSnapshot, copyBatch, draft } from './model.js?v=5';
+import { admin, inventory, priceMist, sui, tradePortPlan, checkSnapshot, copyBatch, draft } from './model.js?v=5';
 import { allocation } from '../allocation.js';
+import { providers, accounts, hasAdmin, requestAccounts, watchAccounts, signReview } from './session.js';
 
 const $ = id => document.getElementById(id);
 const node = (tag,text) => Object.assign(document.createElement(tag),{textContent:text});
-const api = () => window.NFTreeWalletMint;
+let wallets = [], activeWallet;
+const registry = () => window.NFTreeAdminRegistry;
 const storageKey = 'nftree:inventory:v1:'+admin;
 const selected = new Set();
 const size = 16;
@@ -42,7 +44,7 @@ function lock() {
   busy = false;
   clearTimeout(timer);
   unsubscribe?.();
-  unsubscribe = review = stored = null;
+  activeWallet = unsubscribe = review = stored = null;
   rows = [];
   $('planSummary').textContent = $('planStatus').textContent = '';
   $('copyAll').onclick = $('copySelected').onclick = null;
@@ -68,77 +70,92 @@ function controls() {
   $('detect').disabled = busy;
   $('connect').disabled = $('wallet').disabled;
   $('account').disabled = busy || !shared.length;
-  $('disconnect').disabled = busy;
+  $('resetAdmin').disabled = busy;
   $('open').disabled = busy || !shared.includes(admin) || $('account').value !== admin;
 }
 function resetPicker() {
   shared = [];
   $('account').replaceChildren(new Option('Sui account',''));
-  $('disconnect').hidden = $('help').hidden = true;
+  $('resetAdmin').hidden = $('help').hidden = true;
   $('walletHelp').open = false;
   $('connect').textContent = 'Connect wallet';
   controls();
 }
-function detect() {
-  if (busy || review) return;
-  const previous = $('wallet').value;
-  const names = api()?.availableWalletNames() || [];
-  $('wallet').replaceChildren(...names.map(x=>new Option(x,x)));
-  if (names.includes(previous)) $('wallet').value = previous;
-  if (previous !== $('wallet').value) resetPicker();
-  controls();
-  if (!names.length) status('Open NFTree.net in your Sui wallet browser or enable your wallet extension.');
-  else if (!shared.length) status('');
+function showShared(wallet,requested=false) {
+  shared = accounts(wallet).map(a=>a.address);
+  const authorized = shared.includes(admin);
+  $('account').replaceChildren(...shared.map(address=>new Option(
+    (address === admin ? 'Project admin · ' : '')+address.slice(0,10)+'…'+address.slice(-8),address)));
+  if (authorized) $('account').value = admin;
+  else {
+    $('account').add(new Option('Admin access needed',''),0);
+    $('account').value = '';
+  }
+  $('help').hidden = authorized;
+  $('walletHelp').open = requested && !authorized;
+  $('resetAdmin').hidden = false;
+  $('connect').textContent = authorized ? 'Refresh accounts' : 'Request access';
+  selectAccount();
 }
+
+function chooseWallet() {
+  unsubscribe?.();
+  unsubscribe = null;
+  resetPicker();
+  const wallet = wallets[$('wallet').value];
+  activeWallet = wallet;
+  status('');
+  if (!wallet) return;
+  unsubscribe = watchAccounts(wallet,authorized=>{
+    if (wallet !== activeWallet) return;
+    if (busy || review) {
+      if (!authorized && shared.includes(admin)) lock();
+      return;
+    }
+    showShared(wallet);
+  });
+  if (accounts(wallet).length) showShared(wallet);
+}
+
+function detect() {
+  if (!registry()) return;
+  const available = providers(registry());
+  if (busy || review) {
+    if (activeWallet && !available.includes(activeWallet)) lock();
+    else return;
+  }
+  wallets = available;
+  $('wallet').replaceChildren(...wallets.map((w,i)=>new Option(w.name,String(i))));
+  const preferred = wallets.includes(activeWallet) ? activeWallet : wallets.find(hasAdmin);
+  if (preferred) $('wallet').value = String(wallets.indexOf(preferred));
+  chooseWallet();
+  if (!wallets.length) status('Open NFTree.net in a Sui wallet browser or enable your wallet extension.');
+}
+
 function selectAccount() {
   controls();
   status($('account').value === admin ? 'Project admin selected. Verify to open inventory.' :
     shared.includes(admin) ? 'Select the address marked Project admin.' :
-      'Your wallet has not shared the project admin address.');
+      'The admin address is not shared. You can stay signed in on the homepage.');
 }
+
 async function connect() {
   if (busy || review) return;
-  const attempt = ++epoch;
-  const name = $('wallet').value;
+  if (!activeWallet) chooseWallet();
+  if (!activeWallet) return;
+  const wallet = activeWallet;
   busy = true;
-  resetPicker();
-  status('Allow NFTree.net to connect in '+name+'.');
+  const attempt = ++epoch;
+  controls();
+  status('Checking admin access in '+wallet.name+'…');
   try {
-    const accounts = await api().inventoryAccounts(name);
-    if (attempt !== epoch) return;
-    shared = accounts;
-    $('account').replaceChildren(...accounts.map(address=>new Option(
-      (address === admin ? 'Project admin · ' : '')+address.slice(0,10)+'…'+address.slice(-8),address)));
-    if (shared.includes(admin)) $('account').value = admin;
-    if (!shared.length) $('account').add(new Option('No shared Sui accounts',''));
-    $('help').hidden = shared.includes(admin);
-    $('walletHelp').open = !shared.includes(admin);
-    $('disconnect').hidden = false;
-    $('connect').textContent = 'Refresh accounts';
-    selectAccount();
+    await requestAccounts(wallet);
+    if (attempt === epoch) showShared(wallet,true);
   } catch {
-    if (attempt === epoch) status('Connection unavailable. Unlock your wallet and try again.');
+    if (attempt === epoch) status('Unlock your wallet and allow the project account, then try again.');
   } finally {
     if (attempt === epoch) { busy = false; controls(); }
   }
-}
-async function disconnect() {
-  if (busy || review || !confirm('Disconnect this wallet from NFTree.net? Other tabs may also disconnect.')) return;
-  const attempt = ++epoch;
-  busy = true;
-  controls();
-  try {
-    await api().disconnectWallet({walletName:$('wallet').value,accountAddress:$('account').value});
-  } catch {
-    if (attempt === epoch) status('Check connection permissions in your wallet.');
-    return;
-  } finally {
-    if (attempt === epoch) {
-      busy = false;
-      resetPicker();
-    }
-  }
-  if (attempt === epoch) status('Reconnect to choose accounts. If needed, update site permissions in your wallet.');
 }
 
 async function get(url, options = {}) {
@@ -153,18 +170,17 @@ async function open() {
   controls();
   const attempt = ++epoch;
   try {
-    const account = {walletName:$('wallet').value,accountAddress:admin};
-    unsubscribe = api().onConnectedWalletChange(account,state=>{
-      if (!state.connected || state.account !== admin) lock();
-    });
+    const wallet = activeWallet;
+    if (!wallet || !providers(registry()).includes(wallet)) throw Error('Wallet unavailable');
     const time = Date.now(), nonce = crypto.randomUUID().replaceAll('-','');
     status('Sign the read-only inventory message in your wallet.');
-    const {signature} = await api().signInventoryReview({...account,message:message(time,nonce)});
+    const signature = await signReview(wallet,time,nonce);
     if (attempt !== epoch) return;
     const result = await get('/.netlify/functions/nftree-inventory-review',{
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({time,nonce,signature})
     });
     if (attempt !== epoch) return;
+    if (!hasAdmin(wallet)) throw Error('Account changed');
     review = result;
     timer = setTimeout(lock,30*60*1000);
     $('gate').hidden = true;
@@ -410,13 +426,18 @@ function start() {
   $('switchWallet').onclick = () => {
     if (review) {
       lock();
+      detect();
       status('Choose a wallet and connect here to select an account.');
     }
-    $('gate').focus();
+    $('wallet').focus();
   };
-  $('wallet').onchange = () => { resetPicker(); status(''); };
+  $('wallet').onchange = chooseWallet;
   $('connect').onclick = connect;
-  $('disconnect').onclick = disconnect;
+  $('resetAdmin').onclick = () => {
+    lock();
+    status('Admin selection cleared. Choose a wallet or connect again.');
+    $('wallet').focus();
+  };
   $('account').onchange = selectAccount;
   $('detect').onclick = detect;
   $('open').onclick = open;
@@ -434,9 +455,13 @@ function start() {
   window.addEventListener('pagehide',lock);
   $('open').disabled = true;
   const sdk = document.createElement('script');
-  sdk.onload = () => api().onWalletsChanged(detect);
+  sdk.onload = () => {
+    registry().on('register',detect);
+    registry().on('unregister',detect);
+    detect();
+  };
   sdk.onerror = () => status('Wallet tools unavailable. Reload to retry.');
-  sdk.src = '/assets/nftree-wallet-mint.js?inventory=3';
+  sdk.src = '/assets/nftree-admin-registry.js?v=1';
   document.head.append(sdk);
 }
 if (location.origin === 'https://nftree.net' && window.top === window) start();

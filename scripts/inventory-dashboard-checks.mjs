@@ -1,3 +1,4 @@
+import { hasAdmin, requestAccounts, watchAccounts, signReview } from '../public/marketplace/admin/session.js';
 import { linkedListing } from '../marketplace/listing-custody.mjs';
 // Synthetic verification, gated to the official NFTree.net production build.
 import { readFileSync } from 'node:fs';
@@ -11,7 +12,7 @@ import review from '../marketplace/admin-review.mjs';
 
 const env = process.env;
 const git = (...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
-if (git('log','-1','--format=%s') !== 'Show the admin workspace with compact wallet sign-in') process.exit(0);
+if (git('log','-1','--format=%s') !== 'Separate admin sign-in from the NFTree homepage wallet') process.exit(0);
 if (env.NETLIFY !== 'true' || env.CONTEXT !== 'production' || env.BRANCH !== 'main' ||
     env.SITE_ID !== '4d62f7a3-d5c0-4808-a01e-d00b6e232d88' ||
     env.URL?.replace(/\/$/,'') !== 'https://nftree.net') throw Error('NFTree.net production builder required');
@@ -48,7 +49,57 @@ const direct = (sale={},wrapper={},nft={})=>linkedListing(directRow,new Map([
 ]));
 const directScan = verifiedListings=>inventory([directRow],{...grove,items:[],verifiedListings},
   {listings:[{...listing,nftreeNumber:305}]});
+const personal = {address:id,chains:['sui:mainnet']};
+const project = {...personal,address:admin};
+function walletFixture(shared) {
+  const wallet = {accounts:shared,features:{
+    'standard:connect':{connect:async()=>{wallet.accounts=[personal,project];}},
+    'standard:disconnect':{disconnect:()=>assert.fail('Unexpected site disconnect')},
+    'standard:events':{on:(_,fn)=>{wallet.changed=fn;return ()=>{wallet.changed=null;};}},
+    'sui:signPersonalMessage':{signPersonalMessage:async({account})=>{
+      assert.equal(account,project);
+      return {signature:'fixture'};
+    }},
+  }};
+  return wallet;
+}
 const checks = {
+  'Admin sign-in never uses the homepage session or site disconnect':()=>{
+    for (const file of ['admin.js','session.js']) assert.doesNotMatch(
+      readFileSync('public/marketplace/admin/'+file,'utf8'),
+      /nftreeConnectedWallet|NFTreeWalletMint|standard:disconnect|disconnectWallet|restoreWalletConnection/);
+  },
+  'Personal account first still signs with project account':async()=>{
+    const wallet=walletFixture([personal,project]);
+    wallet.features['standard:connect'].connect=()=>assert.fail('Unnecessary reconnect');
+    await requestAccounts(wallet);
+    assert.equal(await signReview(wallet,0,'fixture'),'fixture');
+    assert.equal(wallet.accounts[0],personal);
+  },
+  'Personal account alone cannot sign admin proof':async()=>{
+    await assert.rejects(signReview(walletFixture([personal]),0,'fixture'),/unavailable/);
+  },
+  'Admin can be added while personal account stays available':async()=>{
+    const wallet=walletFixture([personal]);
+    assert.deepEqual(await requestAccounts(wallet),[personal,project]);
+  },
+  'Other networks are ignored':()=>assert.equal(hasAdmin(walletFixture([{...project,chains:['sui:testnet']}])),false),
+  'Account changes track admin access independently of order':()=>{
+    const wallet=walletFixture([project]),events=[];
+    const stop=watchAccounts(wallet,ok=>events.push(ok));
+    wallet.changed({accounts:[personal,project]});
+    wallet.changed({accounts:[personal]});
+    stop();
+    assert.deepEqual(events,[true,false]);
+    assert.equal(wallet.changed,null);
+  },
+  'Revocation while signing invalidates the proof':async()=>{
+    const wallet=walletFixture([project]);
+    wallet.features['sui:signPersonalMessage'].signPersonalMessage=async()=>{
+      wallet.accounts=[personal]; return {signature:'fixture'};
+    };
+    await assert.rejects(signReview(wallet,0,'fixture'),/changed/);
+  },
   'Direct listing ownership path':()=>assert.equal(direct(),true),
   'Wrong seller blocked':()=>assert.ok(!direct({seller:id})),
   'Wrong price blocked':()=>assert.ok(!direct({price:'200'})),
@@ -137,4 +188,4 @@ for (const [name,check] of Object.entries(checks)) {
   await check();
   console.log('PASS',name);
 }
-assert.equal(Object.keys(checks).length,42);
+assert.equal(Object.keys(checks).length,49);

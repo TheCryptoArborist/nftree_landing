@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Project inventory · NFTree</title>
 <link rel="stylesheet" href="../market.css">
-<link rel="stylesheet" href="admin.css?v=3">
+<link rel="stylesheet" href="admin.css?v=6">
 </head>
 <body>
 <header><div class="wrap row">
@@ -23,14 +23,14 @@
         <a href="https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items" rel="noreferrer" target="_blank">TradePort</a>
       </nav>
 <div class="session">
-<button id="switchWallet" class="ghost">Wallet</button>
+<button id="switchWallet" hidden class="ghost">Wallet</button>
 <button hidden class="ghost" id="lock">Lock dashboard</button></div>
 </div></header>
-<div class="admin-bar" id="adminBar" hidden>
+<div class="admin-bar" id="adminBar">
 <div class="wrap">
 <small>Admin</small>
 <div class="tabs" role="group" aria-label="Admin inventory views">
-<button data-view="" data-source="">Inventory</button>
+<button aria-pressed="true" data-view="" data-source="">Inventory</button>
 <button data-view="" data-source="TradePort">TradePort listings</button>
 <button data-view="Unpriced" data-source="">Unpriced</button>
 <button data-view="Draft" data-source="">Drafts</button>
@@ -40,36 +40,33 @@
 </div>
 </div>
 <main class="wrap">
-<small>Project admin &nbsp; / &nbsp; Sui</small>
-<h1><span id="heading">Inventory</span><span>.</span></h1>
-<p>Plan individual listings. Publishing, transfers and TradePort changes are disabled.</p>
-<section id="gate" tabindex="-1">
-<h2>Connect your admin wallet</h2>
-<p>Connect here, then choose the address that can open this workspace.</p>
-<label for="wallet">1. Wallet app</label>
-<div class="tools">
-<select id="wallet" disabled></select><button id="connect" disabled>Connect wallet</button>
-<button class="ghost" id="detect">Rescan</button>
-</div>
-<label for="account">2. Sui account</label>
-<select id="account" disabled aria-describedby="required"><option value="">Connect to see shared accounts</option></select>
+<div class="topline">
+<h1 id="heading">Inventory</h1>
+<section id="gate" aria-label="Admin sign-in" tabindex="-1">
+<select id="wallet" disabled aria-label="Wallet app"><option value="">Wallet app</option></select>
+<button id="connect" disabled>Connect wallet</button>
+<select id="account" disabled aria-label="Sui account" aria-describedby="required"><option value="">Sui account</option></select>
+<button id="open" disabled>Verify admin</button>
+<details id="walletHelp">
+<summary>Wallet help</summary>
+<div>
 <p id="required"></p>
-<p id="help" hidden>Missing an account? Allow this site to access it in your wallet, then refresh accounts. You can also disconnect and reconnect here.</p>
-<div class="tools">
-<button id="open" disabled>Verify admin account</button>
-<button id="disconnect" class="ghost" hidden>Disconnect wallet</button>
+<p>Share this address with NFTree.net in your wallet. Verification signs a read-only message and uses no gas.</p>
+<div class="tools"><button class="ghost" id="detect">Rescan wallets</button>
+<button id="disconnect" class="ghost" hidden>Disconnect wallet</button></div>
 </div>
-<p>Verification requests a read-only message signature. No transaction or gas is required.</p>
+</details>
+<p id="help" hidden>Missing an account? Share it in your wallet, then refresh accounts.</p>
 </section>
+</div>
 <p role="status" id="status"></p>
-<div hidden id="workspace">
-<div class="tools"><strong id="counts"></strong><button class="ghost" id="refresh">Refresh inventory</button><button id="export">Export drafts</button></div>
+<div id="workspace" inert data-locked>
+<div class="tools inventory-actions"><strong id="counts"></strong><button class="ghost" id="refresh">Refresh inventory</button><button id="export">Export drafts</button></div>
 <p id="stamp"></p>
 <section id="tradePlan" class="panel" hidden>
-<small>TradePort · Planning only</small>
-<h2>Copy listing prices into drafts</h2>
+<small>TradePort · Copy prices into drafts</small>
 <p id="planSummary"></p>
-<p>Existing drafts keep their prices. Every new draft needs an independent review. Listings stay on TradePort.</p>
+<p>Existing prices stay saved. New drafts require review. TradePort listings stay live.</p>
 <div class="tools">
 <button id="copySelected" disabled>Copy selected prices</button>
 <button id="copyAll" disabled>Copy all missing prices</button>
@@ -84,8 +81,9 @@
 <select id="view" aria-label="Draft status"><option value="">All items</option><option>Draft</option><option>For review</option><option>Unpriced</option><option>Locked</option></select>
 </div>
 <div class="tools"><label><input id="page" type="checkbox"> Select page</label><span id="matches"></span></div>
+<div id="lockedNote">Verify your admin wallet to see NFTrees and saved drafts.</div>
 <div id="items"></div>
-<div class="tools"><button id="prev" class="ghost">Previous</button><span id="position"></span><button id="next" class="ghost">Next</button></div>
+<div class="tools pagination"><button id="prev" class="ghost">Previous</button><span id="position"></span><button id="next" class="ghost">Next</button></div>
 </div>
 <a id="jump" class="action" hidden href="#edit">Edit selection</a>
 <aside id="edit">
@@ -93,17 +91,17 @@
 <div id="details"></div>
 <form id="editor">
 <label for="price">Proposed price in SUI</label>
-<input id="price" inputmode="decimal" maxlength="21" placeholder="25" required>
+<input id="price" inputmode="decimal" maxlength="21" placeholder="Price in SUI" required>
 <label><input type="checkbox" id="ref" checked> Preview with 4% referral</label>
 <div id="split"></div>
 <p id="feedback" role="status"></p>
 <button id="save">Save draft</button>
 </form>
 <div class="tools"><button id="stage" class="ghost">Mark for review</button><button id="remove" class="ghost">Discard drafts</button><button id="clear" class="ghost">Clear selection</button></div>
-<p>Saved only in this browser. Review status is a planning note. Each listing still requires independent approval and a custody check. Export before changing devices.</p>
+<p>Drafts stay in this browser. Publishing and transfers are disabled. Export before switching devices.</p>
 </aside>
 </div>
 </div>
 </main>
-<script type="module" src="admin.js?v=5"></script>
+<script type="module" src="admin.js?v=6"></script>
 </body></html>

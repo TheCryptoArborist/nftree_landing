@@ -11,7 +11,7 @@ import review from '../marketplace/admin-review.mjs';
 
 const env = process.env;
 const git = (...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
-if (git('log','-1','--format=%s') !== 'Verify direct TradePort listing custody for admin drafts') process.exit(0);
+if (git('log','-1','--format=%s') !== 'Show the admin workspace with compact wallet sign-in') process.exit(0);
 if (env.NETLIFY !== 'true' || env.CONTEXT !== 'production' || env.BRANCH !== 'main' ||
     env.SITE_ID !== '4d62f7a3-d5c0-4808-a01e-d00b6e232d88' ||
     env.URL?.replace(/\/$/,'') !== 'https://nftree.net') throw Error('NFTree.net production builder required');
@@ -95,10 +95,22 @@ const checks = {
     assert.throws(()=>checkSnapshot(snapshot,snapshot,180001));
   },
   'Home and all primary links present':()=>assert.deepEqual(links(html),['/',...links(home)]),
-  'Six admin views initially hidden':()=>{
-    assert.match(html,/id="adminBar" hidden/);
+  'Six admin views available before verification':()=>{
+    assert.match(html,/id="adminBar">/);
     assert.deepEqual([...html.matchAll(/data-view="([^"]*)" data-source="([^"]*)"/g)].map(m=>m[1]||m[2]),
       ['','TradePort','Unpriced','Draft','For review','Locked']);
+  },
+  'Workspace visible and locked on first load':()=>{
+    assert.ok(html.includes('<div id="workspace" inert data-locked>'));
+    assert.ok(html.includes('<div id="items"></div>'));
+    assert.ok(html.includes('<strong id="counts"></strong>'));
+    assert.ok(html.includes('<section id="tradePlan" class="panel" hidden>'));
+  },
+  'Compact wallet strip and collapsed help':()=>{
+    const bar = html.slice(html.indexOf('<div class="topline">'),html.indexOf('<p role="status" id="status">'));
+    assert.ok(bar.includes('id="gate"'));
+    assert.ok(bar.includes('<details id="walletHelp">'));
+    assert.ok(!bar.includes('<h2>'));
   },
   'Separate account picker and verification initially disabled':()=>{
     for (const id of ['wallet','account','connect','open']) assert.ok(html.includes('id="'+id+'" disabled'));
@@ -125,4 +137,4 @@ for (const [name,check] of Object.entries(checks)) {
   await check();
   console.log('PASS',name);
 }
-assert.equal(Object.keys(checks).length,40);
+assert.equal(Object.keys(checks).length,42);

@@ -31,7 +31,14 @@ function readDrafts() {
 
 function lock() {
   epoch++;
-  $('workspace').inert = $('adminBar').inert = false;
+  $('workspace').inert = true;
+  $('workspace').toggleAttribute('data-locked',true);
+  $('workspace').hidden = $('adminBar').inert = false;
+  $('tradePlan').hidden = $('jump').hidden = true;
+  $('page').onchange = null;
+  $('page').checked = $('page').indeterminate = false;
+  $('save').textContent = 'Save draft';
+  $('stage').textContent = 'Mark for review';
   busy = false;
   clearTimeout(timer);
   unsubscribe?.();
@@ -41,14 +48,18 @@ function lock() {
   $('copyAll').onclick = $('copySelected').onclick = null;
   drafts = {};
   selected.clear();
-  $('adminBar').hidden = $('workspace').hidden = $('lock').hidden = true;
+  $('switchWallet').hidden = $('lock').hidden = true;
   $('switchWallet').textContent = 'Wallet';
   $('heading').textContent = 'Inventory';
-  for (const tab of tabs) tab.querySelector('span')?.remove();
+  for (const tab of tabs) {
+    tab.querySelector('span')?.remove();
+    tab.setAttribute('aria-pressed',String(tab===tabs[0]));
+  }
   $('gate').hidden = false;
   resetPicker();
   for (const id of ['details','items','split','counts','stamp','selection','feedback','matches','position']) $(id).replaceChildren();
   for (const id of ['price','search','view','source']) $(id).value = '';
+  $('selection').textContent = 'Select an NFTree';
   status('Workspace locked.');
 }
 let shared = [];
@@ -62,8 +73,9 @@ function controls() {
 }
 function resetPicker() {
   shared = [];
-  $('account').replaceChildren(new Option('Connect to see shared accounts',''));
+  $('account').replaceChildren(new Option('Sui account',''));
   $('disconnect').hidden = $('help').hidden = true;
+  $('walletHelp').open = false;
   $('connect').textContent = 'Connect wallet';
   controls();
 }
@@ -100,6 +112,7 @@ async function connect() {
     if (shared.includes(admin)) $('account').value = admin;
     if (!shared.length) $('account').add(new Option('No shared Sui accounts',''));
     $('help').hidden = shared.includes(admin);
+    $('walletHelp').open = !shared.includes(admin);
     $('disconnect').hidden = false;
     $('connect').textContent = 'Refresh accounts';
     selectAccount();
@@ -155,7 +168,7 @@ async function open() {
     review = result;
     timer = setTimeout(lock,30*60*1000);
     $('gate').hidden = true;
-    $('lock').hidden = false;
+    $('switchWallet').hidden = $('lock').hidden = false;
     await refresh();
   } catch (err) {
     if (attempt !== epoch) return;
@@ -167,7 +180,7 @@ async function open() {
 async function refresh() {
   const attempt = epoch;
   selected.clear();
-  $('adminBar').hidden = $('workspace').hidden = true;
+  $('adminBar').inert = $('workspace').hidden = true;
   status('Reading the project wallet, kiosks and TradePort…');
   try {
     const [grove,feed] = await Promise.all([get('/api/nftree-grove?tradeport=1&owner='+admin),get('/api/nftree-listings')]);
@@ -176,7 +189,8 @@ async function refresh() {
     try { readDrafts(); }
     catch { lock(); status('Browser drafts could not be read. Nothing was overwritten. Check site storage.'); return; }
     $('stamp').textContent = 'Wallet scan '+new Date(grove.fetchedAt).toLocaleString()+' · TradePort '+new Date(feed.fetchedAt).toLocaleString()+' · Workspace locks after 30 minutes.';
-    $('adminBar').hidden = $('workspace').hidden = false;
+    $('workspace').removeAttribute('data-locked');
+    $('adminBar').inert = $('workspace').inert = $('workspace').hidden = false;
     $('switchWallet').textContent = 'Switch wallet';
     status('');
     reset();
@@ -381,10 +395,16 @@ function download() {
 
 function start() {
   $('required').textContent = 'Required Sui address · '+admin;
+  $('account').title = 'Project admin · '+admin;
   for (const tab of tabs) tab.onclick = () => {
     $('source').value = tab.dataset.source;
     $('view').value = tab.dataset.view;
     $('search').value = '';
+    if (!review) {
+      for (const other of tabs) other.setAttribute('aria-pressed',String(other===tab));
+      $('heading').textContent = tab.firstChild.textContent;
+      return;
+    }
     reset();
   };
   $('switchWallet').onclick = () => {

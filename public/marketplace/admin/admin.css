@@ -1,7 +1,6 @@
-main{padding:3rem 0 6rem}
-#gate,aside{padding:clamp(1rem,3vw,1.65rem);border:1px solid #32645d;border-radius:22px;background:linear-gradient(145deg,#102b33,#07141b)}
-#gate{max-width:650px;margin:2rem 0}
-#gate p,aside p{margin:.6rem 0;font-size:.9rem}
+main{padding:1rem 0 4rem}
+aside{padding:clamp(1rem,3vw,1.65rem);border:1px solid #32645d;border-radius:22px;background:linear-gradient(145deg,#102b33,#07141b)}
+aside p{margin:.6rem 0;font-size:.9rem}
 .tools{display:flex;gap:.65rem;align-items:center;flex-wrap:wrap;margin:1rem 0}
 .tools strong,#matches{margin-right:auto}
 #search{flex:1 1 205px}
@@ -34,13 +33,8 @@ input[type=checkbox]{accent-color:var(--mint);width:18px;height:18px;min-height:
  #items label>div:last-child{grid-column:3;text-align:left;max-width:none}
  #items p{font-size:.77rem}
  #search{flex-basis:100%}
- main{padding-top:1.5rem}
 }
 
-#gate label{display:block;margin-top:1.25rem;color:var(--mint);font-weight:700}
-#gate .tools{margin:.5rem 0}
-#gate select{flex:1;max-width:100%;min-width:10rem}
-#account{display:block;width:100%;margin-top:.5rem}
 #required{font: .82rem/1.55 monospace;overflow-wrap:anywhere}
 #help{color:var(--gold)}
 #heading{color:var(--ink)}
@@ -64,4 +58,44 @@ header .row{flex-wrap:wrap;padding:.8rem 0}
  .admin-bar button{font-size:.83rem;padding:.5rem 0}
  .session button{padding:.4rem .6rem;font-size:.8rem}
  .site-nav a{padding:.25rem 0}
+}
+.topline,#gate{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.topline{justify-content:space-between;gap:.75rem}
+#heading{font-size:clamp(1.45rem,3vw,2rem);margin:0;letter-spacing:-.04em}
+#gate{max-width:100%;justify-content:flex-end}
+#gate button,#gate select{min-height:38px;font-size:.85rem;padding:.45rem .75rem;border-radius:9px}
+#wallet{max-width:10rem}
+#account{max-width:17rem}
+#walletHelp summary{cursor:pointer;font-size:.82rem;color:var(--muted);padding:.5rem}
+#walletHelp[open]{flex:1 0 100%;min-width:0}
+#walletHelp[open] summary{color:var(--mint)}
+#walletHelp>div{padding:.8rem;border:1px solid var(--line);border-radius:12px;background:#0c1923;font-size:.85rem}
+#walletHelp .tools{margin:.5rem 0 0}
+#help{flex-basis:100%;font-size:.85rem}
+#status:empty,#planStatus:empty{display:none}
+#workspace[data-locked] :is(.inventory-actions,.pagination,#stamp,#jump){display:none}
+#workspace[data-locked] :is(.tools,#editor){opacity:.58}
+#lockedNote{display:none}
+#workspace[data-locked] #lockedNote{display:block;border:1px dashed #32645d;border-radius:14px;padding:2rem 1rem;text-align:center;color:var(--muted);background:#0b1c24}
+#workspace .layout{margin-top:.75rem;gap:1.25rem}
+.layout>div>.tools:first-child{margin-top:0}
+#tradePlan{margin:.8rem 0;padding:.85rem 1rem;border-radius:14px;display:grid;grid-template-columns:1fr auto;column-gap:1rem;align-items:center}
+#tradePlan p{font-size:.85rem;margin:.1rem 0;grid-column:1}
+#tradePlan .tools{grid-column:2;grid-row:1/4;margin:0}
+#tradePlan button{margin:0}
+@media(max-width:900px){
+ #gate{justify-content:flex-start;width:100%}
+ #tradePlan{display:block}
+ #tradePlan .tools{margin-top:.5rem}
+}
+@media(max-width:640px){
+ #gate{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4rem}
+ #gate button,#gate select{min-height:44px}
+ #gate select{width:100%;max-width:none}
+ #walletHelp,#help{grid-column:1/-1;min-width:0}
+ #walletHelp summary{padding:.2rem 0}
+ .admin-bar .tabs{flex-wrap:nowrap;overflow-x:auto}
+ .admin-bar button{flex:none}
+ .site-nav{flex-wrap:nowrap;overflow-x:auto}
+ .session:has(#switchWallet[hidden]){display:none}
 }

@@ -11,7 +11,7 @@ import subprocess
 import tarfile
 import tempfile
 
-marker = 'Prepare NFTree payout verification and settlement monitoring'
+marker = 'Keep NFTree payout verification visible across wallet switches'
 site = '4d62f7a3-d5c0-4808-a01e-d00b6e232d88'
 url = 'https://registry.npmjs.org/@embedded-postgres/linux-x64/-/linux-x64-17.12.0-beta.19.tgz'
 integrity = '8N6O9R9fadbb8Fnab2DUwhjVr4zKck8+Z1kTuEKiMdPvlzySv1vVNZLCttsv3ErkIkDwvHq0eWBNi9kAmfrPcw=='

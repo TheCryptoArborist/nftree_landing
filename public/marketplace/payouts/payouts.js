@@ -1,12 +1,14 @@
-import { accounts, providers } from '../admin/session.js';
+import { watchShared, sharedAccounts } from './shared-accounts.js';
+import { providers } from '../admin/session.js';
 import { SUI_NETWORK } from '../protocol.js';
 import { destinations } from '../allocation.js';
 import { projectAdmin, roles, payoutMessage } from '../payout-proof.js';
 
 const $=id=>document.getElementById(id);
 const registry=window.NFTreeAdminRegistry;
-const eligible=[...destinations,projectAdmin];
-let wallets=[], stop, generation=0, selected, connected;
+let wallets=[], watcher, generation=0, selected, connected, snapshot;
+const role=address=>address===projectAdmin ? 'Admin · view dates' : roles[destinations.indexOf(address)];
+const short=address=>address.slice(0,8)+'…'+address.slice(-6);
 function show(records) {
   $('roles').replaceChildren(...roles.map((name,i)=>{
     const li=document.createElement('li'), code=document.createElement('code'), date=document.createElement('span');
@@ -14,26 +16,59 @@ function show(records) {
     const record=records?.find(r=>r.role_id===i && r.wallet===destinations[i]);
     date.textContent=record ? new Date(record.verified_at).toLocaleString() : selected?.address===projectAdmin && records ? 'Pending' : '';
     li.append(date,name,code);
-    if (selected?.address===destinations[i]) li.className='selected';
+    if (selected?.address===destinations[i]) {
+      li.className='selected';
+      if (!record) date.textContent='Selected';
+    } else if (!records && snapshot?.matches.some(a=>a.address===destinations[i])) {
+      date.textContent='Available in account menu';
+    }
     return li;
   }));
 }
-function clear(message='') {
+function choose() {
   generation++;
-  stop?.();
-  stop=selected=connected=null;
-  $('account').replaceChildren();
-  $('status').textContent=message;
-  $('sign').hidden=true;
-  $('sign').disabled=false;
-  $('connect').disabled=!wallets.length;
-  $('hint').textContent='Connect the project admin wallet and sign to see verification dates.';
+  selected=snapshot?.matches.find(a=>a.address===$('account').value);
+  const address=selected?.address;
+  $('address').textContent=address || (snapshot?.list.length===1 ? snapshot.list[0].address : '');
+  $('sign').disabled=!selected;
+  $('sign').textContent=address===projectAdmin ? 'Sign to view verification dates' :
+    address ? 'Sign to verify '+role(address) : 'Sign to verify wallet';
+  $('hint').textContent='Each address signs separately. The admin account can view all four verification dates.';
+  $('status').textContent=!connected ? 'Enable Slush or another Sui wallet, then choose Find wallets.' :
+    !snapshot.list.length ? 'Connect your wallet and allow NFTree.net to see the payout account on Sui mainnet.' :
+    !snapshot.matches.length ? 'No payout or admin address shared. In '+connected.name+
+      ', allow NFTree.net to access the listed account, then click Reconnect wallet.' :
+    !selected ? 'Choose the account you want to use above.' :
+    address===projectAdmin ? 'Admin access only. Choose a payout account to verify it.' :
+    'Check the highlighted address, then click the sign button below.';
   show();
+}
+function render(next) {
+  snapshot=next;
+  const select=$('account');
+  const {matches,list}=next;
+  select.replaceChildren(...matches.map(a=>new Option(role(a.address)+' · '+short(a.address),a.address)));
+  if (matches.length!==1) select.prepend(new Option(matches.length ? 'Choose an account' :
+    list.length ? 'No matching account' : 'No account shared',''));
+  select.selectedIndex=0;
+  select.disabled=matches.length<2;
+  $('connect').textContent=list.length ? 'Reconnect wallet' : 'Connect wallet';
+  $('connect').disabled=!connected;
+  choose();
+}
+function observe() {
+  watcher?.stop();
+  watcher=null;
+  connected=wallets[$('provider').selectedIndex];
+  if (connected) watcher=watchShared(connected,render);
+  else render(sharedAccounts(null));
 }
 function detect() {
   wallets=registry ? providers(registry) : [];
   $('provider').replaceChildren(...wallets.map((w,i)=>new Option(w.name,i)));
-  clear(wallets.length?'':'Enable Slush or another Sui wallet, then choose Find wallets.');
+  const preferred=wallets.includes(connected) ? connected : wallets.find(w=>sharedAccounts(w).matches.length);
+  if (preferred) $('provider').selectedIndex=wallets.indexOf(preferred);
+  observe();
 }
 async function api(fields) {
   const response=await fetch('/.netlify/functions/nftree-partners',{method:'POST',cache:'no-store',redirect:'error',
@@ -44,42 +79,27 @@ async function api(fields) {
   return data;
 }
 $('connect').onclick=async()=>{
-  clear('Choose your account in the wallet app.');
-  const current=generation, wallet=wallets[$('provider').selectedIndex];
-  $('connect').disabled=true;
+  if (!connected) return;
+  const current=++generation;
+  $('connect').disabled=$('sign').disabled=$('account').disabled=true;
+  $('status').textContent='Allow the payout account in '+connected.name+'.';
   try {
-    await wallet.features['standard:connect'].connect();
+    await connected.features['standard:connect'].connect();
+    if (generation===current) watcher.refresh(true);
+  } catch {
     if (generation!==current) return;
-    const matches=accounts(wallet).filter(a=>eligible.includes(a.address));
-    if (!matches.length) return clear('No matching address shared. Select a listed payout wallet or the project admin account and reconnect.');
-    connected=wallet;
-    stop=wallet.features['standard:events']?.on?.('change',event=>{
-      if (event.accounts) clear('Wallet changed. Reconnect to continue.');
-    });
-    const select=document.createElement('select');
-    select.setAttribute('aria-label','Verified role to check');
-    select.append(...matches.map(a=>new Option(roles[eligible.indexOf(a.address)] ?? 'Admin · view status',a.address)));
-    const full=document.createElement('code');
-    $('account').append(select,full);
-    select.onchange=()=>{
-      generation++;
-      selected=matches[select.selectedIndex];
-      full.textContent=selected.address;
-      $('status').textContent='';
-      $('sign').hidden=false;
-      $('sign').disabled=false;
-      $('sign').textContent=selected.address===projectAdmin?'Sign to view verification dates':'Sign proof of control';
-      $('hint').textContent='Check the role and address before signing.';
-      show();
-    };
-    select.onchange();
-    $('connect').disabled=false;
-  } catch { if (current===generation) clear('Connection cancelled or unavailable.'); }
+    watcher.refresh(true);
+    if (!selected) $('status').textContent='Connection cancelled. Unlock your wallet and allow the payout account.';
+  }
 };
+$('account').onchange=choose;
 $('sign').onclick=async()=>{
+  const before=generation;
+  watcher?.refresh();
+  if (before!==generation || !selected || $('sign').disabled) return;
   const current=generation, account=selected, app=connected, wallet=account.address;
   const purpose=wallet===projectAdmin?'payoutStatus':'payoutProof';
-  const valid=()=>current===generation && accounts(app).some(a=>a.address===wallet);
+  const valid=()=>current===generation && sharedAccounts(app).key===snapshot.key;
   $('sign').disabled=true;
   try {
     $('status').textContent='Preparing a single-use message…';
@@ -101,14 +121,16 @@ $('sign').onclick=async()=>{
     } else throw Error();
     $('status').textContent=purpose==='payoutStatus'?'Status refreshed.':'Proof recorded. No funds moved.';
   } catch { if (current===generation) $('status').textContent='Could not confirm verification. Check the selected account and try again.'; }
-  finally { if (current===generation) $('sign').disabled=false; }
+  finally { watcher?.refresh(); if (current===generation) $('sign').disabled=false; }
 };
-$('refresh').onclick=detect;
-$('provider').onchange=()=>clear();
-window.addEventListener('pagehide',()=>clear());
 if (location.origin==='https://nftree.net' && window.top===window) {
+  $('refresh').onclick=detect;
+  $('provider').onchange=observe;
+  window.addEventListener('focus',()=>watcher?.refresh());
+  document.addEventListener('visibilitychange',()=>{ if (!document.hidden) watcher?.refresh(); });
+  window.addEventListener('pagehide',()=>{ watcher?.stop(); connected=null; render(sharedAccounts(null)); });
+  window.addEventListener('pageshow',e=>{ if (e.persisted) detect(); });
   registry?.on('register',()=>{ if (!connected) detect(); });
   registry?.on('unregister',detect);
   detect();
-}
-else document.body.textContent='Open this page on NFTree.net.';
+} else document.body.textContent='Open this page directly on NFTree.net.';

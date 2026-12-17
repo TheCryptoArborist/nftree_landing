@@ -9,3 +9,9 @@ li span{float:right;color:var(--gold);font-size:.85rem}
 code{display:block;clear:both;font-size:.82rem;color:var(--muted)}
 #status,li.selected{color:var(--mint)}
 @media(max-width:740px){.columns{grid-template-columns:1fr}main.wrap{padding:1.5rem 0}}
+#sign{width:100%;white-space:normal;height:auto;min-height:3rem}
+#address,li.selected code{color:var(--ink)}
+li.selected{background:#57efc70d;border-left:3px solid var(--mint);padding-inline:.75rem}
+#account:disabled{opacity:1;color:var(--ink)}
+#status{font-size:.95rem}
+.columns select{min-width:0;max-width:100%}

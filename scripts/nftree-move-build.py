@@ -10,7 +10,7 @@ import subprocess
 import tarfile
 import tempfile
 
-MARKER = "Prepare NFTree payout verification and settlement monitoring"
+MARKER = "Keep NFTree payout verification visible across wallet switches"
 SITE = "4d62f7a3-d5c0-4808-a01e-d00b6e232d88"
 TREE = "67d7a6433a6d11e166c85ea4aeb76f65d86d2182"
 FRAMEWORK = "2177079a531428cdd05fc726d1fe539ea82ca34c"

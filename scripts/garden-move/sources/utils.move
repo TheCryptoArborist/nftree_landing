@@ -1,4 +1,5 @@
 module battle_garden::utils {
+    const EUseGuardedEntry: u64 = 1701;
     use sui::random::{Self, Random};
 
     public fun add_growth(arg0: u64, arg1: u64): u64 {
@@ -57,20 +58,58 @@ module battle_garden::utils {
         };
         true
     }
-    public fun miss(_arg0: &Random, _arg1: &mut TxContext, arg2: u64): bool {
+    // Preserve the previous ABI without exposing a composable random action.
+    public fun miss(_arg0: &Random, _arg1: &mut TxContext, _arg2: u64): bool { abort EUseGuardedEntry }
+
+    public(package) fun internal_miss(_arg0: &Random, _arg1: &mut TxContext, arg2: u64): bool {
         let mut rng = random::new_generator(_arg0, _arg1);
-        random::generate_u64(&mut rng) % 100 < arg2
+        random::generate_u64_in_range(&mut rng, 0, 99) < arg2
     }
-    public fun rand_inclusive(_arg0: &Random, _arg1: &mut TxContext, arg2: u64, arg3: u64): u64 {
+    // Preserve the previous ABI without exposing a composable random action.
+    public fun rand_inclusive(_arg0: &Random, _arg1: &mut TxContext, _arg2: u64, _arg3: u64): u64 { abort EUseGuardedEntry }
+
+    public(package) fun internal_rand_inclusive(_arg0: &Random, _arg1: &mut TxContext, arg2: u64, arg3: u64): u64 {
         if (arg3 <= arg2) {
             return arg2
         };
         let mut rng = random::new_generator(_arg0, _arg1);
-        arg2 + (random::generate_u64(&mut rng) % (arg3 - arg2 + 1))
+        random::generate_u64_in_range(&mut rng, arg2, arg3)
     }
 
     // ── NEW: TREE utility helpers ─────────────────────────────────────────────
     public fun min(a: u64, b: u64): u64 {
         if (a < b) { a } else { b }
+    }
+
+    #[test]
+    fun probability_and_range_boundaries() {
+        let mut scenario = sui::test_scenario::begin(@0x0);
+        random::create_for_testing(sui::test_scenario::ctx(&mut scenario));
+        sui::test_scenario::next_tx(&mut scenario, @0xa);
+        let rng = sui::test_scenario::take_shared<Random>(&scenario);
+        let ctx = sui::test_scenario::ctx(&mut scenario);
+        assert!(!internal_miss(&rng, ctx, 0), 1);
+        assert!(internal_miss(&rng, ctx, 100), 2);
+        assert!(internal_rand_inclusive(&rng, ctx, 7, 7) == 7, 3);
+        let mut i = 0;
+        while (i < 32) {
+            let n = internal_rand_inclusive(&rng, ctx, 8, 15);
+            assert!(n >= 8 && n <= 15, 4);
+            i = i + 1;
+        };
+        sui::test_scenario::return_shared(rng);
+        sui::test_scenario::end(scenario);
+    }
+
+    #[test]
+    #[expected_failure(abort_code = 1701, location = battle_garden::utils)]
+    fun legacy_random_result_is_closed() {
+        let mut scenario = sui::test_scenario::begin(@0x0);
+        random::create_for_testing(sui::test_scenario::ctx(&mut scenario));
+        sui::test_scenario::next_tx(&mut scenario, @0xa);
+        let rng = sui::test_scenario::take_shared<Random>(&scenario);
+        let _roll = miss(&rng, sui::test_scenario::ctx(&mut scenario), 50);
+        sui::test_scenario::return_shared(rng);
+        sui::test_scenario::end(scenario);
     }
 }

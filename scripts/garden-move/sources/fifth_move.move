@@ -281,6 +281,19 @@ module battle_garden::fifth_move {
         config_version: u64,
         attestation_digest: vector<u8>,
     ): FifthMoveEligibility {
+        // Old snapshots are untrusted, including those issued by prior packages.
+        assert!(!entitled && verified_underlying_tree_raw == 0 && source_bitmap == 0 &&
+            config_version == 0 && vector::is_empty(&attestation_digest), 1702);
+        standard_eligibility()
+    }
+
+    public(package) fun restore_pending(
+        entitled: bool,
+        verified_underlying_tree_raw: u64,
+        source_bitmap: u8,
+        config_version: u64,
+        attestation_digest: vector<u8>,
+    ): FifthMoveEligibility {
         FifthMoveEligibility {
             entitled,
             verified_underlying_tree_raw,
@@ -288,6 +301,24 @@ module battle_garden::fifth_move {
             config_version,
             attestation_digest,
         }
+    }
+
+    #[test]
+    #[expected_failure(abort_code = 1702, location = battle_garden::fifth_move)]
+    fun rejects_external_entitlement() {
+        let _value = snapshot_eligibility(true, 0, 32, 0, vector[1]);
+    }
+
+    #[test]
+    #[expected_failure(abort_code = 1702, location = battle_garden::fifth_move)]
+    fun rejects_external_balance_claim() {
+        let _value = snapshot_eligibility(false, 1_000_000_000_000, 16, 1, vector[1]);
+    }
+
+    #[test]
+    fun empty_legacy_snapshot_is_standard() {
+        let value = snapshot_eligibility(false, 0, 0, 0, vector[]);
+        assert!(!entitled(&value) && source_bitmap(&value) == 0, 0);
     }
 
     public fun verify_attestation(

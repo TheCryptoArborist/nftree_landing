@@ -190,7 +190,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 126)]
+    #[expected_failure(abort_code = 126, location = battle_garden::fifth_move)]
     fun wrong_config_object_id_is_rejected() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -225,7 +225,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 128)]
+    #[expected_failure(abort_code = 128, location = battle_garden::fifth_move)]
     fun malformed_signature_length_is_rejected() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -249,7 +249,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 129)]
+    #[expected_failure(abort_code = 129, location = battle_garden::fifth_move)]
     fun invalid_source_bitmap_is_rejected() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -284,7 +284,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 130)]
+    #[expected_failure(abort_code = 130, location = battle_garden::fifth_move)]
     fun invalid_timestamp_order_is_rejected() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -319,7 +319,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 117)]
+    #[expected_failure(abort_code = 117, location = battle_garden::fifth_move)]
     fun attestation_cannot_be_used_by_another_wallet() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -343,7 +343,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 116)]
+    #[expected_failure(abort_code = 116, location = battle_garden::fifth_move)]
     fun corrupted_signature_is_rejected() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -369,7 +369,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 121)]
+    #[expected_failure(abort_code = 121, location = battle_garden::fifth_move)]
     fun expired_attestation_is_rejected() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -393,7 +393,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 126)]
+    #[expected_failure(abort_code = 126, location = battle_garden::fifth_move)]
     fun real_config_a_proof_fails_against_real_config_b() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -476,7 +476,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 120)]
+    #[expected_failure(abort_code = 120, location = battle_garden::fifth_move)]
     fun disabling_and_reenabling_invalidates_old_proof() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -502,7 +502,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 132)]
+    #[expected_failure(abort_code = 132, location = battle_garden::fifth_move)]
     fun noop_signer_rotation_is_rejected() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -516,7 +516,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 132)]
+    #[expected_failure(abort_code = 132, location = battle_garden::fifth_move)]
     fun noop_threshold_update_is_rejected() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -530,7 +530,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 132)]
+    #[expected_failure(abort_code = 132, location = battle_garden::fifth_move)]
     fun noop_max_age_update_is_rejected() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -544,7 +544,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 132)]
+    #[expected_failure(abort_code = 132, location = battle_garden::fifth_move)]
     fun noop_enabled_update_is_rejected() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -558,7 +558,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 131)]
+    #[expected_failure(abort_code = 131, location = battle_garden::fifth_move)]
     fun version_overflow_is_rejected() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -607,7 +607,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 122)]
+    #[expected_failure(abort_code = 122, location = battle_garden::fifth_move)]
     fun timestamp_one_ms_beyond_future_skew_is_rejected() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -630,7 +630,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 121)]
+    #[expected_failure(abort_code = 121, location = battle_garden::fifth_move)]
     fun timestamp_one_ms_after_expiration_is_rejected() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -647,7 +647,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 121)]
+    #[expected_failure(abort_code = 121, location = battle_garden::fifth_move)]
     fun timestamp_lifetime_one_ms_above_max_age_is_rejected() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -670,7 +670,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 130)]
+    #[expected_failure(abort_code = 130, location = battle_garden::fifth_move)]
     fun timestamp_near_u64_max_ordering_is_rejected_before_overflow() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -693,7 +693,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 127)]
+    #[expected_failure(abort_code = 127, location = battle_garden::fifth_move)]
     fun initialization_rejects_short_signer_public_key() {
         let mut s = test_scenario::begin(ADMIN);
         test_scenario::next_tx(&mut s, ADMIN);
@@ -704,7 +704,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 127)]
+    #[expected_failure(abort_code = 127, location = battle_garden::fifth_move)]
     fun initialization_rejects_long_signer_public_key() {
         let mut s = test_scenario::begin(ADMIN);
         test_scenario::next_tx(&mut s, ADMIN);
@@ -715,7 +715,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 127)]
+    #[expected_failure(abort_code = 127, location = battle_garden::fifth_move)]
     fun signer_rotation_rejects_short_key() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -729,7 +729,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 127)]
+    #[expected_failure(abort_code = 127, location = battle_garden::fifth_move)]
     fun signer_rotation_rejects_long_key() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -743,7 +743,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 128)]
+    #[expected_failure(abort_code = 128, location = battle_garden::fifth_move)]
     fun malformed_long_signature_length_is_rejected() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);
@@ -774,7 +774,7 @@ module battle_garden::fifth_move_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 121)]
+    #[expected_failure(abort_code = 121, location = battle_garden::fifth_move)]
     fun expired_proof_cannot_be_reused() {
         let mut s = test_scenario::begin(ADMIN);
         enabled_config(&mut s);

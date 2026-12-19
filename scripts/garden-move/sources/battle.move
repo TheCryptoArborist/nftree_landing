@@ -1,5 +1,5 @@
-#[allow(lint(public_random))]
 module battle_garden::battle {
+    const EUseGuardedEntry: u64 = 1701;
     const PVP_V3_REROLL_COST_MULTIPLIER: u64 = 2;
     const TREE_REROLL_RECIPIENT: address = @0x6f1020c2fd6c91129f7cb5e0d651295e87f7245f96b7d090715c89b38197e77f;
     use sui::event;
@@ -319,16 +319,16 @@ module battle_garden::battle {
 
         let mut moves = vector::empty<u8>();
         let mut rng = random::new_generator(_arg0, _arg1);
-        let attack_idx = random::generate_u64(&mut rng) % vector::length(&attacks);
-        let growth_idx = random::generate_u64(&mut rng) % vector::length(&growths);
-        let hybrid_idx = random::generate_u64(&mut rng) % vector::length(&hybrids);
+        let attack_idx = random::generate_u64_in_range(&mut rng, 0, vector::length(&attacks) - 1);
+        let growth_idx = random::generate_u64_in_range(&mut rng, 0, vector::length(&growths) - 1);
+        let hybrid_idx = random::generate_u64_in_range(&mut rng, 0, vector::length(&hybrids) - 1);
         vector::push_back(&mut moves, *vector::borrow(&attacks, attack_idx));
         vector::push_back(&mut moves, *vector::borrow(&growths, growth_idx));
         vector::push_back(&mut moves, *vector::borrow(&hybrids, hybrid_idx));
 
         let all = all_hand_candidate_moves();
         let remaining = candidates_excluding(&all, &moves);
-        let flexible_idx = random::generate_u64(&mut rng) % vector::length(&remaining);
+        let flexible_idx = random::generate_u64_in_range(&mut rng, 0, vector::length(&remaining) - 1);
         vector::push_back(&mut moves, *vector::borrow(&remaining, flexible_idx));
         moves
     }
@@ -378,9 +378,9 @@ module battle_garden::battle {
         let growths = fifth_growth_candidate_moves();
         let hybrids = fifth_hybrid_candidate_moves();
         let mut rng = random::new_generator(rand, ctx);
-        let attack_idx = random::generate_u64(&mut rng) % vector::length(&attacks);
-        let growth_idx = random::generate_u64(&mut rng) % vector::length(&growths);
-        let hybrid_idx = random::generate_u64(&mut rng) % vector::length(&hybrids);
+        let attack_idx = random::generate_u64_in_range(&mut rng, 0, vector::length(&attacks) - 1);
+        let growth_idx = random::generate_u64_in_range(&mut rng, 0, vector::length(&growths) - 1);
+        let hybrid_idx = random::generate_u64_in_range(&mut rng, 0, vector::length(&hybrids) - 1);
         vector::push_back(&mut moves, *vector::borrow(&attacks, attack_idx));
         vector::push_back(&mut moves, *vector::borrow(&growths, growth_idx));
         vector::push_back(&mut moves, *vector::borrow(&hybrids, hybrid_idx));
@@ -403,9 +403,9 @@ module battle_garden::battle {
         let mut rng = random::new_generator(rand, ctx);
 
         let mut moves = vector::empty<u8>();
-        let attack_idx = random::generate_u64(&mut rng) % vector::length(&attacks);
-        let growth_idx = random::generate_u64(&mut rng) % vector::length(&growths);
-        let hybrid_idx = random::generate_u64(&mut rng) % vector::length(&hybrids);
+        let attack_idx = random::generate_u64_in_range(&mut rng, 0, vector::length(&attacks) - 1);
+        let growth_idx = random::generate_u64_in_range(&mut rng, 0, vector::length(&growths) - 1);
+        let hybrid_idx = random::generate_u64_in_range(&mut rng, 0, vector::length(&hybrids) - 1);
         vector::push_back(&mut moves, *vector::borrow(&attacks, attack_idx));
         vector::push_back(&mut moves, *vector::borrow(&growths, growth_idx));
         vector::push_back(&mut moves, *vector::borrow(&hybrids, hybrid_idx));
@@ -413,7 +413,7 @@ module battle_garden::battle {
         let all = all_hand_candidate_moves();
         let without_old = candidates_excluding(&all, old_moves);
         let remaining = candidates_excluding(&without_old, &moves);
-        let flexible_idx = random::generate_u64(&mut rng) % vector::length(&remaining);
+        let flexible_idx = random::generate_u64_in_range(&mut rng, 0, vector::length(&remaining) - 1);
         vector::push_back(&mut moves, *vector::borrow(&remaining, flexible_idx));
 
         if (!entitled) {
@@ -426,9 +426,9 @@ module battle_garden::battle {
         let fifth_attacks = candidates_excluding(&fifth_attacks_without_old, &moves);
         let fifth_growths = candidates_excluding(&fifth_growths_without_old, &moves);
         let fifth_hybrids = candidates_excluding(&fifth_hybrids_without_old, &moves);
-        let fifth_attack_idx = random::generate_u64(&mut rng) % vector::length(&fifth_attacks);
-        let fifth_growth_idx = random::generate_u64(&mut rng) % vector::length(&fifth_growths);
-        let fifth_hybrid_idx = random::generate_u64(&mut rng) % vector::length(&fifth_hybrids);
+        let fifth_attack_idx = random::generate_u64_in_range(&mut rng, 0, vector::length(&fifth_attacks) - 1);
+        let fifth_growth_idx = random::generate_u64_in_range(&mut rng, 0, vector::length(&fifth_growths) - 1);
+        let fifth_hybrid_idx = random::generate_u64_in_range(&mut rng, 0, vector::length(&fifth_hybrids) - 1);
         vector::push_back(&mut moves, *vector::borrow(&fifth_attacks, fifth_attack_idx));
         vector::push_back(&mut moves, *vector::borrow(&fifth_growths, fifth_growth_idx));
         vector::push_back(&mut moves, *vector::borrow(&fifth_hybrids, fifth_hybrid_idx));
@@ -657,7 +657,10 @@ module battle_garden::battle {
         emit_update_ranked_bot_v2(battle);
     }
 
-    public fun create_battle(
+    // Preserve the previous ABI without exposing a composable random action.
+    public fun create_battle(_player1: address, _player2: address, _entry_fee: u64, _config: &Config, _vault_balance: Balance<SUI>, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    public(package) fun internal_create_battle(
         player1: address,
         player2: address,
         entry_fee: u64,
@@ -694,7 +697,10 @@ module battle_garden::battle {
         transfer::share_object(battle);
     }
 
-    public fun create_pvp_battle_v2(
+    // Preserve the previous ABI without exposing a composable random action.
+    public fun create_pvp_battle_v2(_player1: address, _player2: address, _entry_fee: u64, _config: &Config, _vault_balance: Balance<SUI>, _target_growth: u64, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    public(package) fun internal_create_pvp_battle_v2(
         player1: address,
         player2: address,
         entry_fee: u64,
@@ -733,7 +739,10 @@ module battle_garden::battle {
         transfer::share_object(battle);
     }
 
-    public fun create_pvp_battle_v3(
+    // Preserve the previous ABI without exposing a composable random action.
+    public fun create_pvp_battle_v3(_player1: address, _player2: address, _entry_fee: u64, _config: &Config, _vault_balance: Balance<SUI>, _target_growth: u64, _p1_eligibility: FifthMoveEligibility, _p2_eligibility: FifthMoveEligibility, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    public(package) fun internal_create_pvp_battle_v3(
         player1: address,
         player2: address,
         entry_fee: u64,
@@ -752,7 +761,7 @@ module battle_garden::battle {
         let p1_entitled = fifth_move::entitled(&p1_eligibility);
         let p2_entitled = fifth_move::entitled(&p2_eligibility);
         let mut starting_turn_rng = random::new_generator(rand, ctx);
-        let starting_turn = (random::generate_u64(&mut starting_turn_rng) % 2) as u8;
+        let starting_turn = (random::generate_u64_in_range(&mut starting_turn_rng, 0, 2 - 1)) as u8;
         let mut battle = PvpBattleV3 {
             id: object::new(ctx),
             player1,
@@ -903,7 +912,10 @@ module battle_garden::battle {
         kiosk::return_val(kiosk, nft, borrow);
     }
 
-    public entry fun create_ranked_bot_battle_v2<T: key + store>(
+    // Preserve the previous ABI without exposing a composable random action.
+    public entry fun create_ranked_bot_battle_v2<T: key + store>(_config: &Config, _nft: &T, _bot_player: address, _eligibility: FifthMoveEligibility, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    public(package) fun internal_create_ranked_bot_battle_v2<T: key + store>(
         config: &Config,
         _nft: &T,
         bot_player: address,
@@ -950,7 +962,10 @@ module battle_garden::battle {
         transfer::share_object(battle);
     }
 
-    public entry fun create_ranked_bot_battle_v2_from_kiosk<T: key + store>(
+    // Preserve the previous ABI without exposing a composable random action.
+    public entry fun create_ranked_bot_battle_v2_from_kiosk<T: key + store>(_config: &Config, _kiosk: &mut Kiosk, _cap: &KioskOwnerCap, _nft_id: ID, _bot_player: address, _eligibility: FifthMoveEligibility, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    public(package) fun internal_create_ranked_bot_battle_v2_from_kiosk<T: key + store>(
         config: &Config,
         kiosk: &mut Kiosk,
         cap: &KioskOwnerCap,
@@ -961,18 +976,33 @@ module battle_garden::battle {
         ctx: &mut TxContext
     ) {
         let (nft, borrow) = kiosk::borrow_val<T>(kiosk, cap, nft_id);
-        create_ranked_bot_battle_v2<T>(config, &nft, bot_player, eligibility, rand, ctx);
+        internal_create_ranked_bot_battle_v2<T>(config, &nft, bot_player, eligibility, rand, ctx);
         kiosk::return_val(kiosk, nft, borrow);
     }
 
-    public entry fun create_ranked_bot_battle_v2_standard<T: key + store>(
+    // Preserve the previous ABI without exposing a composable random action.
+    public entry fun create_ranked_bot_battle_v2_standard<T: key + store>(_config: &Config, _nft: &T, _bot_player: address, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    entry fun safe_create_ranked_bot_battle_v2_standard<T: key + store>(
         config: &Config,
         _nft: &T,
         bot_player: address,
         rand: &Random,
         ctx: &mut TxContext
     ) {
-        create_ranked_bot_battle_v2<T>(
+        assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
+        assert!(bot_player == @0xbbe518c2a2025d2d95b9e5b6435911771f64d7d9fe037fbf2ec661981890d5b4, 1703);
+        internal_create_ranked_bot_battle_v2_standard<T>(config, _nft, bot_player, rand, ctx);
+    }
+
+    public(package) fun internal_create_ranked_bot_battle_v2_standard<T: key + store>(
+        config: &Config,
+        _nft: &T,
+        bot_player: address,
+        rand: &Random,
+        ctx: &mut TxContext
+    ) {
+        internal_create_ranked_bot_battle_v2<T>(
             config,
             _nft,
             bot_player,
@@ -982,7 +1012,33 @@ module battle_garden::battle {
         );
     }
 
-    public entry fun create_ranked_bot_battle_v2_with_fifth_move<T: key + store>(
+    // Preserve the previous ABI without exposing a composable random action.
+    public entry fun create_ranked_bot_battle_v2_with_fifth_move<T: key + store>(_config: &Config, _fifth_move_config: &FifthMoveConfig, _nft: &T, _bot_player: address, _signature: vector<u8>, _qualified: bool, _verified_underlying_tree_raw: u64, _threshold_raw: u64, _source_bitmap: u8, _config_version: u64, _issued_at_ms: u64, _expires_at_ms: u64, _clock: &Clock, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    entry fun safe_create_ranked_bot_battle_v2_with_fifth_move<T: key + store>(
+        config: &Config,
+        fifth_move_config: &FifthMoveConfig,
+        _nft: &T,
+        bot_player: address,
+        signature: vector<u8>,
+        qualified: bool,
+        verified_underlying_tree_raw: u64,
+        threshold_raw: u64,
+        source_bitmap: u8,
+        config_version: u64,
+        issued_at_ms: u64,
+        expires_at_ms: u64,
+        clock: &Clock,
+        rand: &Random,
+        ctx: &mut TxContext
+    ) {
+        assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
+        assert!(object::id_address(fifth_move_config) == @0x083a9303bd13b789e87f3e746b817a8723290f25414f3686ac8868f90a5020b3, 1703);
+        assert!(bot_player == @0xbbe518c2a2025d2d95b9e5b6435911771f64d7d9fe037fbf2ec661981890d5b4, 1703);
+        internal_create_ranked_bot_battle_v2_with_fifth_move<T>(config, fifth_move_config, _nft, bot_player, signature, qualified, verified_underlying_tree_raw, threshold_raw, source_bitmap, config_version, issued_at_ms, expires_at_ms, clock, rand, ctx);
+    }
+
+    public(package) fun internal_create_ranked_bot_battle_v2_with_fifth_move<T: key + store>(
         config: &Config,
         fifth_move_config: &FifthMoveConfig,
         _nft: &T,
@@ -1011,10 +1067,27 @@ module battle_garden::battle {
             expires_at_ms,
         );
         let eligibility = fifth_move::verify_attestation(fifth_move_config, payload, signature, clock, ctx);
-        create_ranked_bot_battle_v2<T>(config, _nft, bot_player, eligibility, rand, ctx);
+        internal_create_ranked_bot_battle_v2<T>(config, _nft, bot_player, eligibility, rand, ctx);
     }
 
-    public entry fun create_ranked_bot_battle_v2_standard_from_kiosk<T: key + store>(
+    // Preserve the previous ABI without exposing a composable random action.
+    public entry fun create_ranked_bot_battle_v2_standard_from_kiosk<T: key + store>(_config: &Config, _kiosk: &mut Kiosk, _cap: &KioskOwnerCap, _nft_id: ID, _bot_player: address, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    entry fun safe_create_ranked_bot_battle_v2_standard_from_kiosk<T: key + store>(
+        config: &Config,
+        kiosk: &mut Kiosk,
+        cap: &KioskOwnerCap,
+        nft_id: ID,
+        bot_player: address,
+        rand: &Random,
+        ctx: &mut TxContext
+    ) {
+        assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
+        assert!(bot_player == @0xbbe518c2a2025d2d95b9e5b6435911771f64d7d9fe037fbf2ec661981890d5b4, 1703);
+        internal_create_ranked_bot_battle_v2_standard_from_kiosk<T>(config, kiosk, cap, nft_id, bot_player, rand, ctx);
+    }
+
+    public(package) fun internal_create_ranked_bot_battle_v2_standard_from_kiosk<T: key + store>(
         config: &Config,
         kiosk: &mut Kiosk,
         cap: &KioskOwnerCap,
@@ -1024,11 +1097,39 @@ module battle_garden::battle {
         ctx: &mut TxContext
     ) {
         let (nft, borrow) = kiosk::borrow_val<T>(kiosk, cap, nft_id);
-        create_ranked_bot_battle_v2_standard<T>(config, &nft, bot_player, rand, ctx);
+        internal_create_ranked_bot_battle_v2_standard<T>(config, &nft, bot_player, rand, ctx);
         kiosk::return_val(kiosk, nft, borrow);
     }
 
-    public entry fun create_ranked_bot_battle_v2_with_fifth_move_from_kiosk<T: key + store>(
+    // Preserve the previous ABI without exposing a composable random action.
+    public entry fun create_ranked_bot_battle_v2_with_fifth_move_from_kiosk<T: key + store>(_config: &Config, _fifth_move_config: &FifthMoveConfig, _kiosk: &mut Kiosk, _cap: &KioskOwnerCap, _nft_id: ID, _bot_player: address, _signature: vector<u8>, _qualified: bool, _verified_underlying_tree_raw: u64, _threshold_raw: u64, _source_bitmap: u8, _config_version: u64, _issued_at_ms: u64, _expires_at_ms: u64, _clock: &Clock, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    entry fun safe_create_ranked_bot_battle_v2_with_fifth_move_from_kiosk<T: key + store>(
+        config: &Config,
+        fifth_move_config: &FifthMoveConfig,
+        kiosk: &mut Kiosk,
+        cap: &KioskOwnerCap,
+        nft_id: ID,
+        bot_player: address,
+        signature: vector<u8>,
+        qualified: bool,
+        verified_underlying_tree_raw: u64,
+        threshold_raw: u64,
+        source_bitmap: u8,
+        config_version: u64,
+        issued_at_ms: u64,
+        expires_at_ms: u64,
+        clock: &Clock,
+        rand: &Random,
+        ctx: &mut TxContext
+    ) {
+        assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
+        assert!(object::id_address(fifth_move_config) == @0x083a9303bd13b789e87f3e746b817a8723290f25414f3686ac8868f90a5020b3, 1703);
+        assert!(bot_player == @0xbbe518c2a2025d2d95b9e5b6435911771f64d7d9fe037fbf2ec661981890d5b4, 1703);
+        internal_create_ranked_bot_battle_v2_with_fifth_move_from_kiosk<T>(config, fifth_move_config, kiosk, cap, nft_id, bot_player, signature, qualified, verified_underlying_tree_raw, threshold_raw, source_bitmap, config_version, issued_at_ms, expires_at_ms, clock, rand, ctx);
+    }
+
+    public(package) fun internal_create_ranked_bot_battle_v2_with_fifth_move_from_kiosk<T: key + store>(
         config: &Config,
         fifth_move_config: &FifthMoveConfig,
         kiosk: &mut Kiosk,
@@ -1048,7 +1149,7 @@ module battle_garden::battle {
         ctx: &mut TxContext
     ) {
         let (nft, borrow) = kiosk::borrow_val<T>(kiosk, cap, nft_id);
-        create_ranked_bot_battle_v2_with_fifth_move<T>(
+        internal_create_ranked_bot_battle_v2_with_fifth_move<T>(
             config,
             fifth_move_config,
             &nft,
@@ -1421,7 +1522,7 @@ module battle_garden::battle {
             let damage = if (*opp_growth >= 40) { 12 } else { 8 };
             apply_catalog_damage(damage, false, self_growth, opp_growth, opp_status, opp_card);
         } else if (move_id == 3) {
-            if (!utils::miss(rand, ctx, 25)) apply_catalog_damage(16, false, self_growth, opp_growth, opp_status, opp_card);
+            if (!utils::internal_miss(rand, ctx, 25)) apply_catalog_damage(16, false, self_growth, opp_growth, opp_status, opp_card);
         } else if (move_id == 4) {
             apply_catalog_damage(11, true, self_growth, opp_growth, opp_status, opp_card);
         } else if (move_id == 5) {
@@ -1448,7 +1549,7 @@ module battle_garden::battle {
                 opp_status.poison_dpt = 4;
             };
         } else if (move_id == 11) {
-            if (!utils::miss(rand, ctx, 25)) apply_catalog_damage(17, false, self_growth, opp_growth, opp_status, opp_card);
+            if (!utils::internal_miss(rand, ctx, 25)) apply_catalog_damage(17, false, self_growth, opp_growth, opp_status, opp_card);
         } else if (move_id == 12) {
             clear_one_block(opp_status, opp_card);
             apply_catalog_damage(10, true, self_growth, opp_growth, opp_status, opp_card);
@@ -1475,7 +1576,7 @@ module battle_garden::battle {
             *self_growth = utils::add_growth(*self_growth, 5);
             apply_catalog_damage(5, false, self_growth, opp_growth, opp_status, opp_card);
         } else if (move_id == 19) {
-            if (!utils::miss(rand, ctx, 40)) {
+            if (!utils::internal_miss(rand, ctx, 40)) {
                 *self_growth = utils::add_growth(*self_growth, 20);
             } else {
                 *self_growth = utils::sub_growth(*self_growth, 4);
@@ -1483,7 +1584,7 @@ module battle_garden::battle {
         } else if (move_id == 20) {
             *self_growth = utils::add_growth(*self_growth, 10);
         } else if (move_id == 21) {
-            *self_growth = utils::add_growth(*self_growth, utils::rand_inclusive(rand, ctx, 8, 14));
+            *self_growth = utils::add_growth(*self_growth, utils::internal_rand_inclusive(rand, ctx, 8, 14));
         } else if (move_id == 22) {
             *self_growth = utils::add_growth(*self_growth, if (opp_last_was_attack) { 14 } else { 10 });
         } else if (move_id == 23) {
@@ -1492,7 +1593,7 @@ module battle_garden::battle {
             *self_growth = utils::add_growth(*self_growth, 14);
             *opp_growth = utils::add_growth(*opp_growth, 3);
         } else if (move_id == 25) {
-            *self_growth = utils::add_growth(*self_growth, if (!utils::miss(rand, ctx, 25)) { 15 } else { 3 });
+            *self_growth = utils::add_growth(*self_growth, if (!utils::internal_miss(rand, ctx, 25)) { 15 } else { 3 });
         } else if (move_id == 26) {
             *self_growth = utils::add_growth(*self_growth, if (self_last_was_attack) { 13 } else { 11 });
         } else if (move_id == 27) {
@@ -1502,7 +1603,7 @@ module battle_garden::battle {
             *self_growth = utils::add_growth(*self_growth, if (*self_growth <= 10) { 13 } else { 10 });
         } else if (move_id == 29) {
             *self_growth = utils::add_growth(*self_growth, 8);
-            if (!utils::miss(rand, ctx, 50) && self_status.block_turns == 0) self_status.block_turns = 1;
+            if (!utils::internal_miss(rand, ctx, 50) && self_status.block_turns == 0) self_status.block_turns = 1;
         } else if (move_id == 30) {
             *self_growth = utils::add_growth(*self_growth, 8);
             self_card.attack_cap = option::some(8);
@@ -1517,7 +1618,7 @@ module battle_garden::battle {
             };
         } else if (move_id == 33) {
             *self_growth = utils::add_growth(*self_growth, 3);
-            if (!utils::miss(rand, ctx, 25)) apply_catalog_damage(10, false, self_growth, opp_growth, opp_status, opp_card);
+            if (!utils::internal_miss(rand, ctx, 25)) apply_catalog_damage(10, false, self_growth, opp_growth, opp_status, opp_card);
         } else if (move_id == 34) {
             *self_growth = utils::add_growth(*self_growth, if (*self_growth < *opp_growth) { 11 } else { 10 });
         } else if (move_id == 35) {
@@ -1710,7 +1811,7 @@ module battle_garden::battle {
         let avoid_recent = alternate_candidate_count > 0;
         let selection_count = if (avoid_recent) { alternate_candidate_count } else { candidate_count };
         let mut rng = random::new_generator(rand, ctx);
-        let selected_candidate = random::generate_u64(&mut rng) % selection_count;
+        let selected_candidate = random::generate_u64_in_range(&mut rng, 0, selection_count - 1);
         let mut seen_candidates = 0;
         i = 0;
         while (i < moves_len) {
@@ -1775,7 +1876,7 @@ module battle_garden::battle {
         let avoid_recent = alternate_candidate_count > 0;
         let selection_count = if (avoid_recent) { alternate_candidate_count } else { candidate_count };
         let mut rng = random::new_generator(rand, ctx);
-        let selected_candidate = random::generate_u64(&mut rng) % selection_count;
+        let selected_candidate = random::generate_u64_in_range(&mut rng, 0, selection_count - 1);
         let mut seen_candidates = 0;
         i = 0;
         while (i < moves_len) {
@@ -1930,12 +2031,26 @@ module battle_garden::battle {
         battle.last_move_ms = tx_context::epoch_timestamp_ms(ctx);
     }
 
-    public fun use_ability(battle: &mut Battle, ability_name: vector<u8>, rand: &Random, ctx: &mut TxContext) {
+    // Preserve the previous ABI without exposing a composable random action.
+    public fun use_ability(_battle: &mut Battle, _ability_name: vector<u8>, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    entry fun safe_use_ability(battle: &mut Battle, ability_name: vector<u8>, rand: &Random, ctx: &mut TxContext) {
+        internal_use_ability(battle, ability_name, rand, ctx);
+    }
+
+    public(package) fun internal_use_ability(battle: &mut Battle, ability_name: vector<u8>, rand: &Random, ctx: &mut TxContext) {
         let move_id = map_ability_name(ability_name);
         assert!(move_id != 0, errors::e_invalid_ability_name());
-        use_ability_id(battle, move_id, rand, ctx);
+        internal_use_ability_id(battle, move_id, rand, ctx);
     }
-    public fun use_ability_id(battle: &mut Battle, move_id: u8, rand: &Random, ctx: &mut TxContext) {
+    // Preserve the previous ABI without exposing a composable random action.
+    public fun use_ability_id(_battle: &mut Battle, _move_id: u8, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    entry fun safe_use_ability_id(battle: &mut Battle, move_id: u8, rand: &Random, ctx: &mut TxContext) {
+        internal_use_ability_id(battle, move_id, rand, ctx);
+    }
+
+    public(package) fun internal_use_ability_id(battle: &mut Battle, move_id: u8, rand: &Random, ctx: &mut TxContext) {
         assert!(!battle.finished, errors::e_battle_finished());
         let sender = tx_context::sender(ctx);
         let is_player_turn = if (battle.turn == 0) {
@@ -1985,7 +2100,14 @@ module battle_garden::battle {
         };
     }
 
-    public fun use_ability_id_pvp_v2(battle: &mut PvpBattleV2, move_id: u8, rand: &Random, ctx: &mut TxContext) {
+    // Preserve the previous ABI without exposing a composable random action.
+    public fun use_ability_id_pvp_v2(_battle: &mut PvpBattleV2, _move_id: u8, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    entry fun safe_use_ability_id_pvp_v2(battle: &mut PvpBattleV2, move_id: u8, rand: &Random, ctx: &mut TxContext) {
+        internal_use_ability_id_pvp_v2(battle, move_id, rand, ctx);
+    }
+
+    public(package) fun internal_use_ability_id_pvp_v2(battle: &mut PvpBattleV2, move_id: u8, rand: &Random, ctx: &mut TxContext) {
         assert!(!battle.finished, errors::e_battle_finished());
         let sender = tx_context::sender(ctx);
         let is_player_turn = if (battle.turn == 0) {
@@ -2069,7 +2191,20 @@ module battle_garden::battle {
 
     /// Locks one of the three on-chain fifth-card candidates and submits the
     /// player's move in the same transaction.
-    public fun use_ability_id_pvp_v3_with_fifth_move(
+    // Preserve the previous ABI without exposing a composable random action.
+    public fun use_ability_id_pvp_v3_with_fifth_move(_battle: &mut PvpBattleV3, _fifth_move_id: u8, _move_id: u8, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    entry fun safe_use_ability_id_pvp_v3_with_fifth_move(
+        battle: &mut PvpBattleV3,
+        fifth_move_id: u8,
+        move_id: u8,
+        rand: &Random,
+        ctx: &mut TxContext,
+    ) {
+        internal_use_ability_id_pvp_v3_with_fifth_move(battle, fifth_move_id, move_id, rand, ctx);
+    }
+
+    public(package) fun internal_use_ability_id_pvp_v3_with_fifth_move(
         battle: &mut PvpBattleV3,
         fifth_move_id: u8,
         move_id: u8,
@@ -2086,10 +2221,17 @@ module battle_garden::battle {
         } else {
             abort errors::e_unauthorized_player()
         };
-        use_ability_id_pvp_v3(battle, move_id, rand, ctx);
+        internal_use_ability_id_pvp_v3(battle, move_id, rand, ctx);
     }
 
-    public fun use_ability_id_pvp_v3(battle: &mut PvpBattleV3, move_id: u8, rand: &Random, ctx: &mut TxContext) {
+    // Preserve the previous ABI without exposing a composable random action.
+    public fun use_ability_id_pvp_v3(_battle: &mut PvpBattleV3, _move_id: u8, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    entry fun safe_use_ability_id_pvp_v3(battle: &mut PvpBattleV3, move_id: u8, rand: &Random, ctx: &mut TxContext) {
+        internal_use_ability_id_pvp_v3(battle, move_id, rand, ctx);
+    }
+
+    public(package) fun internal_use_ability_id_pvp_v3(battle: &mut PvpBattleV3, move_id: u8, rand: &Random, ctx: &mut TxContext) {
         assert!(!battle.finished, errors::e_battle_finished());
         let sender = tx_context::sender(ctx);
         let is_player_turn = if (battle.turn == 0) {
@@ -2128,7 +2270,19 @@ module battle_garden::battle {
         };
     }
 
-    public fun use_ability_id_ranked_bot_v2(
+    // Preserve the previous ABI without exposing a composable random action.
+    public fun use_ability_id_ranked_bot_v2(_battle: &mut RankedBotBattleV2, _move_id: u8, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    entry fun safe_use_ability_id_ranked_bot_v2(
+        battle: &mut RankedBotBattleV2,
+        move_id: u8,
+        rand: &Random,
+        ctx: &mut TxContext,
+    ) {
+        internal_use_ability_id_ranked_bot_v2(battle, move_id, rand, ctx);
+    }
+
+    public(package) fun internal_use_ability_id_ranked_bot_v2(
         battle: &mut RankedBotBattleV2,
         move_id: u8,
         rand: &Random,
@@ -2162,7 +2316,20 @@ module battle_garden::battle {
         };
     }
 
-    public fun use_ability_id_ranked_bot_v2_with_fifth_move(
+    // Preserve the previous ABI without exposing a composable random action.
+    public fun use_ability_id_ranked_bot_v2_with_fifth_move(_battle: &mut RankedBotBattleV2, _fifth_move_id: u8, _move_id: u8, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    entry fun safe_use_ability_id_ranked_bot_v2_with_fifth_move(
+        battle: &mut RankedBotBattleV2,
+        fifth_move_id: u8,
+        move_id: u8,
+        rand: &Random,
+        ctx: &mut TxContext,
+    ) {
+        internal_use_ability_id_ranked_bot_v2_with_fifth_move(battle, fifth_move_id, move_id, rand, ctx);
+    }
+
+    public(package) fun internal_use_ability_id_ranked_bot_v2_with_fifth_move(
         battle: &mut RankedBotBattleV2,
         fifth_move_id: u8,
         move_id: u8,
@@ -2172,7 +2339,7 @@ module battle_garden::battle {
         assert!(tx_context::sender(ctx) == battle.player1, errors::e_unauthorized_player());
         assert!(fifth_move_draft_pending(&battle.p1_moves, battle.p1_fifth_move_entitled), errors::e_fifth_move_draft_required());
         lock_fifth_move_draft(&mut battle.p1_moves, fifth_move_id);
-        use_ability_id_ranked_bot_v2(battle, move_id, rand, ctx);
+        internal_use_ability_id_ranked_bot_v2(battle, move_id, rand, ctx);
     }
 
     fun resolve_move(move_id: u8, self_growth: &mut u64, opp_growth: &mut u64, self_status: &mut Status, opp_status: &mut Status, rand: &Random, ctx: &mut TxContext) {
@@ -2200,11 +2367,11 @@ module battle_garden::battle {
             opp_status.poison_ticks = 2;
             opp_status.poison_dpt = 5;
         } else if (move_id == 11) {
-            if (!utils::miss(rand, ctx, 20)) {
+            if (!utils::internal_miss(rand, ctx, 20)) {
                 *opp_growth = utils::sub_growth(*opp_growth, apply_damage(15, opp_status));
             }
         } else if (move_id == 12) {
-            if (!utils::miss(rand, ctx, 50)) {
+            if (!utils::internal_miss(rand, ctx, 50)) {
                 *opp_growth = utils::sub_growth(*opp_growth, apply_damage(10, opp_status));
             } else {
                 opp_status.block_turns = opp_status.block_turns + 1;
@@ -2232,7 +2399,7 @@ module battle_garden::battle {
             *self_growth = utils::add_growth(*self_growth, 6);
             *opp_growth = utils::sub_growth(*opp_growth, apply_damage(6, opp_status));
         } else if (move_id == 19) {
-            if (utils::miss(rand, ctx, 40)) {
+            if (utils::internal_miss(rand, ctx, 40)) {
                 *self_growth = utils::sub_growth(*self_growth, 5);
             } else {
                 *self_growth = utils::add_growth(*self_growth, 22);
@@ -2240,20 +2407,20 @@ module battle_garden::battle {
         } else if (move_id == 20) {
             *self_growth = utils::add_growth(*self_growth, 10);
         } else if (move_id == 21) {
-            *self_growth = utils::add_growth(*self_growth, utils::rand_inclusive(rand, ctx, 8, 12));
+            *self_growth = utils::add_growth(*self_growth, utils::internal_rand_inclusive(rand, ctx, 8, 12));
         } else if (move_id == 22) {
             *self_growth = utils::add_growth(*self_growth, 15);
         } else if (move_id == 23) {
-            let bonus = if (utils::miss(rand, ctx, 20)) { 5 } else { 0 };
+            let bonus = if (utils::internal_miss(rand, ctx, 20)) { 5 } else { 0 };
             *self_growth = utils::add_growth(*self_growth, 10 + bonus);
         } else if (move_id == 24) {
-            *self_growth = utils::add_growth(*self_growth, utils::rand_inclusive(rand, ctx, 12, 18));
+            *self_growth = utils::add_growth(*self_growth, utils::internal_rand_inclusive(rand, ctx, 12, 18));
         } else if (move_id == 25) {
-            if (!utils::miss(rand, ctx, 10)) {
+            if (!utils::internal_miss(rand, ctx, 10)) {
                 *self_growth = utils::add_growth(*self_growth, 20);
             }
         } else if (move_id == 26) {
-            *self_growth = utils::add_growth(*self_growth, utils::rand_inclusive(rand, ctx, 15, 20));
+            *self_growth = utils::add_growth(*self_growth, utils::internal_rand_inclusive(rand, ctx, 15, 20));
         } else if (move_id == 27) {
             *self_growth = utils::add_growth(*self_growth, 10);
             self_status.block_turns = 1;
@@ -2261,11 +2428,11 @@ module battle_garden::battle {
             *self_growth = utils::add_growth(*self_growth, 12);
         } else if (move_id == 29) {
             *self_growth = utils::add_growth(*self_growth, 8);
-            if (!utils::miss(rand, ctx, 50)) {
+            if (!utils::internal_miss(rand, ctx, 50)) {
                 self_status.block_turns = self_status.block_turns + 1;
             }
         } else if (move_id == 30) {
-            *self_growth = utils::add_growth(*self_growth, utils::rand_inclusive(rand, ctx, 10, 15));
+            *self_growth = utils::add_growth(*self_growth, utils::internal_rand_inclusive(rand, ctx, 10, 15));
         };
     }
 
@@ -2275,7 +2442,21 @@ module battle_garden::battle {
 
     /// Same as use_ability_id but accepts TreeConfig for future tree advantage integration.
     /// Currently uses the same base thresholds as v1 (50 for bot, 100 for PvP).
-    public fun use_ability_id_v2(
+    // Preserve the previous ABI without exposing a composable random action.
+    public fun use_ability_id_v2(_battle: &mut Battle, _move_id: u8, _config: &Config, _tree_config: &TreeConfig, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    entry fun safe_use_ability_id_v2(
+        battle: &mut Battle,
+        move_id: u8,
+        _config: &Config,
+        _tree_config: &TreeConfig,
+        rand: &Random,
+        ctx: &mut TxContext,
+    ) {
+        internal_use_ability_id_v2(battle, move_id, _config, _tree_config, rand, ctx);
+    }
+
+    public(package) fun internal_use_ability_id_v2(
         battle: &mut Battle,
         move_id: u8,
         _config: &Config,
@@ -2334,7 +2515,21 @@ module battle_garden::battle {
 
     /// Reroll your move set by burning the configured utility coin (e.g. $TREE).
     /// Cost is set in TreeConfig via set_tree_params(). Does NOT advance the turn.
-    public entry fun reroll_moves<T>(
+    // Preserve the previous ABI without exposing a composable random action.
+    public entry fun reroll_moves<T>(_battle: &mut Battle, _tree_config: &TreeConfig, _payment: coin::Coin<T>, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    entry fun safe_reroll_moves<T>(
+        battle: &mut Battle,
+        tree_config: &TreeConfig,
+        payment: coin::Coin<T>,
+        rand: &Random,
+        ctx: &mut TxContext,
+    ) {
+        assert!(object::id_address(tree_config) == @0x828da1764a6c1d4d9c31cc2dc54eac9e1096172e9b68a629510818c5475119a1, 1703);
+        internal_reroll_moves<T>(battle, tree_config, payment, rand, ctx);
+    }
+
+    public(package) fun internal_reroll_moves<T>(
         battle: &mut Battle,
         tree_config: &TreeConfig,
         mut payment: coin::Coin<T>,
@@ -2375,7 +2570,21 @@ module battle_garden::battle {
 
     /// Replaces the current PvP V3 player's entire hand once per battle.
     /// The reroll is only available on that player's turn and never advances it.
-    public entry fun reroll_pvp_v3_moves<T>(
+    // Preserve the previous ABI without exposing a composable random action.
+    public entry fun reroll_pvp_v3_moves<T>(_battle: &mut PvpBattleV3, _tree_config: &TreeConfig, _payment: coin::Coin<T>, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    entry fun safe_reroll_pvp_v3_moves<T>(
+        battle: &mut PvpBattleV3,
+        tree_config: &TreeConfig,
+        payment: coin::Coin<T>,
+        rand: &Random,
+        ctx: &mut TxContext,
+    ) {
+        assert!(object::id_address(tree_config) == @0x828da1764a6c1d4d9c31cc2dc54eac9e1096172e9b68a629510818c5475119a1, 1703);
+        internal_reroll_pvp_v3_moves<T>(battle, tree_config, payment, rand, ctx);
+    }
+
+    public(package) fun internal_reroll_pvp_v3_moves<T>(
         battle: &mut PvpBattleV3,
         tree_config: &TreeConfig,
         payment: coin::Coin<T>,
@@ -2416,7 +2625,18 @@ module battle_garden::battle {
 
     /// Gives every ranked Garden Bot player one free four-card reroll per
     /// battle. It preserves the turn, Growth, and fifth-card choice/draft.
-    public entry fun reroll_ranked_bot_v2_moves_free(
+    // Preserve the previous ABI without exposing a composable random action.
+    public entry fun reroll_ranked_bot_v2_moves_free(_battle: &mut RankedBotBattleV2, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
+
+    entry fun safe_reroll_ranked_bot_v2_moves_free(
+        battle: &mut RankedBotBattleV2,
+        rand: &Random,
+        ctx: &mut TxContext,
+    ) {
+        internal_reroll_ranked_bot_v2_moves_free(battle, rand, ctx);
+    }
+
+    public(package) fun internal_reroll_ranked_bot_v2_moves_free(
         battle: &mut RankedBotBattleV2,
         rand: &Random,
         ctx: &mut TxContext,

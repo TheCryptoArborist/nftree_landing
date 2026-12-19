@@ -168,7 +168,7 @@ module battle_garden::battle_tests {
             let old_turn = battle::turn(&b);
             let old_len  = vector::length(battle::p1_moves(&b));
 
-            battle::reroll_moves<TREE>(&mut b, &tc, payment, &r, test_scenario::ctx(&mut s));
+            battle::internal_reroll_moves<TREE>(&mut b, &tc, payment, &r, test_scenario::ctx(&mut s));
 
             assert!(vector::length(battle::p1_moves(&b)) == 4, 0);
             assert!(battle::turn(&b) == old_turn, 0);
@@ -206,7 +206,7 @@ module battle_garden::battle_tests {
         {
             let c = test_scenario::take_shared<Config>(&s);
             let r = test_scenario::take_shared<Random>(&s);
-            battle::create_pvp_battle_v3(
+            battle::internal_create_pvp_battle_v3(
                 player,
                 opponent,
                 0,
@@ -230,7 +230,7 @@ module battle_garden::battle_tests {
             let old_moves = utils::clone_vec_u8(battle::pvp_v3_p1_moves(&b));
             let payment = coin::mint_for_testing<TREE>(200, test_scenario::ctx(&mut s));
 
-            battle::reroll_pvp_v3_moves<TREE>(&mut b, &tc, payment, &r, test_scenario::ctx(&mut s));
+            battle::internal_reroll_pvp_v3_moves<TREE>(&mut b, &tc, payment, &r, test_scenario::ctx(&mut s));
 
             assert!(battle::pvp_v3_turn(&b) == 0, 0);
             assert!(battle::pvp_v3_p1_reroll_used(&b), 0);
@@ -249,7 +249,7 @@ module battle_garden::battle_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 104)]
+    #[expected_failure(abort_code = 104, location = battle_garden::battle)]
     fun pvp_v3_reroll_rejects_the_garden_bot_base_fee() {
         let admin = @0xA;
         let player = @0xB;
@@ -274,7 +274,7 @@ module battle_garden::battle_tests {
         {
             let c = test_scenario::take_shared<Config>(&s);
             let r = test_scenario::take_shared<Random>(&s);
-            battle::create_pvp_battle_v3(
+            battle::internal_create_pvp_battle_v3(
                 player,
                 opponent,
                 0,
@@ -296,7 +296,7 @@ module battle_garden::battle_tests {
             let r = test_scenario::take_shared<Random>(&s);
             battle::set_pvp_v3_turn_for_testing(&mut b, 0);
             let payment = coin::mint_for_testing<TREE>(100, test_scenario::ctx(&mut s));
-            battle::reroll_pvp_v3_moves<TREE>(&mut b, &tc, payment, &r, test_scenario::ctx(&mut s));
+            battle::internal_reroll_pvp_v3_moves<TREE>(&mut b, &tc, payment, &r, test_scenario::ctx(&mut s));
             abort 999
         };
     }
@@ -330,8 +330,8 @@ module battle_garden::battle_tests {
             let c = test_scenario::take_shared<Config>(&s);
             let r = test_scenario::take_shared<Random>(&s);
             let nft = TestNFT { id: object::new(test_scenario::ctx(&mut s)) };
-            let eligibility = fifth_move::snapshot_eligibility(true, 1, 1, 1, vector[1]);
-            battle::create_ranked_bot_battle_v2<TestNFT>(
+            let eligibility = fifth_move::restore_pending(true, 1, 1, 1, vector[1]);
+            battle::internal_create_ranked_bot_battle_v2<TestNFT>(
                 &c,
                 &nft,
                 bot,
@@ -350,7 +350,7 @@ module battle_garden::battle_tests {
             let r = test_scenario::take_shared<Random>(&s);
             let old_moves = utils::clone_vec_u8(battle::ranked_bot_v2_p1_moves(&b));
 
-            battle::reroll_ranked_bot_v2_moves_free(&mut b, &r, test_scenario::ctx(&mut s));
+            battle::internal_reroll_ranked_bot_v2_moves_free(&mut b, &r, test_scenario::ctx(&mut s));
 
             assert!(battle::ranked_bot_v2_p1_reroll_used(&b), 0);
             assert!(vector::length(battle::ranked_bot_v2_p1_moves(&b)) == 7, 0);
@@ -370,7 +370,7 @@ module battle_garden::battle_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 202)]
+    #[expected_failure(abort_code = 202, location = battle_garden::battle)]
     fun ranked_bot_v2_standard_free_reroll_is_once_per_battle() {
         let admin = @0xA;
         let player = @0xB;
@@ -399,7 +399,7 @@ module battle_garden::battle_tests {
             let c = test_scenario::take_shared<Config>(&s);
             let r = test_scenario::take_shared<Random>(&s);
             let nft = TestNFT { id: object::new(test_scenario::ctx(&mut s)) };
-            battle::create_ranked_bot_battle_v2_standard<TestNFT>(
+            battle::internal_create_ranked_bot_battle_v2_standard<TestNFT>(
                 &c,
                 &nft,
                 bot,
@@ -415,8 +415,8 @@ module battle_garden::battle_tests {
         {
             let mut b = test_scenario::take_shared<battle::RankedBotBattleV2>(&s);
             let r = test_scenario::take_shared<Random>(&s);
-            battle::reroll_ranked_bot_v2_moves_free(&mut b, &r, test_scenario::ctx(&mut s));
-            battle::reroll_ranked_bot_v2_moves_free(&mut b, &r, test_scenario::ctx(&mut s));
+            battle::internal_reroll_ranked_bot_v2_moves_free(&mut b, &r, test_scenario::ctx(&mut s));
+            battle::internal_reroll_ranked_bot_v2_moves_free(&mut b, &r, test_scenario::ctx(&mut s));
             abort 999
         };
     }
@@ -426,7 +426,7 @@ module battle_garden::battle_tests {
     // ═══════════════════════════════════════════════════════════════════════════
 
     #[test]
-    #[expected_failure(abort_code = 200)]
+    #[expected_failure(abort_code = 200, location = battle_garden::battle)]
     fun test_reroll_moves_wrong_coin_aborts() {
         let admin = @0xA;
         let player = @0xB;
@@ -472,7 +472,7 @@ module battle_garden::battle_tests {
             let tc      = test_scenario::take_shared<TreeConfig>(&s);
             let r       = test_scenario::take_shared<Random>(&s);
             let payment = coin::mint_for_testing<TREE>(100, test_scenario::ctx(&mut s));
-            battle::reroll_moves<TREE>(&mut b, &tc, payment, &r, test_scenario::ctx(&mut s));
+            battle::internal_reroll_moves<TREE>(&mut b, &tc, payment, &r, test_scenario::ctx(&mut s));
             test_scenario::return_shared(r);
             test_scenario::return_shared(tc);
             test_scenario::return_shared(b);
@@ -485,7 +485,7 @@ module battle_garden::battle_tests {
     // ═══════════════════════════════════════════════════════════════════════════
 
     #[test]
-    #[expected_failure(abort_code = 201)]
+    #[expected_failure(abort_code = 201, location = battle_garden::battle)]
     fun test_reroll_moves_zero_cost_aborts() {
         let admin = @0xA;
         let player = @0xB;
@@ -530,7 +530,7 @@ module battle_garden::battle_tests {
             let tc      = test_scenario::take_shared<TreeConfig>(&s);
             let r       = test_scenario::take_shared<Random>(&s);
             let payment = coin::mint_for_testing<TREE>(100, test_scenario::ctx(&mut s));
-            battle::reroll_moves<TREE>(&mut b, &tc, payment, &r, test_scenario::ctx(&mut s));
+            battle::internal_reroll_moves<TREE>(&mut b, &tc, payment, &r, test_scenario::ctx(&mut s));
             test_scenario::return_shared(r);
             test_scenario::return_shared(tc);
             test_scenario::return_shared(b);
@@ -734,7 +734,7 @@ module battle_garden::battle_tests {
             let moves = battle::p1_moves(&b);
             let mid   = *vector::borrow(moves, 0);
 
-            battle::use_ability_id_v2(&mut b, mid, &c, &tc, &r, test_scenario::ctx(&mut s));
+            battle::internal_use_ability_id_v2(&mut b, mid, &c, &tc, &r, test_scenario::ctx(&mut s));
 
             assert!(!battle::is_finished(&b), 0);
 
@@ -809,7 +809,7 @@ module battle_garden::battle_tests {
             battle::set_p2_moves_for_testing(&mut b, vector[20, 21, 22, 30]);
 
             let player_move = *vector::borrow(battle::p1_moves(&b), 0);
-            battle::use_ability_id(&mut b, player_move, &r, test_scenario::ctx(&mut s));
+            battle::internal_use_ability_id(&mut b, player_move, &r, test_scenario::ctx(&mut s));
 
             let bot_moves = battle::p2_moves(&b);
             let last_bot_move = *vector::borrow(bot_moves, vector::length(bot_moves) - 1);
@@ -865,7 +865,7 @@ module battle_garden::battle_tests {
             battle::set_p2_moves_for_testing(&mut b, vector[30]);
 
             let player_move = *vector::borrow(battle::p1_moves(&b), 0);
-            battle::use_ability_id_v2(&mut b, player_move, &c, &tc, &r, test_scenario::ctx(&mut s));
+            battle::internal_use_ability_id_v2(&mut b, player_move, &c, &tc, &r, test_scenario::ctx(&mut s));
 
             let bot_moves = battle::p2_moves(&b);
             assert!(vector::length(bot_moves) == 1, 0);

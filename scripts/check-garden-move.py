@@ -1,14 +1,15 @@
-"""One NFTree.net build, offline Move tests only. No signer or publish command."""
+"""One NFTree.net build, offline Move tests and release inspection. No signer or publish command."""
 import os
 from pathlib import Path
 import re
 import runpy
+import shutil
 import subprocess
 import tempfile
 
 base = runpy.run_path(str(Path(__file__).with_name('nftree-move-build.py')))
 git, require = base['git'], base['require']
-marker = 'Run isolated Garden Battles rarity tests on NFTree.net'
+marker = 'Verify hardened Garden Battles Move tests and release bytecode'
 if git('log', '-1', '--format=%s') != marker:
     raise SystemExit(0)
 
@@ -17,8 +18,8 @@ expected = {'NETLIFY': 'true', 'CONTEXT': 'production', 'BRANCH': 'main',
 require(all(os.environ.get(k) == v for k,v in expected.items()) and
         os.environ.get('URL', '').rstrip('/') == 'https://nftree.net',
         'Wrong production builder')
-# Move.toml, Move.lock and sources only from Garden Battles 9e04972.
-tree = 'e75f84c83f120102664f7a79df66c1f0c52c51a2'
+# Move.toml, Move.lock and sources only from Garden Battles 1ea40de.
+tree = 'ece6b32253acf2b01f095268da728a5abbdf02b9'
 require(git('rev-parse', 'HEAD:scripts/garden-move') == tree, 'Game source mismatch')
 with tempfile.TemporaryDirectory(prefix='garden-move-') as scratch:
     tmp = Path(scratch)
@@ -41,11 +42,32 @@ with tempfile.TemporaryDirectory(prefix='garden-move-') as scratch:
         text=True,timeout=240,preexec_fn=base['offline'],close_fds=True)
     log = re.sub(r'\x1b\[[0-9;]*m','',result.stdout)
     print(log,flush=True)
-    require(result.returncode == 0, 'Move test failure')
     require((package/'Move.lock').read_bytes()==lock, 'Move dependency change')
     passed = re.findall(r'\[\s*PASS\s*\]\s+(?:\w+::)?(\w+::\w+)',log)
-    require(len(set(passed))==105 and 'fifth_move::original_layout_and_identity' in passed
-            and 'fifth_move::only_top_three_tiers' in passed and
-            'Test result: OK. Total tests: 105; passed: 105; failed: 0' in log,
+    required = {
+        'fifth_move::original_layout_and_identity', 'fifth_move::only_top_three_tiers',
+        'fifth_move::rejects_external_entitlement', 'fifth_move::rejects_external_balance_claim',
+        'fifth_move::empty_legacy_snapshot_is_standard',
+        'utils::probability_and_range_boundaries', 'utils::legacy_random_result_is_closed',
+        'matchmaking_tests::legacy_queue_entry_is_closed',
+        'matchmaking_tests::ranked_bot_rejects_legacy_snapshot_input',
+    }
+    # Collect both reports in the same build even if an assertion fails.
+    release = tmp/'release'
+    shutil.copytree(package, release, ignore=shutil.ignore_patterns('build','.move'))
+    build = subprocess.run([cli,'move','build'],cwd=release,env=env,
+        stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+        text=True,timeout=240,preexec_fn=base['offline'],close_fds=True)
+    print(build.stdout,flush=True)
+    require(build.returncode == 0, 'Release build failed')
+    require((release/'Move.lock').read_bytes()==lock, 'Release dependencies changed')
+    node = shutil.which('node')
+    require(node is not None, 'Missing Node runtime')
+    subprocess.run([node,'scripts/garden-abi/verify.mjs',release/'build'/'battle_garden'/'bytecode_modules'],
+        env=env,stdin=subprocess.DEVNULL,check=True,timeout=60,preexec_fn=base['offline'],close_fds=True)
+    require(result.returncode == 0, 'Move test failure')
+    require(len(set(passed)) == len(passed) == 112 and required.issubset(passed)
+            and 'Test result: OK. Total tests: 112; passed: 112; failed: 0' in log,
             'Incomplete Garden Battles test run')
-    print('NFTree.net | Garden Battles 105/105 passed, including both rarity tests')
+    require('WC10007' not in log, 'Weak expected failure annotation')
+    print('NFTree.net | Garden Battles 112/112 passed', flush=True)

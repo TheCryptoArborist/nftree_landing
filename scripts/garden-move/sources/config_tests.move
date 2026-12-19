@@ -76,7 +76,7 @@ module battle_garden::config_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 100)]
+    #[expected_failure(abort_code = 100, location = battle_garden::config)]
     fun old_config_admin_loses_privileged_access() {
         let mut s = setup_config();
         transfer_config_to_new_admin(&mut s);
@@ -92,7 +92,7 @@ module battle_garden::config_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 100)]
+    #[expected_failure(abort_code = 100, location = battle_garden::config)]
     fun unauthorized_caller_cannot_transfer_config_admin() {
         let mut s = setup_config();
 
@@ -107,7 +107,7 @@ module battle_garden::config_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 111)]
+    #[expected_failure(abort_code = 111, location = battle_garden::config)]
     fun config_admin_transfer_rejects_zero_address() {
         let mut s = setup_config();
 
@@ -122,7 +122,7 @@ module battle_garden::config_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 114)]
+    #[expected_failure(abort_code = 114, location = battle_garden::config)]
     fun config_admin_transfer_rejects_same_address() {
         let mut s = setup_config();
 
@@ -170,7 +170,7 @@ module battle_garden::config_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 100)]
+    #[expected_failure(abort_code = 100, location = battle_garden::config)]
     fun old_tree_admin_loses_privileged_access() {
         let mut s = setup_tree_config();
         transfer_tree_config_to_new_admin(&mut s);
@@ -186,7 +186,7 @@ module battle_garden::config_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 100)]
+    #[expected_failure(abort_code = 100, location = battle_garden::config)]
     fun unauthorized_caller_cannot_transfer_tree_admin() {
         let mut s = setup_tree_config();
 
@@ -201,7 +201,7 @@ module battle_garden::config_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 111)]
+    #[expected_failure(abort_code = 111, location = battle_garden::config)]
     fun tree_admin_transfer_rejects_zero_address() {
         let mut s = setup_tree_config();
 
@@ -216,7 +216,7 @@ module battle_garden::config_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 114)]
+    #[expected_failure(abort_code = 114, location = battle_garden::config)]
     fun tree_admin_transfer_rejects_same_address() {
         let mut s = setup_tree_config();
 

@@ -166,7 +166,7 @@ module battle_garden::matchmaking_tests {
             let nft = TestNFT { id: object::new(test_scenario::ctx(s)) };
             let payment = coin::mint_for_testing<SUI>(ENTRY_FEE, test_scenario::ctx(s));
 
-            matchmaking::join_queue<TestNFT>(&c, &mut q, &nft, payment, &r, test_scenario::ctx(s));
+            matchmaking::internal_join_queue<TestNFT>(&c, &mut q, &nft, payment, &r, test_scenario::ctx(s));
 
             let TestNFT { id } = nft;
             object::delete(id);
@@ -185,7 +185,7 @@ module battle_garden::matchmaking_tests {
             let nft = TestNFT { id: object::new(test_scenario::ctx(s)) };
             let payment = coin::mint_for_testing<SUI>(ENTRY_FEE, test_scenario::ctx(s));
 
-            matchmaking::join_queue_v2<TestNFT>(&c, &mut q, &nft, payment, &r, test_scenario::ctx(s));
+            matchmaking::internal_join_queue_v2<TestNFT>(&c, &mut q, &nft, payment, &r, test_scenario::ctx(s));
 
             let TestNFT { id } = nft;
             object::delete(id);
@@ -204,6 +204,25 @@ module battle_garden::matchmaking_tests {
             let nft = TestNFT { id: object::new(test_scenario::ctx(s)) };
             let payment = coin::mint_for_testing<SUI>(ENTRY_FEE, test_scenario::ctx(s));
 
+            matchmaking::internal_join_queue_v3<TestNFT>(&c, &mut q, &nft, payment, &r, test_scenario::ctx(s));
+
+            let TestNFT { id } = nft;
+            object::delete(id);
+            test_scenario::return_shared(r);
+            test_scenario::return_shared(q);
+            test_scenario::return_shared(c);
+        }
+    }
+
+    fun try_legacy_queue(s: &mut test_scenario::Scenario, player: address) {
+        test_scenario::next_tx(s, player);
+        {
+            let c = test_scenario::take_shared<Config>(s);
+            let mut q = test_scenario::take_shared<MatchmakingQueueV3>(s);
+            let r = test_scenario::take_shared<Random>(s);
+            let nft = TestNFT { id: object::new(test_scenario::ctx(s)) };
+            let payment = coin::mint_for_testing<SUI>(ENTRY_FEE, test_scenario::ctx(s));
+
             matchmaking::join_queue_v3<TestNFT>(&c, &mut q, &nft, payment, &r, test_scenario::ctx(s));
 
             let TestNFT { id } = nft;
@@ -212,6 +231,14 @@ module battle_garden::matchmaking_tests {
             test_scenario::return_shared(q);
             test_scenario::return_shared(c);
         }
+    }
+
+    #[test]
+    #[expected_failure(abort_code = 1701, location = battle_garden::matchmaking)]
+    fun legacy_queue_entry_is_closed() {
+        let mut s = setup_v3(TARGET_50);
+        try_legacy_queue(&mut s, PLAYER_A);
+        test_scenario::end(s);
     }
 
     fun fifth_signature_for(player: address): vector<u8> {
@@ -243,7 +270,7 @@ module battle_garden::matchmaking_tests {
             let mut clk = clock::create_for_testing(test_scenario::ctx(s));
             clock::set_for_testing(&mut clk, ISSUED_AT_MS + 1_000);
 
-            matchmaking::join_queue_v3_with_fifth_move<TestNFT>(
+            matchmaking::internal_join_queue_v3_with_fifth_move<TestNFT>(
                 &c,
                 &fm,
                 &mut q,
@@ -301,13 +328,33 @@ module battle_garden::matchmaking_tests {
         assert!(battle::is_fifth_hybrid_candidate_for_testing(*vector::borrow(moves, 6)), 0);
     }
 
+    #[test]
+    #[expected_failure(abort_code = 1701, location = battle_garden::battle)]
+    fun ranked_bot_rejects_legacy_snapshot_input() {
+        let mut scenario = setup_v3(TARGET_50);
+        test_scenario::next_tx(&mut scenario, PLAYER_A);
+        let c = test_scenario::take_shared<Config>(&scenario);
+        let r = test_scenario::take_shared<Random>(&scenario);
+        let nft = TestNFT { id: object::new(test_scenario::ctx(&mut scenario)) };
+        // Simulate an object carried over from the pre-upgrade package.
+        let prior = battle_garden::fifth_move::restore_pending(true, 0, 32, 0, vector[1]);
+        battle::create_ranked_bot_battle_v2<TestNFT>(
+            &c, &nft, @0xB07, prior, &r, test_scenario::ctx(&mut scenario)
+        );
+        let TestNFT { id } = nft;
+        object::delete(id);
+        test_scenario::return_shared(r);
+        test_scenario::return_shared(c);
+        test_scenario::end(scenario);
+    }
+
     fun create_ranked_bot_standard(s: &mut test_scenario::Scenario, player: address) {
         test_scenario::next_tx(s, player);
         {
             let c = test_scenario::take_shared<Config>(s);
             let r = test_scenario::take_shared<Random>(s);
             let nft = TestNFT { id: object::new(test_scenario::ctx(s)) };
-            battle::create_ranked_bot_battle_v2_standard<TestNFT>(
+            battle::internal_create_ranked_bot_battle_v2_standard<TestNFT>(
                 &c,
                 &nft,
                 @0xB07,
@@ -330,7 +377,7 @@ module battle_garden::matchmaking_tests {
             let nft = TestNFT { id: object::new(test_scenario::ctx(s)) };
             let mut clk = clock::create_for_testing(test_scenario::ctx(s));
             clock::set_for_testing(&mut clk, ISSUED_AT_MS + 1_000);
-            battle::create_ranked_bot_battle_v2_with_fifth_move<TestNFT>(
+            battle::internal_create_ranked_bot_battle_v2_with_fifth_move<TestNFT>(
                 &c,
                 &fm,
                 &nft,
@@ -393,7 +440,7 @@ module battle_garden::matchmaking_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 102)]
+    #[expected_failure(abort_code = 102, location = battle_garden::matchmaking)]
     fun same_wallet_cannot_match_itself() {
         let mut s = setup();
         join_as(&mut s, PLAYER_A);
@@ -402,7 +449,7 @@ module battle_garden::matchmaking_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 101)]
+    #[expected_failure(abort_code = 101, location = battle_garden::matchmaking)]
     fun invalid_nft_does_not_join_queue() {
         let mut s = setup();
 
@@ -414,7 +461,7 @@ module battle_garden::matchmaking_tests {
             let nft = OtherNFT { id: object::new(test_scenario::ctx(&mut s)) };
             let payment = coin::mint_for_testing<SUI>(ENTRY_FEE, test_scenario::ctx(&mut s));
 
-            matchmaking::join_queue<OtherNFT>(&c, &mut q, &nft, payment, &r, test_scenario::ctx(&mut s));
+            matchmaking::internal_join_queue<OtherNFT>(&c, &mut q, &nft, payment, &r, test_scenario::ctx(&mut s));
             let OtherNFT { id } = nft;
             object::delete(id);
             test_scenario::return_shared(r);
@@ -467,7 +514,7 @@ module battle_garden::matchmaking_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 108)]
+    #[expected_failure(abort_code = 108, location = battle_garden::matchmaking)]
     fun matched_players_are_not_refundable_from_queue() {
         let mut s = setup();
 
@@ -560,7 +607,7 @@ module battle_garden::matchmaking_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 113)]
+    #[expected_failure(abort_code = 113, location = battle_garden::matchmaking)]
     fun v2_invalid_target_rejected() {
         let mut s = test_scenario::begin(ADMIN);
         test_scenario::next_tx(&mut s, ADMIN);
@@ -582,7 +629,7 @@ module battle_garden::matchmaking_tests {
             let r = test_scenario::take_shared<Random>(&s);
             battle::set_pvp_v2_p1_moves_for_testing(&mut b, vector[20]);
             battle::set_pvp_v2_p1_growth_for_testing(&mut b, 40);
-            battle::use_ability_id_pvp_v2(&mut b, 20, &r, test_scenario::ctx(&mut s));
+            battle::internal_use_ability_id_pvp_v2(&mut b, 20, &r, test_scenario::ctx(&mut s));
             assert!(battle::pvp_v2_is_finished(&b), 0);
             assert!(option::borrow(&battle::pvp_v2_winner(&b)) == &PLAYER_A, 0);
             assert!(battle::pvp_v2_vault_value(&b) == 0, 0);
@@ -604,7 +651,7 @@ module battle_garden::matchmaking_tests {
             let r = test_scenario::take_shared<Random>(&s);
             battle::set_pvp_v2_p1_moves_for_testing(&mut b, vector[20]);
             battle::set_pvp_v2_p1_growth_for_testing(&mut b, 65);
-            battle::use_ability_id_pvp_v2(&mut b, 20, &r, test_scenario::ctx(&mut s));
+            battle::internal_use_ability_id_pvp_v2(&mut b, 20, &r, test_scenario::ctx(&mut s));
             assert!(battle::pvp_v2_is_finished(&b), 0);
             assert!(option::borrow(&battle::pvp_v2_winner(&b)) == &PLAYER_A, 0);
             assert!(battle::pvp_v2_vault_value(&b) == 0, 0);
@@ -645,7 +692,7 @@ module battle_garden::matchmaking_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 102)]
+    #[expected_failure(abort_code = 102, location = battle_garden::matchmaking)]
     fun v2_self_match_blocked() {
         let mut s = setup_v2(TARGET_50);
         join_as_v2(&mut s, PLAYER_A);
@@ -654,7 +701,7 @@ module battle_garden::matchmaking_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 101)]
+    #[expected_failure(abort_code = 101, location = battle_garden::matchmaking)]
     fun v2_invalid_nft_rejected() {
         let mut s = setup_v2(TARGET_50);
 
@@ -666,7 +713,7 @@ module battle_garden::matchmaking_tests {
             let nft = OtherNFT { id: object::new(test_scenario::ctx(&mut s)) };
             let payment = coin::mint_for_testing<SUI>(ENTRY_FEE, test_scenario::ctx(&mut s));
 
-            matchmaking::join_queue_v2<OtherNFT>(&c, &mut q, &nft, payment, &r, test_scenario::ctx(&mut s));
+            matchmaking::internal_join_queue_v2<OtherNFT>(&c, &mut q, &nft, payment, &r, test_scenario::ctx(&mut s));
             let OtherNFT { id } = nft;
             object::delete(id);
             test_scenario::return_shared(r);
@@ -867,7 +914,7 @@ module battle_garden::matchmaking_tests {
             battle::set_pvp_v3_turn_for_testing(&mut b, 0);
             battle::set_pvp_v3_p1_moves_for_testing(&mut b, vector[20]);
             battle::set_pvp_v3_p1_growth_for_testing(&mut b, 40);
-            battle::use_ability_id_pvp_v3(&mut b, 20, &r, test_scenario::ctx(&mut s));
+            battle::internal_use_ability_id_pvp_v3(&mut b, 20, &r, test_scenario::ctx(&mut s));
             assert!(battle::pvp_v3_is_finished(&b), 0);
             assert!(option::borrow(&battle::pvp_v3_winner(&b)) == &PLAYER_A, 0);
             assert!(battle::pvp_v3_vault_value(&b) == 0, 0);
@@ -968,7 +1015,7 @@ module battle_garden::matchmaking_tests {
         {
             let mut b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
             let r = test_scenario::take_shared<Random>(&s);
-            battle::use_ability_id_pvp_v3_with_fifth_move(
+            battle::internal_use_ability_id_pvp_v3_with_fifth_move(
                 &mut b,
                 34,
                 20,
@@ -986,7 +1033,7 @@ module battle_garden::matchmaking_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 133)]
+    #[expected_failure(abort_code = 133, location = battle_garden::battle)]
     fun v3_entitled_player_must_lock_draft_before_normal_move() {
         let mut s = setup_v3(TARGET_50);
         join_as_v3_with_fifth(&mut s, PLAYER_A);
@@ -1002,7 +1049,7 @@ module battle_garden::matchmaking_tests {
             let mut b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
             let r = test_scenario::take_shared<Random>(&s);
             let move_id = *vector::borrow(battle::pvp_v3_p1_moves(&b), 0);
-            battle::use_ability_id_pvp_v3(&mut b, move_id, &r, test_scenario::ctx(&mut s));
+            battle::internal_use_ability_id_pvp_v3(&mut b, move_id, &r, test_scenario::ctx(&mut s));
             test_scenario::return_shared(r);
             test_scenario::return_shared(b);
         };
@@ -1010,7 +1057,7 @@ module battle_garden::matchmaking_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 135)]
+    #[expected_failure(abort_code = 135, location = battle_garden::battle)]
     fun v3_player_cannot_repeat_the_same_move_consecutively() {
         let mut s = setup_v3(TARGET_50);
         join_as_v3(&mut s, PLAYER_A);
@@ -1028,7 +1075,7 @@ module battle_garden::matchmaking_tests {
         {
             let mut b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
             let r = test_scenario::take_shared<Random>(&s);
-            battle::use_ability_id_pvp_v3(&mut b, 20, &r, test_scenario::ctx(&mut s));
+            battle::internal_use_ability_id_pvp_v3(&mut b, 20, &r, test_scenario::ctx(&mut s));
             test_scenario::return_shared(r);
             test_scenario::return_shared(b);
         };
@@ -1038,7 +1085,7 @@ module battle_garden::matchmaking_tests {
             let mut b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
             let r = test_scenario::take_shared<Random>(&s);
             let move_id = *vector::borrow(battle::pvp_v3_p2_moves(&b), 0);
-            battle::use_ability_id_pvp_v3(&mut b, move_id, &r, test_scenario::ctx(&mut s));
+            battle::internal_use_ability_id_pvp_v3(&mut b, move_id, &r, test_scenario::ctx(&mut s));
             test_scenario::return_shared(r);
             test_scenario::return_shared(b);
         };
@@ -1047,7 +1094,7 @@ module battle_garden::matchmaking_tests {
         {
             let mut b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
             let r = test_scenario::take_shared<Random>(&s);
-            battle::use_ability_id_pvp_v3(&mut b, 20, &r, test_scenario::ctx(&mut s));
+            battle::internal_use_ability_id_pvp_v3(&mut b, 20, &r, test_scenario::ctx(&mut s));
             test_scenario::return_shared(r);
             test_scenario::return_shared(b);
         };
@@ -1083,7 +1130,7 @@ module battle_garden::matchmaking_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 102)]
+    #[expected_failure(abort_code = 102, location = battle_garden::matchmaking)]
     fun v3_reused_attestation_does_not_bypass_same_wallet_match_restriction() {
         let mut s = setup_v3(TARGET_50);
         join_as_v3_with_fifth(&mut s, PLAYER_A);
@@ -1092,7 +1139,7 @@ module battle_garden::matchmaking_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 104)]
+    #[expected_failure(abort_code = 104, location = battle_garden::matchmaking)]
     fun v3_entry_fee_change_rejects_second_player_and_preserves_first_deposit() {
         let mut s = setup_v3(TARGET_50);
         join_as_v3(&mut s, PLAYER_A);
@@ -1163,7 +1210,7 @@ module battle_garden::matchmaking_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 116)]
+    #[expected_failure(abort_code = 116, location = battle_garden::fifth_move)]
     fun ranked_bot_v2_invalid_proof_cannot_create_five_move_battle() {
         let mut s = setup_v3(TARGET_50);
         test_scenario::next_tx(&mut s, PLAYER_A);
@@ -1176,7 +1223,7 @@ module battle_garden::matchmaking_tests {
             let mut sig = valid_signature();
             *vector::borrow_mut(&mut sig, 0) = 0;
             clock::set_for_testing(&mut clk, ISSUED_AT_MS + 1_000);
-            battle::create_ranked_bot_battle_v2_with_fifth_move<TestNFT>(
+            battle::internal_create_ranked_bot_battle_v2_with_fifth_move<TestNFT>(
                 &c,
                 &fm,
                 &nft,

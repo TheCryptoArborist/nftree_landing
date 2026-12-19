@@ -35,7 +35,7 @@ module battle_garden::tree_lock_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 133)]
+    #[expected_failure(abort_code = 133, location = battle_garden::tree_lock)]
     fun amount_below_one_million_is_rejected() {
         let mut s = test_scenario::begin(PLAYER);
         let clk = clock::create_for_testing(test_scenario::ctx(&mut s));
@@ -45,7 +45,7 @@ module battle_garden::tree_lock_tests {
     }
 
     #[test]
-    #[expected_failure(abort_code = 134)]
+    #[expected_failure(abort_code = 134, location = battle_garden::tree_lock)]
     fun early_unlock_is_rejected() {
         let mut s = test_scenario::begin(PLAYER);
         let mut clk = clock::create_for_testing(test_scenario::ctx(&mut s));

@@ -1,0 +1,81 @@
+// Only synthetic wallets, objects and receipts. Never load the browser client.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+const env=process.env;
+if (env.NETLIFY!=='true'||env.CONTEXT!=='production'||env.BRANCH!=='main'||
+    env.SITE_ID!=='4d62f7a3-d5c0-4808-a01e-d00b6e232d88'||env.URL?.replace(/\/$/,'')!=='https://nftree.net')
+  throw Error('Only run on the NFTree.net production builder');
+const assets=new URL('../public/battle/assets/',import.meta.url);
+let moduleName;
+for(const file of ['index-tree-lock-v16.js','garden-bot-same-origin-preview.js','pvp-mobile-preview.js']){
+  const js=readFileSync(new URL(file,assets),'utf8');
+  execFileSync(process.execPath,['--input-type=module','--check'],{input:js,stdio:['pipe','ignore','ignore']});
+  const name=js.match(/^import .* from "\.\/(end-actions-[a-f0-9]+\.mjs)"/)?.[1];
+  assert.ok(name);
+  moduleName??=name;
+  assert.equal(name,moduleName);
+  for(const marker of ['if(I===null)return;','submit:rc','terminalAction("timeout")','terminalAction("forfeit")','terminalAction("admin",winner)','fetch.bind(globalThis)']) assert.ok(js.includes(marker));
+}
+const url=new URL(moduleName,assets);
+assert.equal(moduleName,'end-actions-'+createHash('sha256').update(readFileSync(url)).digest('hex').slice(0,12)+'.mjs');
+const {endBattle}=await import(url);
+const digest='A'.repeat(43);
+const receipt={digest,effects:{status:'SUCCESS'}};
+function fixture(version='bot-v2',winner='second'){
+  const battle={battleId:'fictional',battleVersion:version,player1:'first',player2:'second',turn:1,lastMoveMs:1000};
+  const final={...battle,winner,finished:true,lastTransactionDigest:digest};
+  const ctx={battle,final,wallet:{},account:{address:'first'},config:{PACKAGE_ID:'fake',MODULE:'game',CONFIG_ID:'config',CHAIN:'mock'},
+    requests:0,updates:0,current:()=>true,epoch:()=>86401000,wait:()=>{},
+    read:()=>ctx.requests?final:battle,receipt:()=>receipt,
+    Transaction:class {
+      object(id){return id}
+      pure={address:a=>a};
+      moveCall(call){ctx.call=call}
+      setSender(a){ctx.sender=a}
+      toJSON(){return '{}'}
+    },
+    submit:async(w,o)=>{ctx.requests++;await o.transaction.toJSON();return {digest}},
+    apply:(state,d)=>{assert.equal(state,final);assert.equal(d,digest);ctx.updates++}};
+  return ctx;
+}
+for(const [version,suffix] of Object.entries({legacy:'','bot-v2':'_ranked_bot_v2','pvp-v2':'_pvp_v2','pvp-v3':'_pvp_v3'})){
+  for(const [kind,method,winner,assign] of [['forfeit','surrender','second'],['timeout','claim_timeout_win','first'],['admin','admin_force_close',null],['admin','admin_force_close','second',true]]){
+    if(assign&&version==='bot-v2')continue;
+    const c=fixture(version,winner);
+    await endBattle(kind,assign?winner:undefined,c);
+    assert.equal(c.call.target,'fake::game::'+method+suffix+(assign?'_with_winner':''));
+    assert.deepEqual(c.call.arguments,['fictional',...(kind==='admin'?['config']:[]),...(assign?[winner]:[])]);
+    assert.deepEqual([c.requests,c.updates,c.sender],[1,1,'first']);
+  }
+}
+for(const [kind,change,error,count=0,winner] of [
+ ['timeout',c=>c.epoch=()=>600999,/not reached/],
+ ['timeout',c=>c.epoch=()=>NaN,/Unable to verify/],
+ ['timeout',c=>Object.assign(c.battle,{battleVersion:'pvp-v2',turn:0}),/your turn/],
+ ['admin',()=>{},/winner/,0,'second'],
+ ['forfeit',c=>c.battle.finished=true,/ended/],
+ ['forfeit',c=>c.account.address='other',/playing/],
+ ['forfeit',c=>c.read=()=>null,/verify/],
+ ['forfeit',c=>c.submit=()=>{c.requests++;throw {code:4001}},/cancelled/,1],
+ ['forfeit',c=>c.submit=()=>{c.requests++;throw Error('Failed to fetch')},/unconfirmed/,1],
+ ['forfeit',c=>c.receipt=()=>null,/unconfirmed/,1],
+ ['forfeit',c=>c.receipt=()=>({...receipt,digest:'other'}),/unconfirmed/,1],
+ ['forfeit',c=>c.receipt=()=>({digest,effects:{status:'FAILURE'}}),/rejected/,1],
+ ['forfeit',c=>c.final.winner='first',/unconfirmed/,1],
+ ['forfeit',c=>c.final.finished=false,/unconfirmed/,1],
+ ['forfeit',c=>c.final.lastTransactionDigest='other',/unconfirmed/,1]
+]){
+  const c=fixture();change(c);
+  await assert.rejects(endBattle(kind,winner,c),error);
+  assert.deepEqual([c.requests,c.updates],[count,0]);
+}
+const c=fixture();
+let reads=0;
+c.receipt=()=>++reads===3?receipt:null;
+const pending=endBattle('forfeit',undefined,c);
+await assert.rejects(endBattle('admin',undefined,c),/awaiting confirmation/);
+await pending;
+assert.deepEqual([reads,c.requests,c.updates],[3,1,1]);
+console.log('Garden Battles terminal actions passed synthetic production checks.');

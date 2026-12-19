@@ -24,3 +24,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   await verifyGardenBattlesRelease();
   console.log('Garden Battles release verified: approved reroll package and treasury payment guard.');
 }
+
+if (process.env.NETLIFY === 'true' && process.env.CONTEXT === 'production' &&
+    process.env.SITE_ID === '4d62f7a3-d5c0-4808-a01e-d00b6e232d88') {
+  await import('./check-garden-end-actions.mjs');
+}

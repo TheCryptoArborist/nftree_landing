@@ -301,3 +301,104 @@ const rejectedMethod=await backupModule.default(new Request('https://nftree.net/
 assert.equal(rejectedMethod.status,405);
 assert.equal(rejectedMethod.headers.get('cache-control'),'no-store');
 console.log('Queue timeout, failover, cancellation, stale state and terminal match checks passed.');
+
+// Synthetic PvP events only. No wallet, HTTP, queue access or Telegram client.
+{
+  const {DatabaseSync}=await import('node:sqlite');
+  const {updateType,candidate,makePoller,confirm,poster}=await import('./pvp-announcements.mjs');
+  const db=new DatabaseSync(':memory:');
+  let time=1800000000000;
+  const addr=n=>'0x'+n.repeat(64);
+  const p=addr('a'),q=addr('b'),id=addr('c'),queueId=addr('d');
+  const queues=[{queueId,targetGrowth:50}];
+  const routes=[{chatId:'-1001',messageThreadId:115319,label:'topic'},{chatId:'-1002',label:'channel'}];
+  const node=(changes={})=>({timestamp:new Date(time).toISOString(),transaction:{digest:'A'.repeat(43),effects:{status:'SUCCESS'}},
+    contents:{type:{repr:updateType},json:{battle_id:id,player1:p,player2:q,player1_growth:'0',player2_growth:'0',
+    target_growth:'50',winner:null,...changes}}});
+  const parse=n=>candidate(n,queues,time-900000,time);
+  const start=node();
+  assert.equal(parse(start).phase,'accepted');
+  for(const changes of [{winner:addr('f')},{player2:p},{player2_growth:1},{winner:{vec:[q,p]}},{target_growth:75},{player1:'<script>'}]){
+    assert.equal(parse(node(changes)),undefined);
+  }
+  assert.equal(parse({...start,transaction:{effects:{status:'FAILURE'}}}),undefined);
+  assert.equal(parse({...start,timestamp:new Date(time-121000).toISOString()}),undefined);
+  assert.equal(parse({...start,contents:{...start.contents,type:{repr:'RankedBotBattleV2Update'}}}),undefined);
+  const tx=(fn='join_queue_v3_with_fifth_move')=>({kind:{programmableTransaction:{
+    inputs:[{kind:'SHARED',objectId:queueId}],commands:[{moveCall:{module:'matchmaking',function:fn,arguments:[{kind:'INPUT',input:0}]}}]}}});
+  let fields={player1:p,player2:q,target_growth:50,winner_payout:'5000000000',winner:null,finished:false};
+  const getObject=async()=>({data:{objectId:id,type:'package::battle::PvpBattleV3',content:{fields}}});
+  for(const fn of ['cancel_queue_v3','reroll','play_move_v3']){
+    assert.equal(await confirm(parse(start),queues,async()=>tx(fn),getObject),undefined);
+  }
+  const resolve=async a=>a===q?'champion.sui':'<b>spoof</b>';
+  const accepted=await confirm(parse(start),queues,async()=>tx('join_queue_v3_from_kiosk'),getObject);
+  const card=await poster(accepted,resolve);
+  assert.ok(card.text.includes('5 SUI')&&!card.text.includes('spoof'));
+  const sent=[];
+  let nodes=[],reject=true;
+  const opts={db,queues,routes,resolve,getObject,now:()=>time,getTx:async()=>tx(),
+    page:async()=>({nodes,pageInfo:{hasPreviousPage:false}}),
+    send:async msg=>{
+      sent.push(msg);
+      if(reject&&msg.label==='channel'){reject=false;throw Object.assign(Error('synthetic refusal'),{retry:60})}
+      return {messageId:String(sent.length)};
+    }};
+  const poll=makePoller(opts);
+  await poll();
+  assert.equal(sent.length,0);
+  nodes=[start,start];
+  await Promise.all([poll(),poll()]);
+  assert.deepEqual(sent.map(m=>m.messageThreadId),[115319,undefined]);
+  await poll();
+  assert.equal(sent.length,2);
+  time+=61000;
+  await makePoller(opts)();
+  assert.deepEqual(sent.map(m=>m.label),['topic','channel','channel']);
+  // A forfeit can leave the confirmed winner behind on Growth.
+  const end=node({winner:{vec:[q]},player1_growth:'27',player2_growth:'11'});
+  nodes.push(end);
+  await poll();
+  assert.equal(sent.length,3);
+  fields={...fields,winner:q,finished:true,p1_growth:27,p2_growth:11};
+  await poll();
+  await makePoller(opts)();
+  assert.equal(sent.length,5);
+  assert.ok(sent[3].text.includes('champion.sui wins 5 SUI')&&sent[3].text.includes('27')&&sent[3].text.includes('11'));
+  assert.deepEqual(sent.slice(3).map(m=>m.label),['topic','channel']);
+  assert.equal(await confirm(parse(start),queues,opts.getTx,getObject),undefined);
+  for(const [i,msg] of sent.entries()){
+    const file='arena/'+(i<3?'accepted':'victory')+'.jpg';
+    assert.equal(msg.photo,'https://nftree.net/battle/assets/'+file);
+    assert.equal(readFileSync(new URL(file,assets)).readUInt16BE(0),0xffd8);
+    assert.ok(msg.text.endsWith('https://nftree.net/battle/'));
+    assert.deepEqual(msg.replyMarkup.inline_keyboard[0].map(b=>b.url),['https://nftree.net/battle/pvp','https://nftree.net/battle/']);
+  }
+  const {rerollPackage,treeType}=await import('./pvp-announcements.mjs');
+  const turn=(wallet,digest)=>({...node({p1_reroll_used:true,p2_reroll_used:wallet===q,player1_growth:17,
+    player1_moves:['PRIVATE_HAND']}),sender:{address:wallet},transaction:{digest,effects:{status:'SUCCESS'}}});
+  const paid=(sender,overrides={})=>({sender,kind:{programmableTransaction:{
+    inputs:[{kind:'SHARED',objectId:id}],commands:[{moveCall:{package:rerollPackage,module:'battle',
+      function:'reroll_pvp_v3_moves',typeArguments:[treeType],arguments:[{kind:'INPUT',input:0}],...overrides}}]}}});
+  const first=turn(p,'B'.repeat(43)),second=turn(q,'C'.repeat(43));
+  for(const change of [{package:addr('0')},{typeArguments:['0x2::sui::SUI']},{function:'reroll_ranked_bot_v2_moves_free'},
+    {function:'play_move_v3'},{arguments:[]}]){
+    assert.equal(await confirm(parse(first),queues,async()=>paid(p,change),getObject),undefined);
+  }
+  assert.equal(await confirm(parse(first),queues,async()=>paid(q),getObject),undefined);
+  nodes=[first,first,second];
+  const rolls={...opts,getTx:async digest=>paid(digest.startsWith('B')?p:q)};
+  await makePoller(rolls)();
+  await makePoller(rolls)();
+  assert.equal(sent.length,9);
+  assert.deepEqual(sent.slice(5).map(m=>m.label),['topic','channel','topic','channel']);
+  assert.ok(sent[7].text.includes('champion.sui used TREE'));
+  for(const msg of sent.slice(5)){
+    assert.equal(msg.photo,'https://nftree.net/battle/assets/arena/reroll.jpg');
+    assert.equal(readFileSync(new URL('arena/reroll.jpg',assets)).readUInt16BE(0),0xffd8);
+    assert.ok(!msg.text.includes('PRIVATE_HAND')&&msg.text.endsWith('https://nftree.net/battle/'));
+    assert.equal(msg.replyMarkup.inline_keyboard[0][1].text,'🌱 Free Practice');
+  }
+  db.close();
+  console.log('PvP announcement fixtures passed without sending messages.');
+}

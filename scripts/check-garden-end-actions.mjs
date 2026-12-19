@@ -246,3 +246,58 @@ assert.equal(await copyPoster(undefined,MockPosterItem,pngFixture),'unsupported'
 assert.equal(await copyPoster({write:async()=>{throw Error('Permission denied')}},MockPosterItem,pngFixture),'blocked');
 assert.equal(await copyPoster({write:async()=>{}},class extends MockPosterItem{static supports(){return false}},pngFixture),'unsupported');
 console.log('Poster copy and browser permission fallback checks passed.');
+
+// Official NFTree.net builder only. Queue reads below use synthetic objects.
+const {verifyQuickQueue,acceptSnapshot}=await import(new URL('pvp-lobby.mjs',assets));
+const snapshotFixture={...sample(slot),version:'1150959981'};
+const expectedSnapshot={...live,version:snapshotFixture.version};
+const readTrace=[];
+const primaryDown=async()=>{readTrace.push('primary');throw Error('offline')};
+const backupUp=async id=>{assert.equal(id,quick);readTrace.push('backup');return snapshotFixture};
+const readOptions={queueId:quick,read:primaryDown,backup:backupUp,onRetry:()=>readTrace.push('retry')};
+assert.deepEqual(await verifyQuickQueue(readOptions),expectedSnapshot);
+assert.deepEqual(readTrace,['primary','retry','backup']);
+readTrace.length=0;
+assert.deepEqual(await verifyQuickQueue({...readOptions,read:async()=>snapshotFixture}),expectedSnapshot);
+assert.deepEqual(readTrace,[]);
+let stalledAborted=false;
+const stalledRead=(_,signal)=>new Promise(()=>signal.addEventListener('abort',()=>{stalledAborted=true}));
+assert.deepEqual(await verifyQuickQueue({...readOptions,read:stalledRead,timeout:10}),expectedSnapshot);
+assert.ok(stalledAborted);
+assert.deepEqual(readTrace,['retry','backup']);
+readTrace.length=0;
+await assert.rejects(verifyQuickQueue({...readOptions,backup:primaryDown}));
+assert.deepEqual(readTrace,['primary','retry','primary','primary']);
+readTrace.length=0;
+let firstAttempt=true;
+assert.deepEqual(await verifyQuickQueue({...readOptions,read:async()=>{
+ if(firstAttempt){firstAttempt=false;return null}
+ return snapshotFixture;
+},backup:primaryDown}),expectedSnapshot);
+assert.deepEqual(readTrace,['retry','primary']);
+readTrace.length=0;
+for(const invalidSnapshot of [{version:'bad'},{objectId:'other'},{previousTransaction:null},
+ sample(slot,75),sample({...slot,entry_fee_snapshot:1}),sample([slot,slot])]){
+ await assert.rejects(verifyQuickQueue({...readOptions,read:async()=>({...snapshotFixture,...invalidSnapshot})}));
+}
+assert.deepEqual(readTrace,[]);
+const stopRead=new AbortController();
+const interruptedRead=verifyQuickQueue({...readOptions,read:stalledRead,signal:stopRead.signal});
+stopRead.abort();
+await assert.rejects(interruptedRead);
+assert.deepEqual(readTrace,[]);
+assert.throws(()=>acceptSnapshot(expectedSnapshot,{...expectedSnapshot,version:'999999999'}));
+assert.throws(()=>acceptSnapshot(expectedSnapshot,{...expectedSnapshot,player:null}));
+assert.equal(acceptSnapshot(expectedSnapshot,expectedSnapshot),expectedSnapshot);
+assert.equal(acceptSnapshot(expectedSnapshot,{...expectedSnapshot,player:null,version:'1150959982'}).player,null);
+for(const clientName of ['index-tree-lock-v16.js','garden-bot-same-origin-preview.js','pvp-mobile-preview.js']){
+ const builtClient=readFileSync(new URL(clientName,assets),'utf8');
+ assert.ok(builtClient.includes('St&&!Ye&&!K?a.jsx("p",{className:"gp-previous-result"'));
+ assert.ok(builtClient.includes('Previous PvP match · Finished"}):a.jsx(kY,'));
+ assert.ok(builtClient.includes('liveStatus:A1,statusTone:P1'));
+}
+const backupModule=await import('../netlify/functions/garden-quick-queue.mjs');
+const rejectedMethod=await backupModule.default(new Request('https://nftree.net/.netlify/functions/garden-quick-queue',{method:'POST'}));
+assert.equal(rejectedMethod.status,405);
+assert.equal(rejectedMethod.headers.get('cache-control'),'no-store');
+console.log('Queue timeout, failover, cancellation, stale state and terminal match checks passed.');

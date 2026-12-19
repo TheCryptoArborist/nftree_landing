@@ -79,38 +79,100 @@ async function imageCard(){
  if(!response.ok||!response.headers.get('content-type')?.startsWith('image/jpeg'))throw Error('Missing poster');
  return new File([await response.blob()],'Garden-Battles-PvP.jpg',{type:'image/jpeg'});
 }
+async function readBackup(queueId,signal){
+ const response=await fetch('/.netlify/functions/garden-quick-queue',{signal,cache:'no-store',credentials:'omit'});
+ if(!response.ok)throw Error('Backup unavailable');
+ return response.json();
+}
+async function timedQueueRead(reader,queueId,signal,timeout){
+ const controller=new AbortController();
+ const abort=()=>controller.abort();
+ signal.addEventListener('abort',abort,{once:true});
+ const timer=setTimeout(abort,timeout);
+ try{
+  return await Promise.race([reader(queueId,controller.signal),new Promise((_,reject)=>{
+   controller.signal.addEventListener('abort',()=>reject(Error('Queue read interrupted')),{once:true});
+  })]);
+ }finally{
+  clearTimeout(timer);
+  signal.removeEventListener('abort',abort);
+ }
+}
+// Retry transport failures only. A contradictory object or price must stop entry.
+export async function verifyQuickQueue({queueId,read,backup=readBackup,onRetry=()=>{},signal=new AbortController().signal,timeout=5200}){
+ for(const [index,reader] of [read,backup,read].entries()){
+  if(signal.aborted)throw Error('Cancelled');
+  let data;
+  try{
+   data=await timedQueueRead(reader,queueId,signal,timeout);
+   if(!data)throw Error('Missing response');
+  }catch(error){
+   if(signal.aborted||index===2)throw error;
+   if(index===0)onRetry();
+   continue;
+  }
+  if(signal.aborted||!/^\d+$/.test(data.version))throw Error('Unverified queue version');
+  return {...parseQueue(data,queueId),version:String(data.version)};
+ }
+}
+export function acceptSnapshot(last,next){
+ if(last&&(BigInt(next.version)<BigInt(last.version)||
+   (next.version===last.version&&(next.id!==last.id||next.player!==last.player))))
+  throw Error('Outdated queue response');
+ return next;
+}
 export function createLobby({React,read,queue,Wallet,useBattle,nightly,phantom}){
  const {createElement:h,useState,useRef,useEffect}=React;
  const btn=(label,onClick,disabled=false,cls='')=>h('button',{type:'button',onClick,disabled,className:cls},label);
- async function inspect(){
+ async function inspect(onRetry,signal){
   const q=queue(50);
   if(!q.queueId||q.queueType!=='v3')throw Error('Quick Match unavailable');
-  let t;
-  try{
-   const data=await Promise.race([read(q.queueId),new Promise((_,reject)=>{t=setTimeout(()=>reject(Error('Read timeout')),9000)})]);
-   return parseQueue(data,q.queueId);
-  } finally {clearTimeout(t)}
+  return verifyQuickQueue({queueId:q.queueId,read,onRetry,signal});
  }
  function useLive(){
-  const [snap,set]=useState({}),ref=useRef(0);
+  const [snap,set]=useState({}),active=useRef(null),latest=useRef(null);
   async function update(){
-   const ticket=++ref.current;
-   try{const q=await inspect();if(ticket===ref.current)set({q,at:Date.now()});return q}
-   catch{if(ticket===ref.current)set({error:true});return null}
+   if(document.hidden)return null;
+   active.current?.abort();
+   const request=new AbortController();
+   active.current=request;
+   const {signal}=request;
+   set(prev=>({...prev,checking:true}));
+   try{
+    const next=await inspect(()=>set({retrying:true,checking:true}),signal);
+    if(signal.aborted)return null;
+    const q=acceptSnapshot(latest.current,next);
+    latest.current=q;
+    set({q,at:Date.now()});
+    return q;
+   }catch{
+    if(!signal.aborted)set({error:true});
+    return null;
+   }finally{if(active.current===request)active.current=null}
   }
   useEffect(()=>{
-   function refresh(){if(document.hidden){ref.current++;set({})}else update()}
-   refresh(); const timer=setInterval(refresh,delay);
+   function refresh(){
+    if(document.hidden){active.current?.abort();set({})}
+    else if(!active.current)update();
+   }
+   refresh();
+   const timer=setInterval(refresh,delay);
    document.addEventListener('visibilitychange',refresh);
-   return ()=>{ref.current++;clearInterval(timer);document.removeEventListener('visibilitychange',refresh)};
+   window.addEventListener('online',refresh);
+   return ()=>{
+    active.current?.abort();
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange',refresh);
+    window.removeEventListener('online',refresh);
+   };
   },[]);
   return {...snap,update};
  }
  function Badge(){
-  const {q,error}=useLive(),{address}=useBattle();
+  const {q,error,retrying}=useLive(),{address}=useBattle();
   const status=state(q,null,address);
   return h('span',{className:'gp-badge gp-'+status,'aria-live':'polite'},
-   error?'Queue status unavailable':q?({mine:'You are queued',waiting:'● Challenger waiting',open:'Queue open'})[status]:'Checking queue…');
+   retrying?'Reconnecting to arena…':error?'Queue status unavailable':q?({mine:'You are queued',waiting:'● Challenger waiting',open:'Queue open'})[status]:'Checking queue…');
  }
  function WalletChoices({id}){
   const [pref,set]=useState(()=>{try{return localStorage.getItem(optKey)}catch{return null}});
@@ -192,7 +254,7 @@ export function createLobby({React,read,queue,Wallet,useBattle,nightly,phantom})
      copyState!=='copying'&&h('p',null,(withArt?'Or use Share with poster and select X. ':'')+'Can’t paste? Save the poster and use the photo icon in X.'))));
  }
  function Lobby({queued=false,blocked,busy,join,recover,recovering,guide,benefits,refundPending}){
-  const {q,error,update,at}=useLive();
+  const {q,error,update,at,checking,retrying}=useLive();
   const {address,pvpQueueState}=useBattle(),account=useRef(null),review=useRef(null),locked=useRef(false);
   const [notice,tell]=useState(''),[pending,setPending]=useState(false);
   account.current=address;
@@ -202,12 +264,12 @@ export function createLobby({React,read,queue,Wallet,useBattle,nightly,phantom})
   useEffect(()=>{account.current=address;return ()=>{account.current=null}},[address]);
   if(queued){
    if(refundPending||(pvpQueueState?.queueId&&pvpQueueState.queueId!==queue(50).queueId))return null;
-   if(mode!=='mine')return h('p',{className:'gp-verify'},error?'Queue unavailable. Sharing paused.':'Sharing requires a confirmed 50 Growth queue entry.');
+   if(mode!=='mine')return h('p',{className:'gp-verify'},retrying?'Reconnecting to arena…':error?'Queue unavailable. Sharing paused.':'Sharing requires a confirmed 50 Growth queue entry.');
    return h(Sharing,{key:q.id,q,address,update});
   }
-  const label={unknown:error?'Could not verify the queue':'Checking the queue…',expired:'This invitation has ended',mine:'You’re already waiting',open:'Arena open',waiting:'Challenger waiting'}[mode];
-  const info={unknown:'Check again before joining.',expired:'A player joined, the challenger left or this link is invalid. You have not been charged.',mine:'Refresh your queue to see share and refund options.',open:'Join the queue, then invite an opponent.',waiting:'A player has entered the 50 Growth queue. The first eligible player to join gets the match.'}[mode];
-  const allowed=!busy&&!pending&&!blocked&&['waiting','open'].includes(mode);
+  const label={unknown:retrying?'Reconnecting to arena…':error?'Queue temporarily unavailable':'Checking the queue…',expired:'This invitation has ended',mine:'You’re already waiting',open:'Arena open',waiting:'Challenger waiting'}[mode];
+  const info={unknown:error?'Entry paused. Retry now or wait for the next automatic check.': 'Checking the live queue before enabling paid entry.',expired:'A player joined, the challenger left or this link is invalid. You have not been charged.',mine:'Refresh your queue to see share and refund options.',open:'Join the queue, then invite an opponent.',waiting:'A player has entered the 50 Growth queue. The first eligible player to join gets the match.'}[mode];
+  const allowed=!checking&&!recovering&&!busy&&!pending&&!blocked&&['waiting','open'].includes(mode);
   async function approve(){
    if(!allowed||locked.current||!address)return;
    locked.current=true;setPending(true);review.current.close();
@@ -243,13 +305,13 @@ export function createLobby({React,read,queue,Wallet,useBattle,nightly,phantom})
     mode==='expired'?h('a',{className:'gp-primary',href:base},'View current queue'):
     !address?h('details',{className:'gp-connect',open:id!==null},
       h('summary',{className:'gp-primary'},'Connect to play · 3 SUI'),h('a',{className:'gp-free',href:practice},'Try Free Practice without a wallet →'),h(WalletChoices,{id})):
-    mode!=='mine'&&btn(busy||pending?'Checking entry…':mode==='waiting'?'Review challenge · 3 SUI':'Enter arena · 3 SUI',()=>review.current.showModal(),!allowed,'gp-primary'),
+    mode!=='mine'&&btn(mode==='unknown'?(error?'Entry paused':'Verifying queue…'):busy||pending?'Checking entry…':mode==='waiting'?'Review challenge · 3 SUI':'Enter arena · 3 SUI',()=>review.current.showModal(),!allowed,'gp-primary'),
     h('div',{role:'status'},notice),
     h('p',{className:'gp-rules'},'NFTree required · 3 SUI per player + gas · 1 SUI of the pot funds TREE buybacks.')),
    h('a',{className:'gp-free',href:practice},'Want to try it free first? ',h('b',null,'Play Free Practice →')),
    h('div',{className:'gp-tools'},btn('Card guide',guide),btn('TREE benefits',benefits),
     address&&btn(recovering?'Checking…':'Check my queue',recover,recovering||pending||busy),
-    btn('Refresh',()=>update(),pending||busy),at&&h('small',null,'Checked '+new Date(at).toLocaleTimeString())),
+    btn(checking?'Checking…':error?'Retry now':'Refresh',()=>update(),checking||pending||busy),at&&h('small',null,'Checked '+new Date(at).toLocaleTimeString())),
    h('dialog',{ref:review,'aria-label':'Review PvP payment'},
      h('h2',null,'Review entry · 3 SUI'),
      h('p',null,'The wallet will request 3 SUI plus gas. The winner receives 5 SUI. The remaining 1 SUI funds TREE buybacks.'),

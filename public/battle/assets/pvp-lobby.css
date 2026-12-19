@@ -99,3 +99,4 @@
 .gp-x-help [role=status]{color:#a9ff95;font-weight:700}
 .gp-x-help p:last-child{font-size:13px;margin-bottom:0}
 @media(max-width:420px){.gp-x-help .gp-buttons{grid-template-columns:1fr}}
+.gb-battle-hud .gp-previous-result{margin:12px auto;padding:10px;text-align:center;color:#b5cec8;font:700 16px/1.4 system-ui}

@@ -95,3 +95,7 @@
 .gp-connect summary:after{content:" ▾";padding-left:8px}
 .gp-connect[open] summary:after{content:" ▴"}
 .gp-lobby :focus-visible,.gp-sharing :focus-visible{outline:3px solid #ffdc52;outline-offset:3px}
+.gp-sharing dialog.gp-x-help{width:min(92vw,430px);padding:20px;box-shadow:0 12px 50px #0009}
+.gp-x-help [role=status]{color:#a9ff95;font-weight:700}
+.gp-x-help p:last-child{font-size:13px;margin-bottom:0}
+@media(max-width:420px){.gp-x-help .gp-buttons{grid-template-columns:1fr}}

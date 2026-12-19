@@ -54,6 +54,26 @@ export function shareLinks(id){
  ]};
 }
 const poster='/battle/assets/arena/challenge.jpg';
+// Clipboard image support is widest for PNG. Keep the smaller JPEG for downloads.
+async function posterPng(){
+ const image=new Image();
+ image.src=poster;
+ await image.decode();
+ const canvas=document.createElement('canvas');
+ canvas.width=image.naturalWidth;
+ canvas.height=image.naturalHeight;
+ canvas.getContext('2d').drawImage(image,0,0);
+ return new Promise((resolve,reject)=>canvas.toBlob(
+  blob=>blob?.type==='image/png'?resolve(blob):reject(Error('Poster unavailable')),'image/png'));
+}
+export async function copyPoster(clipboard,Item,encode=posterPng){
+ if(!clipboard?.write||!Item||Item.supports?.('image/png')===false)return 'unsupported';
+ try{
+  // Start the write in the click handler, before awaiting image decoding (Safari).
+  await clipboard.write([new Item({'image/png':encode()})]);
+  return 'copied';
+ }catch{return 'blocked'}
+}
 async function imageCard(){
  const response=await fetch(poster);
  if(!response.ok||!response.headers.get('content-type')?.startsWith('image/jpeg'))throw Error('Missing poster');
@@ -114,7 +134,15 @@ export function createLobby({React,read,queue,Wallet,useBattle,nightly,phantom})
  }
  function Sharing({q,address,update}){
   const dialog=useRef(null),[message,tell]=useState(''),[file,save]=useState(null);
+  const prompt=useRef(null),[copyState,setCopyState]=useState('idle');
   const {url,message:captionText,links}=shareLinks(q.id);
+  const xUrl=links.find(([name])=>name==='Post on X')[1];
+  async function prepareX(){
+   if(copyState==='copying')return;
+   setCopyState('copying');
+   if(!prompt.current.open)prompt.current.showModal();
+   setCopyState(await copyPoster(navigator.clipboard,globalThis.ClipboardItem));
+  }
   async function open(){
    const live=await update();
    if(live?.id!==q.id||state(live,null,address)!=='mine'||!dialog.current)return;
@@ -142,13 +170,26 @@ export function createLobby({React,read,queue,Wallet,useBattle,nightly,phantom})
       h('textarea',{readOnly:true,rows:5,value:captionText,'aria-label':'Challenge caption',onFocus:e=>e.target.select()}),
       h('input',{readOnly:true,value:url,'aria-label':'Invitation link',onFocus:e=>e.target.select()}),
       h('div',{className:'gp-buttons'},
-       h('a',{href:poster,download:'Garden-Battles-PvP.jpg',className:'gp-primary'},'Save poster'),
+       btn(copyState==='copying'?'Copying poster…':'Copy poster for X',prepareX,copyState==='copying','gp-primary'),
        btn('Copy caption + link',caption),
-       ...links.map(([title,href])=>h('a',{key:title,href,target:href.startsWith('sms:')?undefined:'_blank',rel:'noopener noreferrer'},title)),
+       h('a',{href:poster,download:'Garden-Battles-PvP.jpg'},'Save poster'),
+       ...links.filter(([title])=>title!=='Post on X').map(([title,href])=>h('a',{key:title,href,target:href.startsWith('sms:')?undefined:'_blank',rel:'noopener noreferrer'},title)),
        navigator.share&&btn(withArt?'Share with poster':'Share link',native),
        btn('Copy link',copy)),
       h('span',{role:'status'},message),
-      h('p',null,'For a photo post on X, save the poster, open Post on X and attach it. For Facebook, paste the copied caption into your post.')))));
+      h('p',null,'For Facebook, paste the copied caption into your post.'))),
+    h('dialog',{ref:prompt,className:'gp-x-help','aria-label':'Post on X'},
+     h('div',{className:'gp-share-head'},h('h2',null,'Post on X'),btn('Back',()=>prompt.current.close())),
+     h('div',{role:'status'},copyState==='copying'?'Copying poster…':
+      copyState==='copied'?'Poster copied. Your caption and links are ready.':
+      copyState==='blocked'?'The browser couldn’t copy the poster.':'This browser can’t copy images.'),
+     copyState==='copied'&&h('p',null,'Open X and paste at the end of the caption. Use Ctrl+V, ⌘V on Mac, or hold and tap Paste on mobile.'),
+     copyState!=='copying'&&h('div',{className:'gp-buttons'},
+      h('a',{className:'gp-primary',href:xUrl,target:'_blank',rel:'noopener noreferrer'},'Open X ↗'),
+      copyState!=='unsupported'&&btn('Copy poster again',prepareX),
+      withArt&&btn('Share with poster',native),
+      h('a',{href:poster,download:'Garden-Battles-PvP.jpg'},'Save poster')),
+     copyState!=='copying'&&h('p',null,(withArt?'Or use Share with poster and select X. ':'')+'Can’t paste? Save the poster and use the photo icon in X.'))));
  }
  function Lobby({queued=false,blocked,busy,join,recover,recovering,guide,benefits,refundPending}){
   const {q,error,update,at}=useLive();

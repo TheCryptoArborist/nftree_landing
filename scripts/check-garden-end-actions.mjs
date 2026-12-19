@@ -230,3 +230,19 @@ for(const part of ['challenge.jpg','duel.jpg','logo.webp','forest.webp','guardia
 for(const file of ['arcade-result-share-builder.js','garden-bot-social-card.js'])
  execFileSync(process.execPath,['--input-type=module','--check'],{input:readFileSync(new URL(file,assets)),stdio:['pipe','ignore','inherit']});
 console.log('PvP poster, captions and free practice links verified.');
+
+// Exercise only synthetic clipboard implementations on the official production builder.
+const {copyPoster}=await import(new URL('pvp-lobby.mjs',assets));
+class MockPosterItem{
+ constructor(values){this.values=values}
+}
+const pngFixture=async()=>new Blob(['fixture'],{type:'image/png'});
+let posterType;
+assert.equal(await copyPoster({write:async ([item])=>{
+ posterType=(await item.values['image/png']).type;
+}},MockPosterItem,pngFixture),'copied');
+assert.equal(posterType,'image/png');
+assert.equal(await copyPoster(undefined,MockPosterItem,pngFixture),'unsupported');
+assert.equal(await copyPoster({write:async()=>{throw Error('Permission denied')}},MockPosterItem,pngFixture),'blocked');
+assert.equal(await copyPoster({write:async()=>{}},class extends MockPosterItem{static supports(){return false}},pngFixture),'unsupported');
+console.log('Poster copy and browser permission fallback checks passed.');

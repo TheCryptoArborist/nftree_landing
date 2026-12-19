@@ -79,3 +79,27 @@ await assert.rejects(endBattle('admin',undefined,c),/awaiting confirmation/);
 await pending;
 assert.deepEqual([reads,c.requests,c.updates],[3,1,1]);
 console.log('Garden Battles terminal actions passed synthetic production checks.');
+
+// Exercise the desktop ref with synthetic geometry only.
+const {alignBoard}=await import(new URL('desktop-board.mjs',assets));
+const css=readFileSync(new URL('desktop-board.css',assets),'utf8');
+assert.match(css,/@media screen and \(min-width: 1024px\)/);
+for(const route of ['','garden-bot/','garden-bot-preview/','pvp-preview/','trials/','leaderboard/']){
+  const html=readFileSync(new URL('../'+route+'index.html',assets),'utf8');
+  assert.ok(html.includes('/battle/assets/desktop-board.css'));
+  const src=html.match(/src="\/battle\/assets\/((?:index-tree-lock-v16|garden-bot-same-origin-preview|pvp-mobile-preview)\.js)/)?.[1];
+  assert.ok(src && readFileSync(new URL(src,assets),'utf8').includes('ref:gardenAlignBoard'));
+}
+for(const [width,height,top,bottom,expected] of [
+  [390,844,200,1200,null],[1366,768,260,870,'board'],[1280,720,240,1000,'options'],[1920,1080,100,800,null]
+]){
+  let scrolled=null;
+  globalThis.window={matchMedia:()=>({matches:width>=1024})};
+  globalThis.innerHeight=height;
+  globalThis.requestAnimationFrame=fn=>fn();
+  const board={getBoundingClientRect:()=>({top}),scrollIntoView:()=>scrolled='board'};
+  alignBoard({isConnected:true,closest:()=>board,querySelector:()=>({getBoundingClientRect:()=>({bottom})}),
+    scrollIntoView:()=>scrolled='options'});
+  assert.equal(scrolled,expected);
+}
+console.log('Desktop battle entry and asset checks passed.');

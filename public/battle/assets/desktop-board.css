@@ -1,0 +1,94 @@
+/* Match only. Keep the log and secondary actions in normal document flow. */
+@media screen and (min-width: 1024px) {
+  /* Avoid an unintended scroll container around the sticky arena. */
+  .gb-battle-page-active:has(.gb-battle-options) { overflow-x: clip !important; }
+  .gb-battle-page-active .gb-battle-hud:has(.gb-battle-options) {
+    display: block;
+    width: 100%;
+    max-width: 1440px;
+  }
+  .gb-battle-page-active .gb-battle-hud-center:has(> .gb-battle-options) {
+    display: grid;
+    grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
+    gap: 10px clamp(12px, 1.4vw, 24px);
+    align-items: start;
+    scroll-margin-top: 8px;
+  }
+  .gb-battle-page-active .gb-battle-hud-center > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .gb-battle-page-active .gb-battle-hud-center > .gb-match-status-bar {
+    max-width: none;
+    margin: 0;
+  }
+  .gb-battle-page-active .gb-battle-hud-center > .gb-battle-arena {
+    grid-column: 1;
+    grid-row: 2;
+    position: sticky;
+    top: 10px;
+    margin: 0;
+    width: 100%;
+  }
+  .gb-battle-page-active .gb-battle-arena .battle-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    justify-items: center;
+    gap: 8px;
+    padding: 16px 10px;
+    min-height: 0;
+  }
+  .gb-battle-page-active .battle-grid .vs-element { font-size: 20px !important; }
+  .gb-battle-page-active .battle-grid .gb-battle-tree-portrait {
+    max-width: min(25dvh, 212px) !important;
+    height: auto !important;
+  }
+  .gb-battle-page-active .battle-grid p { margin-block: 4px; }
+  .gb-battle-page-active .gb-battle-hud-center > .gb-battle-options {
+    grid-column: 2;
+    grid-row: 2;
+    max-width: none;
+    margin: 0;
+    scroll-margin-top: 10px;
+  }
+  .gb-battle-page-active .gb-battle-options :is(.gb-turn-command,.gb-hand-toolbar,.gb-last-opponent-move,.gb-free-bot-reroll) {
+    margin: 0 0 7px;
+    padding: 6px 10px;
+    min-height: 0;
+  }
+  .gb-battle-page-active .gb-battle-options .gb-last-opponent-move {
+    grid-template-columns: 42px minmax(0,1fr) auto auto;
+    gap: 8px;
+  }
+  .gb-battle-page-active .gb-last-opponent-move > img { width: 42px; height: 42px; }
+  .gb-battle-page-active .gb-battle-options .gb-move-card-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 9px;
+  }
+  .gb-battle-page-active .gb-move-card-grid .gb-battle-move-card {
+    padding: 9px !important;
+    min-height: 0;
+  }
+  .gb-battle-page-active .gb-move-card-grid .gb-battle-move-card:nth-child(5):last-child {
+    grid-column: 1 / -1;
+  }
+  .gb-battle-page-active .gb-battle-move-card .gb-move-face {
+    display: grid;
+    width: 100%;
+    grid-template-columns: clamp(60px, 6vw, 94px) minmax(0,1fr);
+    align-items: center;
+    gap: 10px;
+  }
+  .gb-battle-page-active .gb-battle-move-card .gb-move-face-visual {
+    height: clamp(66px, 10dvh, 96px);
+    min-height: 0;
+  }
+  .gb-battle-page-active .gb-battle-move-card .gb-move-face-icon {
+    width: 96%;
+    height: 96%;
+    object-fit: contain;
+  }
+  .gb-battle-page-active .gb-move-face-copy { overflow-wrap: anywhere; }
+}

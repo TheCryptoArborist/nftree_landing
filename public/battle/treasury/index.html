@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Garden Battles · Treasury review</title>
+<link rel="stylesheet" href="review.css">
+<script type="module" src="review.js"></script>
+</head>
+<body>
+<main>
+<header><a href="/battle/">‹ Garden Battles</a><strong>SUI MAINNET</strong></header>
+<section>
+<small>ADMIN · V16</small>
+<h1>Update the treasury</h1>
+<p>Future PvP matches pay the winner 5 SUI and route 1 SUI to the new treasury. This also changes the recipient of future admin withdrawals from legacy queue banks.</p>
+<p>Existing matches keep their original recipient. This action sends no 1 SUI payment and performs no TREE buyback.</p>
+<dl>
+<dt>Admin and expected current treasury</dt><dd id="admin"></dd>
+<dt>New treasury</dt><dd id="recipient"></dd>
+<dt>Only allowed call</dt><dd>config::set_treasury</dd>
+<dt>Maximum network gas</dt><dd>0.005 SUI</dd>
+</dl>
+<details><summary>Contract and transaction details</summary>
+<dl><dt>Package</dt><dd id="pkg"></dd><dt>Shared Config</dt><dd id="config"></dd><dt>Transaction digest</dt><dd id="digest">Available after review</dd></dl>
+</details>
+</section>
+<section>
+<h2>Slush approval</h2>
+<p id="status" role="status">Loading checks. If this persists, stop and reload on NFTree.net.</p>
+<p id="estimate"></p>
+<label hidden id="consent"><input type="checkbox" id="accept"> I approve the shared treasury change and up to 0.005 SUI in gas.</label>
+<button disabled id="next">Connect Slush</button>
+<button id="clear" hidden>Discard review</button>
+<p id="receipt"></p>
+<p>Reject any additional call, transfer or unexpected address. If submission is uncertain, check the digest before retrying.</p>
+</section>
+</main>
+</body></html>

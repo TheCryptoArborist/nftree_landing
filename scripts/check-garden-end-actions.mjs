@@ -405,7 +405,7 @@ console.log('Queue timeout, failover, cancellation, stale state and terminal mat
 
 // Paid reroll. Import the actual release artifact, using only synthetic coins.
 {
-  const {selectCoins,prepareReroll}=await import(new URL('tree-reroll-v2.js',assets));
+  const {selectCoins,prepareReroll}=await import(new URL('tree-reroll-v3.js',assets));
   assert.equal(typeof prepareReroll,'function');
   const coin=(d,balance)=>({objectId:'0x'+d.repeat(64),balance});
   const first=coin('1','8000000000'),second=coin('2','12000000000');
@@ -423,7 +423,7 @@ console.log('Queue timeout, failover, cancellation, stale state and terminal mat
     const action=js.slice(js.indexOf('rerollBusy=p.useRef(false)'),js.indexOf('terminalRef=p.useRef(null)'));
     assert.ok(action.includes('finally{rerollBusy.current=false}'));
     assert.ok(action.includes('j!==we')&&action.includes('verify:lK'));
-    assert.ok(action.includes('import("./tree-reroll-v2.js")'));
+    assert.ok(action.includes('import("./tree-reroll-v3.js")'));
     assert.ok(!/await IK\(|dryRunTransactionBlock/.test(action));
     assert.equal(action.split('await rc(').length,2);
     assert.ok(action.indexOf('await prepareReroll(')<action.indexOf('await rc('));
@@ -431,7 +431,7 @@ console.log('Queue timeout, failover, cancellation, stale state and terminal mat
   console.log('Paid reroll coin and wallet guards passed without submitting transactions.');
 }
 {
-  const {setRerollWindow}=await import(new URL('tree-reroll-v2.js',assets));
+  const {setRerollWindow}=await import(new URL('tree-reroll-v3.js',assets));
   const {Transaction}=await import('@mysten/sui/transactions');
   const chainIdentifier='4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
   const client={getChainIdentifier:async()=>({chainIdentifier}),
@@ -468,4 +468,10 @@ console.log('Queue timeout, failover, cancellation, stale state and terminal mat
  const empty={...src,status:'verified-zero',underlyingTreeRaw:'0',evidence:{locks:[],positionCount:0}};
  assert.equal(receiptStatus({wallet,sources:[empty]},wallet,now).held,0n);
  console.log('TREE lock display, maturity and wallet isolation checks passed.');
+}
+{
+ const {checkGuards}=await import('./check-lock-guards.mjs');
+ const sdk=await import(new URL('tree-reroll-v3.js',assets));
+ for(const name of ['SuiGraphQLClient','Transaction','setRerollWindow'])assert.equal(typeof sdk[name],'function');
+ console.log(checkGuards(await import(new URL('tree-lock-actions.mjs',assets))));
 }

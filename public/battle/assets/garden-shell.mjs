@@ -22,9 +22,9 @@ export function resumeTarget(address,battle,queue){
 export function wantsPractice(mode,search,active){
   return mode==='garden-bot' && !active && new URLSearchParams(search).get('practice')==='1';
 }
-export function createShell({useAccount,useQuery,eligibility,useBalance,Badge,React,Wallet,Link,useBattle,useClient,readBattle,readQueue,Crest}){
+export function createShell({useWallet,useCache,submit,useAccount,useQuery,eligibility,useBalance,Badge,React,Wallet,Link,useBattle,useClient,readBattle,readQueue,Crest}){
  const {createElement:h,useState,useRef,useEffect}=React;
- const LockPanel=createLockPanel({React,useAccount,useQuery,eligibility,useBalance});
+ const LockPanel=createLockPanel({React,useWallet,useCache,submit,useAccount,useQuery,eligibility,useBalance});
  function Header({page,guard,profile,refund,cards,benefits,shop,active=false,playing=false}){
   const account=useAccount?.(),compact=active||playing||page==="trial";
   const guide=useRef(null), more=useRef(null), lockArea=useRef(null);

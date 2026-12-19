@@ -1,3 +1,4 @@
+import {createReview} from './tree-lock-review.mjs';
 // Receipts stay in custody after maturity until the owner reclaims them.
 const addressPattern=/^0x[0-9a-f]{64}$/i;
 const raw=x=>typeof x==='string'&&/^\d{1,20}$/.test(x);
@@ -31,14 +32,27 @@ export function remaining(at,now){
  if(min>=1440)return Math.floor(min/1440)+'d '+Math.floor(min%1440/60)+'h left';
  return (min>=60?Math.floor(min/60)+'h ':'')+min%60+'m left';
 }
-export function createLockPanel({React,useQuery,eligibility,useBalance}){
+export function createLockPanel({React,useWallet,useCache,submit,useQuery,eligibility,useBalance}){
  const {createElement:h,useRef,useState,useEffect}=React;
+ const Review=createReview({React,useWallet,submit,treeAmount});
  function Balance({wallet}){
   const b=useBalance(wallet);
   return h('strong',null,b.status==='ready'?b.exactLabel:b.status==='loading'?'Checking…':'Unavailable');
  }
- function Details({wallet,openRef}){
+ function Details({wallet,openRef,account}){
   const dialog=useRef(null),[opened,setOpen]=useState(false),[now,tick]=useState(Date.now);
+  const cache=useCache();
+  const [refreshing,setRefreshing]=useState(false);
+  async function refresh(){
+   setRefreshing(true);
+   cache.invalidateQueries({queryKey:['tree-balance',wallet]});
+   tick(Date.now());
+   try{
+    const next=await eligibility(wallet+'?refresh=1');
+    if(next.wallet?.toLowerCase()!==wallet)throw Error();
+    cache.setQueryData(['fifth-move-eligibility',wallet],next);
+   }catch{await q.refetch()}finally{setRefreshing(false)}
+  }
   const q=useQuery({queryKey:['fifth-move-eligibility',wallet],queryFn:()=>eligibility(wallet),staleTime:60000,
    refetchInterval:opened?60000:false,refetchOnWindowFocus:true});
   const data=q.isError?null:q.data, status=receiptStatus(data,wallet,now);
@@ -72,13 +86,14 @@ export function createLockPanel({React,useQuery,eligibility,useBalance}){
       h('time',{dateTime:new Date(item.at).toISOString()},item.at>now?'Unlocks ':'Matured ',
         new Date(item.at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'long'}))))):
      h('p',{role:'status'},q.isFetching?'Checking lock receipts…':'Could not verify your locks. Refresh to try again.'),
-    h('p',null,'A Garden Battles lock holds at least 1,000,000 TREE for 30 days. Tokens stay locked until you reclaim them. This panel is read-only.'),
+    h(Review,{account,wallet,status,now,opened,power,refresh}),
+    h('p',null,'A Garden Battles lock holds at least 1,000,000 TREE for 30 days. Tokens stay locked until you reclaim them.'),
     h('p',null,'Supported SuiDex liquidity also counts toward TREE Power. A liquid balance alone does not qualify.'),
-    h('button',{className:'gs-text',type:'button',disabled:q.isFetching,onClick:()=>{tick(Date.now());q.refetch()}},q.isFetching?'Checking…':'Refresh lock status')
+    h('button',{className:'gs-text',type:'button',disabled:q.isFetching||refreshing,onClick:refresh},q.isFetching||refreshing?'Checking…':'Refresh lock status')
    ));
  }
  return function LockPanel({account,openRef}){
   const wallet=account?.address?.toLowerCase();
-  return addressPattern.test(wallet)?h(Details,{wallet,openRef,key:wallet}):null;
+  return addressPattern.test(wallet)?h(Details,{wallet,openRef,account,key:wallet}):null;
  }
 }

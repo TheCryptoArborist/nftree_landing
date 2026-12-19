@@ -70,3 +70,6 @@ export async function setRerollWindow(tx, client, signal) {
     nonce:crypto.getRandomValues(new Uint32Array(1))[0]
   }});
 }
+
+// Shared with the Garden Battles lock controls. Both actions use the same network and SDK.
+export {SuiGraphQLClient, Transaction, TREE, url};

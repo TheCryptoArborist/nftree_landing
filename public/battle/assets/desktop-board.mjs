@@ -4,12 +4,13 @@ export function alignBoard(options) {
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (!options.isConnected) return;
     const board = options.closest('.gb-battle-hud-center');
-    const hand = options.querySelector('.gb-move-card-grid') || options;
+    const turn = options.querySelector('.gb-turn-command') || options;
+    const hand = options.querySelector('.gb-move-card-grid') || turn;
     // Leave space for the opponent summary and a locked-card notice after turn one.
     const bottom = hand.getBoundingClientRect().bottom + 130;
     if (!board || (bottom <= innerHeight &&
         board.getBoundingClientRect().top >= 0)) return;
     const fits = bottom - board.getBoundingClientRect().top <= innerHeight - 10;
-    (fits ? board : options).scrollIntoView({block:'start',behavior:'instant'});
+    (fits ? board : turn).scrollIntoView({block:'start',behavior:'instant'});
   }));
 }

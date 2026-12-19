@@ -9,7 +9,7 @@ import tempfile
 
 base = runpy.run_path(str(Path(__file__).with_name('nftree-move-build.py')))
 git, require = base['git'], base['require']
-marker = 'Verify isolated Garden Battles queues and settlement on NFTree.net'
+marker = 'Reproduce verified Garden Battles modules for unsigned NFTree.net simulation'
 if git('log', '-1', '--format=%s') != marker:
     raise SystemExit(0)
 
@@ -75,3 +75,28 @@ with tempfile.TemporaryDirectory(prefix='garden-move-') as scratch:
             'Incomplete Garden Battles test run')
     require('WC10007' not in log, 'Weak expected failure annotation')
     print('NFTree.net | Garden Battles 120/120 passed', flush=True)
+
+    # Export only the eight reviewed Move binaries. No environment, source
+    # paths, wallet data or other build artifacts enter this allowlist.
+    import base64, hashlib, zlib
+    expected_hashes = {
+        "battle.mv": "659326a4289f76acde8e36233bc56041b9f818032b00441ee385d8e62ebb6ce8",
+        "config.mv": "196cfde32db08ec897b1d83c29fcb1f2e2b568516e8f6586178fdcfbdb3b0447",
+        "errors.mv": "f3b7a8b99cfb8360226b87afd41369eeb493bf9329d3e3ecf19678dfac3bda86",
+        "fifth_move.mv": "ad69ec342daa296226d49ac7f4519b0ba17c0b9d8414cbc9418ae16ae7c6ec34",
+        "matchmaking.mv": "2aff3a339b598df7d4147d8f697d006b895c7f5e764f1d37f3ffeee372cc8565",
+        "nft.mv": "9bce6aa99ac216e3624fff5ce02d50fa493f35f29e2b0cbab5d5c0913152a2f4",
+        "tree_lock.mv": "fe50ac0fb89021f73cbe84933948486be98b78913beadc277cc800a7de2538a8",
+        "utils.mv": "0ebcd4d8025714b609576108040d75083602d5e44da74925783e957d33e76af9"
+    }
+    folder = release/'build'/'battle_garden'/'bytecode_modules'
+    require(len(expected_hashes)==8 and
+            {f.name for f in folder.glob('*.mv')}==set(expected_hashes), 'Module set changed')
+    modules = {name:(folder/name).read_bytes() for name in expected_hashes}
+    require(all(hashlib.sha256(data).hexdigest()==expected_hashes[name]
+                for name,data in modules.items()), 'Bytecode differs from 41a8a71')
+    print('Garden verified 8/8 release hashes against 41a8a71',flush=True)
+    for name,data in modules.items():
+        encoded = base64.b64encode(zlib.compress(data,9)).decode('ascii')
+        for i in range(0,len(encoded),400):
+            print('GardenModule',name,i,encoded[i:i+400],flush=True)

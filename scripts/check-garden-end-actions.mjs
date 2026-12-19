@@ -91,7 +91,7 @@ for(const route of ['','garden-bot/','garden-bot-preview/','pvp-preview/','trial
   assert.ok(src && readFileSync(new URL(src,assets),'utf8').includes('ref:gardenAlignBoard'));
 }
 for(const [width,height,top,bottom,expected] of [
-  [390,844,200,1200,null],[1366,768,260,870,'board'],[1280,720,240,1000,'options'],[1920,1080,100,800,null]
+  [390,844,200,1200,null],[1366,768,260,870,'board'],[1366,768,240,708,'board'],[1280,720,240,1000,'options'],[1920,1080,100,800,null]
 ]){
   let scrolled=null;
   globalThis.window={matchMedia:()=>({matches:width>=1024})};

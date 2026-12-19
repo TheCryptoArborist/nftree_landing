@@ -74,18 +74,19 @@
   .gb-battle-page-active .gb-move-card-grid .gb-battle-move-card:nth-child(5):last-child {
     grid-column: 1 / -1;
   }
-  .gb-battle-page-active .gb-battle-move-card .gb-move-face {
+  .gb-battle-page-active .gb-battle-options .gb-move-card-grid .gb-battle-move-card .gb-move-face {
     display: grid;
     width: 100%;
+    min-height: 0;
     grid-template-columns: clamp(60px, 6vw, 94px) minmax(0,1fr);
     align-items: center;
     gap: 10px;
   }
-  .gb-battle-page-active .gb-battle-move-card .gb-move-face-visual {
+  .gb-battle-page-active .gb-battle-options .gb-move-card-grid .gb-battle-move-card .gb-move-face-visual {
     height: clamp(66px, 10dvh, 96px);
     min-height: 0;
   }
-  .gb-battle-page-active .gb-battle-move-card .gb-move-face-icon {
+  .gb-battle-page-active .gb-battle-options .gb-move-card-grid .gb-battle-move-card .gb-move-face-icon {
     width: 96%;
     height: 96%;
     object-fit: contain;

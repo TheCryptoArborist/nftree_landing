@@ -446,3 +446,26 @@ console.log('Queue timeout, failover, cancellation, stale state and terminal mat
   assert.match(source,/await setRerollWindow\(tx, client, signal\);\s*const bytes = await tx.build/);
   console.log('Reroll mainnet and expiration checks passed.');
 }
+{
+ const {receiptStatus,treeAmount,remaining}=await import(new URL('tree-lock-status.mjs',assets));
+ const wallet='0x'+'a'.repeat(64),now=1800000000000;
+ const lock=(digit,at)=>({objectId:'0x'+digit.repeat(64),amountRaw:'1000000000000',unlockAtMs:String(at)});
+ const evidence={positionCount:2,locks:[lock('b',now+86400000),lock('c',now)]};
+ const src={source:'tree-lock',underlyingTreeRaw:'2000000000000',status:'qualified-data',evidence};
+ const data={wallet,sources:[src]};
+ const r=receiptStatus(data,wallet,now);
+ assert.equal(treeAmount(r.ready),'1,000,000');
+ assert.equal(treeAmount(r.held),'1,000,000');
+ assert.equal(remaining(r.next,now),'1d 0h left');
+ assert.equal(remaining(now,now),'Ready to reclaim');
+ assert.equal(remaining(now+500,now),'1m left');
+ assert.equal(receiptStatus(data,'0x'+'d'.repeat(64),now),null);
+ assert.equal(receiptStatus({...data,sources:[]},wallet,now),null);
+ assert.equal(receiptStatus({...data,sources:[{...src,status:'unavailable'}]},wallet,now),null);
+ assert.equal(receiptStatus(data,wallet,now+86400000).ready,2000000000000n);
+ evidence.locks[1]=evidence.locks[0];
+ assert.equal(receiptStatus(data,wallet,now),null);
+ const empty={...src,status:'verified-zero',underlyingTreeRaw:'0',evidence:{locks:[],positionCount:0}};
+ assert.equal(receiptStatus({wallet,sources:[empty]},wallet,now).held,0n);
+ console.log('TREE lock display, maturity and wallet isolation checks passed.');
+}

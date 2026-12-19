@@ -1,3 +1,4 @@
+import {createLockPanel} from './tree-lock-status.mjs';
 // This module only presents the existing game's state and opens navigation.
 // No signing, transaction construction or wallet persistence lives here.
 const root='/battle/', bot=root+'garden-bot', pvp=root+'pvp', daily=root+'trials/', ranks=root+'leaderboard/';
@@ -21,10 +22,12 @@ export function resumeTarget(address,battle,queue){
 export function wantsPractice(mode,search,active){
   return mode==='garden-bot' && !active && new URLSearchParams(search).get('practice')==='1';
 }
-export function createShell({Badge,React,Wallet,Link,useBattle,useClient,readBattle,readQueue,Crest}){
+export function createShell({useAccount,useQuery,eligibility,useBalance,Badge,React,Wallet,Link,useBattle,useClient,readBattle,readQueue,Crest}){
  const {createElement:h,useState,useRef,useEffect}=React;
- function Header({page,guard,profile,refund,cards,benefits,shop,active=false}){
-  const guide=useRef(null), more=useRef(null);
+ const LockPanel=createLockPanel({React,useAccount,useQuery,eligibility,useBalance});
+ function Header({page,guard,profile,refund,cards,benefits,shop,active=false,playing=false}){
+  const account=useAccount?.(),compact=active||playing||page==="trial";
+  const guide=useRef(null), more=useRef(null), lockArea=useRef(null);
   const link=(href,label,cls,current)=>h(Link,{href,className:cls,'aria-current':current?'page':undefined},label);
   const out=(href,label)=>h('a',{href,target:'_blank',rel:'noopener noreferrer'},label);
   const action=(label,fn,cls)=>h('button',{type:'button',className:cls,onClick:fn},label);
@@ -52,6 +55,7 @@ export function createShell({Badge,React,Wallet,Link,useBattle,useClient,readBat
     h('nav',{'aria-label':'TREE ecosystem',className:'gs-ecosystem'},home,arcade,dailyTree,out('https://nftree.net/','NFTree')),
     h('details',{ref:more,className:'gs-more'},h('summary',null,'Menu ▾'),
      h('div',{className:'gs-dropdown',onClick:e=>{if(e.target.closest('a,button'))more.current.open=false}},
+      compact&&account&&h('button',{type:'button',className:'glt-menu',onClick:()=>lockArea.current?.()},'My TREE'),
       h('div',{className:'gs-compact'},home,arcade,dailyTree,out('https://nftree.net/','NFTree')),
       active&&h('div',{className:'gs-in-game'},link(root,'Battle modes'),link(daily,'Daily Trial'),link(ranks,'Rankings'),action('Guide',show)),
       out(tree+'community/','TREE Community'),out('https://nftree.net/grove','My collection'),
@@ -63,7 +67,8 @@ export function createShell({Badge,React,Wallet,Link,useBattle,useClient,readBat
     link(root,'Garden Battles','gs-title'),link(root,'Play','gs-tab',page==='play'),
     link(daily,'Daily Trial','gs-tab',page==='trial'),link(ranks,'Rankings','gs-tab',page==='ranks'),
     action('Guide',show,'gs-tab'))),
-   (refund||profile)&&h('div',{className:'gs-tools'},refund,profile&&h('details',null,h('summary',null,'Player stats & benefits'),profile)),
+   h('div',{className:'gs-tools'},!compact&&account&&h(LockPanel,{account}),refund,profile&&h('details',null,h('summary',null,'Player stats & benefits'),profile)),
+   compact&&account&&h(LockPanel,{account,openRef:lockArea}),
    h('dialog',{ref:guide,className:'gs-guide','aria-label':'Garden Battles guide'},
     action('Close',()=>guide.current.close(),'gs-close'),h('small',null,'GARDEN BATTLES'),h('h2',null,'How to play'),
     h('p',null,'Choose one card each turn. Reach the Growth target before your opponent. A locked card shows when you can play it again.'),

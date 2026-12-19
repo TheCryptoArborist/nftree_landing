@@ -111,3 +111,22 @@
  .gs-playing .gs-tools details[open] {display:none}
  .gs-playing .gs-tools:not(:has(.gb-refund-button)) {display:none}
 }
+
+/* Status stays in the existing header. No arena overlay while playing. */
+.gs-head .glt-trigger{font:700 13px/1.4 system-ui;color:var(--mint);border:0;background:none;padding:6px;cursor:pointer;white-space:nowrap}
+.gs-head .glt-trigger span{font-weight:550}
+.gs-head .gs-dropdown .glt-trigger{padding-inline:12px}
+.gs-head .glt-panel{font:500 15px/1.45 system-ui;color:#e7f7f5;text-align:left}
+.gs-head .glt-panel small,.gs-head .glt-panel b{color:var(--mint)}
+.glt-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #26484a}
+.glt-row strong,.glt-row b{text-align:right;overflow-wrap:anywhere}
+.glt-lock{margin-top:12px;padding:8px 12px;border-radius:12px;background:#103537}
+.glt-lock time{display:block;font-size:13px;color:#c8e4dd;padding-block:5px}
+.gs-head .glt-panel p{font-size:14px;margin:14px 0 0}
+.gs-head .glt-panel .gs-text{margin-top:10px;padding-left:0}
+.gs-head .gs-tools:empty{display:none}
+@media(max-width:560px){
+ .gs-head .gs-tools:has(details) .glt-trigger span{display:none}
+ .gs-head .gs-tools:has(details) .glt-trigger::before{content:'My '}
+}
+.gs-head .gs-tools:has(details[open]) .glt-trigger{display:none}

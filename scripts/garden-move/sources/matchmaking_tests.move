@@ -204,7 +204,10 @@ module battle_garden::matchmaking_tests {
             let nft = TestNFT { id: object::new(test_scenario::ctx(s)) };
             let payment = coin::mint_for_testing<SUI>(ENTRY_FEE, test_scenario::ctx(s));
 
-            matchmaking::internal_join_queue_v3<TestNFT>(&c, &mut q, &nft, payment, &r, test_scenario::ctx(s));
+            let mut timer = sui::clock::create_for_testing(test_scenario::ctx(s));
+            sui::clock::set_for_testing(&mut timer, 1000);
+            matchmaking::internal_join_queue_v3<TestNFT>(&c, &mut q, &nft, payment, &timer, &r, test_scenario::ctx(s));
+            sui::clock::destroy_for_testing(timer);
 
             let TestNFT { id } = nft;
             object::delete(id);
@@ -355,13 +358,16 @@ module battle_garden::matchmaking_tests {
             let c = test_scenario::take_shared<Config>(s);
             let r = test_scenario::take_shared<Random>(s);
             let nft = TestNFT { id: object::new(test_scenario::ctx(s)) };
+            let mut timer = sui::clock::create_for_testing(test_scenario::ctx(s));
+            sui::clock::set_for_testing(&mut timer, 1000);
             battle::internal_create_ranked_bot_battle_v2_standard<TestNFT>(
                 &c,
                 &nft,
                 @0xB07,
-                &r,
+                &timer, &r,
                 test_scenario::ctx(s),
             );
+            sui::clock::destroy_for_testing(timer);
             let TestNFT { id } = nft;
             object::delete(id);
             test_scenario::return_shared(r);
@@ -915,7 +921,10 @@ module battle_garden::matchmaking_tests {
             battle::set_pvp_v3_turn_for_testing(&mut b, 0);
             battle::set_pvp_v3_p1_moves_for_testing(&mut b, vector[20]);
             battle::set_pvp_v3_p1_growth_for_testing(&mut b, 40);
-            battle::internal_use_ability_id_pvp_v3(&mut b, 20, &r, test_scenario::ctx(&mut s));
+            let mut timer = sui::clock::create_for_testing(test_scenario::ctx(&mut s));
+            sui::clock::set_for_testing(&mut timer, 2000000);
+            battle::internal_use_ability_id_pvp_v3(&mut b, 20, &timer, &r, test_scenario::ctx(&mut s));
+            sui::clock::destroy_for_testing(timer);
             assert!(battle::pvp_v3_is_finished(&b), 0);
             assert!(option::borrow(&battle::pvp_v3_winner(&b)) == &PLAYER_A, 0);
             assert!(battle::pvp_v3_vault_value(&b) == 0, 0);
@@ -1016,13 +1025,16 @@ module battle_garden::matchmaking_tests {
         {
             let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             let r = test_scenario::take_shared<Random>(&s);
+            let mut timer = sui::clock::create_for_testing(test_scenario::ctx(&mut s));
+            sui::clock::set_for_testing(&mut timer, 2000000);
             battle::internal_use_ability_id_pvp_v3_with_fifth_move(
                 &mut b,
                 34,
                 20,
-                &r,
+                &timer, &r,
                 test_scenario::ctx(&mut s),
             );
+            sui::clock::destroy_for_testing(timer);
             assert!(vector::length(battle::pvp_v3_p1_moves(&b)) == 5, 0);
             assert!(*vector::borrow(battle::pvp_v3_p1_moves(&b), 4) == 34, 0);
             assert!(battle::pvp_v3_p1_growth(&b) == 11, 0);
@@ -1050,7 +1062,10 @@ module battle_garden::matchmaking_tests {
             let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             let r = test_scenario::take_shared<Random>(&s);
             let move_id = *vector::borrow(battle::pvp_v3_p1_moves(&b), 0);
-            battle::internal_use_ability_id_pvp_v3(&mut b, move_id, &r, test_scenario::ctx(&mut s));
+            let mut timer = sui::clock::create_for_testing(test_scenario::ctx(&mut s));
+            sui::clock::set_for_testing(&mut timer, 2000000);
+            battle::internal_use_ability_id_pvp_v3(&mut b, move_id, &timer, &r, test_scenario::ctx(&mut s));
+            sui::clock::destroy_for_testing(timer);
             test_scenario::return_shared(r);
             test_scenario::return_shared(b);
         };
@@ -1076,7 +1091,10 @@ module battle_garden::matchmaking_tests {
         {
             let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             let r = test_scenario::take_shared<Random>(&s);
-            battle::internal_use_ability_id_pvp_v3(&mut b, 20, &r, test_scenario::ctx(&mut s));
+            let mut timer = sui::clock::create_for_testing(test_scenario::ctx(&mut s));
+            sui::clock::set_for_testing(&mut timer, 2000000);
+            battle::internal_use_ability_id_pvp_v3(&mut b, 20, &timer, &r, test_scenario::ctx(&mut s));
+            sui::clock::destroy_for_testing(timer);
             test_scenario::return_shared(r);
             test_scenario::return_shared(b);
         };
@@ -1086,7 +1104,10 @@ module battle_garden::matchmaking_tests {
             let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             let r = test_scenario::take_shared<Random>(&s);
             let move_id = *vector::borrow(battle::pvp_v3_p2_moves(&b), 0);
-            battle::internal_use_ability_id_pvp_v3(&mut b, move_id, &r, test_scenario::ctx(&mut s));
+            let mut timer = sui::clock::create_for_testing(test_scenario::ctx(&mut s));
+            sui::clock::set_for_testing(&mut timer, 2000000);
+            battle::internal_use_ability_id_pvp_v3(&mut b, move_id, &timer, &r, test_scenario::ctx(&mut s));
+            sui::clock::destroy_for_testing(timer);
             test_scenario::return_shared(r);
             test_scenario::return_shared(b);
         };
@@ -1095,7 +1116,10 @@ module battle_garden::matchmaking_tests {
         {
             let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             let r = test_scenario::take_shared<Random>(&s);
-            battle::internal_use_ability_id_pvp_v3(&mut b, 20, &r, test_scenario::ctx(&mut s));
+            let mut timer = sui::clock::create_for_testing(test_scenario::ctx(&mut s));
+            sui::clock::set_for_testing(&mut timer, 2000000);
+            battle::internal_use_ability_id_pvp_v3(&mut b, 20, &timer, &r, test_scenario::ctx(&mut s));
+            sui::clock::destroy_for_testing(timer);
             test_scenario::return_shared(r);
             test_scenario::return_shared(b);
         };
@@ -1289,8 +1313,10 @@ module battle_garden::matchmaking_tests {
         test_scenario::later_epoch(&mut s, 10 * 60 * 1000, PLAYER_A);
         {
             let mut b = test_scenario::take_shared<battle::ArenaBot>(&s);
-            battle::set_ranked_bot_v2_last_move_ms_for_testing(&mut b, 0);
-            battle::arena_claim_timeout_win_ranked_bot_v2(&mut b, test_scenario::ctx(&mut s));
+            let mut timer = sui::clock::create_for_testing(test_scenario::ctx(&mut s));
+            sui::clock::set_for_testing(&mut timer, 601000);
+            battle::arena_claim_timeout_win_ranked_bot_v2(&mut b, &timer, test_scenario::ctx(&mut s));
+            sui::clock::destroy_for_testing(timer);
             assert!(battle::ranked_bot_v2_is_finished(&b), 0);
             assert!(option::borrow(&battle::ranked_bot_v2_winner(&b)) == &PLAYER_A, 0);
             test_scenario::return_shared(b);
@@ -1386,4 +1412,127 @@ module battle_garden::matchmaking_tests {
         test_scenario::return_shared(q);
         test_scenario::end(s);
     }
+
+    // Creation fixtures start at 1,000 ms. A real move at 61,000 ms
+    // must reset the deadline, independent of the scenario's epoch.
+    fun pvp_deadline(now: u64, moved: bool, cross_epoch: bool, claimant: address) {
+        let mut s = setup_v3(TARGET_50);
+        join_as_v3(&mut s, PLAYER_A);
+        join_as_v3(&mut s, PLAYER_B);
+        test_scenario::next_tx(&mut s, PLAYER_A);
+        {
+            let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
+            assert!(battle::arena_pvp_time(&b) == 1_000, 1);
+            if (moved) {
+                battle::set_pvp_v3_turn_for_testing(&mut b, 0);
+                battle::set_pvp_v3_p1_moves_for_testing(&mut b, vector[20]);
+                let r = test_scenario::take_shared<Random>(&s);
+                let mut timer = clock::create_for_testing(test_scenario::ctx(&mut s));
+                clock::set_for_testing(&mut timer, 61_000);
+                battle::internal_use_ability_id_pvp_v3(&mut b, 20, &timer, &r, test_scenario::ctx(&mut s));
+                assert!(battle::arena_pvp_time(&b) == 61_000, 2);
+                clock::destroy_for_testing(timer);
+                test_scenario::return_shared(r);
+            } else {
+                battle::set_pvp_v3_turn_for_testing(&mut b, 1);
+            };
+            assert!(battle::pvp_v3_turn(&b) == 1, 3);
+            test_scenario::return_shared(b);
+        };
+        if (cross_epoch) {
+            test_scenario::later_epoch(&mut s, 86_400_000, claimant);
+        } else {
+            test_scenario::next_tx(&mut s, claimant);
+        };
+        let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
+        let mut timer = clock::create_for_testing(test_scenario::ctx(&mut s));
+        clock::set_for_testing(&mut timer, now);
+        battle::arena_claim_timeout_win_pvp_v3(&mut b, &timer, test_scenario::ctx(&mut s));
+        assert!(battle::pvp_v3_is_finished(&b) && battle::pvp_v3_vault_value(&b) == 0, 4);
+        assert!(option::borrow(&battle::pvp_v3_winner(&b)) == &PLAYER_A, 5);
+        clock::destroy_for_testing(timer);
+        test_scenario::return_shared(b);
+        test_scenario::end(s);
+    }
+
+    fun bot_deadline(now: u64, moved: bool, claimant: address) {
+        let mut s = setup_v3(TARGET_50);
+        create_ranked_bot_standard(&mut s, PLAYER_A);
+        test_scenario::next_tx(&mut s, PLAYER_A);
+        {
+            let mut b = test_scenario::take_shared<battle::ArenaBot>(&s);
+            assert!(battle::arena_bot_time(&b) == 1_000, 1);
+            if (moved) {
+                let r = test_scenario::take_shared<Random>(&s);
+                let mut timer = clock::create_for_testing(test_scenario::ctx(&mut s));
+                clock::set_for_testing(&mut timer, 61_000);
+                let card = *vector::borrow(battle::ranked_bot_v2_p1_moves(&b), 0);
+                battle::internal_use_ability_id_ranked_bot_v2(&mut b, card, &timer, &r, test_scenario::ctx(&mut s));
+                assert!(battle::arena_bot_time(&b) == 61_000, 2);
+                clock::destroy_for_testing(timer);
+                test_scenario::return_shared(r);
+            };
+            test_scenario::return_shared(b);
+        };
+        test_scenario::next_tx(&mut s, claimant);
+        let mut b = test_scenario::take_shared<battle::ArenaBot>(&s);
+        let mut timer = clock::create_for_testing(test_scenario::ctx(&mut s));
+        clock::set_for_testing(&mut timer, now);
+        battle::arena_claim_timeout_win_ranked_bot_v2(&mut b, &timer, test_scenario::ctx(&mut s));
+        assert!(battle::ranked_bot_v2_is_finished(&b), 3);
+        assert!(option::borrow(&battle::ranked_bot_v2_winner(&b)) == &PLAYER_A, 4);
+        clock::destroy_for_testing(timer);
+        test_scenario::return_shared(b);
+        test_scenario::end(s);
+    }
+
+    #[test]
+    #[expected_failure(abort_code = 102, location = battle_garden::battle)]
+    fun timing_pvp_one_ms_early() { pvp_deadline(86_400_999, false, false, PLAYER_A); }
+
+    #[test]
+    fun timing_pvp_at_deadline() { pvp_deadline(86_401_000, false, false, PLAYER_A); }
+
+    #[test]
+    fun timing_pvp_after_deadline() { pvp_deadline(86_401_001, false, false, PLAYER_A); }
+
+    #[test]
+    #[expected_failure(abort_code = 102, location = battle_garden::battle)]
+    fun timing_pvp_move_resets() { pvp_deadline(86_401_000, true, false, PLAYER_A); }
+
+    #[test]
+    fun timing_pvp_reset_expires() { pvp_deadline(86_461_000, true, false, PLAYER_A); }
+
+    #[test]
+    #[expected_failure(abort_code = 102, location = battle_garden::battle)]
+    fun timing_pvp_outsider() { pvp_deadline(86_401_000, false, false, PLAYER_C); }
+
+    #[test]
+    #[expected_failure(abort_code = 102, location = battle_garden::battle)]
+    fun timing_pvp_epoch_early() { pvp_deadline(86_400_000, false, true, PLAYER_A); }
+
+    #[test]
+    #[expected_failure(abort_code = 102, location = battle_garden::battle)]
+    fun timing_pvp_own_turn() { pvp_deadline(86_401_000, false, true, PLAYER_B); }
+
+    #[test]
+    #[expected_failure(abort_code = 102, location = battle_garden::battle)]
+    fun timing_bot_one_ms_early() { bot_deadline(600_999, false, PLAYER_A); }
+
+    #[test]
+    fun timing_bot_at_deadline() { bot_deadline(601_000, false, PLAYER_A); }
+
+    #[test]
+    fun timing_bot_after_deadline() { bot_deadline(601_001, false, PLAYER_A); }
+
+    #[test]
+    #[expected_failure(abort_code = 102, location = battle_garden::battle)]
+    fun timing_bot_move_resets() { bot_deadline(601_000, true, PLAYER_A); }
+
+    #[test]
+    fun timing_bot_reset_expires() { bot_deadline(661_000, true, PLAYER_A); }
+
+    #[test]
+    #[expected_failure(abort_code = 102, location = battle_garden::battle)]
+    fun timing_bot_outsider() { bot_deadline(601_000, false, PLAYER_C); }
 }

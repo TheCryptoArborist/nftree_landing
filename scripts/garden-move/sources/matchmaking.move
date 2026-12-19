@@ -320,6 +320,7 @@ module battle_garden::matchmaking {
         _nft: &T,
         payment: Coin<SUI>,
         eligibility: FifthMoveEligibility,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext,
     ) {
@@ -365,6 +366,7 @@ module battle_garden::matchmaking {
                 queue.target_growth,
                 pending_eligibility,
                 eligibility,
+                clock,
                 rand,
                 ctx,
             );
@@ -393,12 +395,13 @@ module battle_garden::matchmaking {
         queue: &mut ArenaQueue,
         _nft: &T,
         payment: Coin<SUI>,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext,
     ) {
         assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
         config::assert_arena(config, queue.target_growth, object::id(queue));
-        internal_join_queue_v3<T>(config, queue, _nft, payment, rand, ctx);
+        internal_join_queue_v3<T>(config, queue, _nft, payment, clock, rand, ctx);
     }
 
     public(package) fun internal_join_queue_v3<T: key + store>(
@@ -406,6 +409,7 @@ module battle_garden::matchmaking {
         queue: &mut ArenaQueue,
         _nft: &T,
         payment: Coin<SUI>,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext,
     ) {
@@ -415,6 +419,7 @@ module battle_garden::matchmaking {
             _nft,
             payment,
             fifth_move::standard_eligibility(),
+            clock,
             rand,
             ctx,
         );
@@ -477,7 +482,7 @@ module battle_garden::matchmaking {
             expires_at_ms,
         );
         let eligibility = fifth_move::verify_attestation(fifth_move_config, payload, signature, clock, ctx);
-        join_queue_v3_with_eligibility<T>(config, queue, _nft, payment, eligibility, rand, ctx);
+        join_queue_v3_with_eligibility<T>(config, queue, _nft, payment, eligibility, clock, rand, ctx);
     }
 
     // Join queue from kiosk (for collections that require it)
@@ -574,12 +579,13 @@ module battle_garden::matchmaking {
         cap: &KioskOwnerCap,
         _nft_id: ID,
         payment: Coin<SUI>,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext
     ) {
         assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
         config::assert_arena(config, queue.target_growth, object::id(queue));
-        internal_join_queue_v3_from_kiosk<T>(config, queue, kiosk, cap, _nft_id, payment, rand, ctx);
+        internal_join_queue_v3_from_kiosk<T>(config, queue, kiosk, cap, _nft_id, payment, clock, rand, ctx);
     }
 
     public(package) fun internal_join_queue_v3_from_kiosk<T: key + store>(
@@ -589,6 +595,7 @@ module battle_garden::matchmaking {
         cap: &KioskOwnerCap,
         _nft_id: ID,
         payment: Coin<SUI>,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext
     ) {
@@ -602,6 +609,7 @@ module battle_garden::matchmaking {
             &_nft,
             payment,
             fifth_move::standard_eligibility(),
+            clock,
             rand,
             ctx,
         );

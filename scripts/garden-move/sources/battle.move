@@ -844,6 +844,7 @@ module battle_garden::battle {
         target_growth: u64,
         p1_eligibility: FifthMoveEligibility,
         p2_eligibility: FifthMoveEligibility,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext
     ) {
@@ -873,7 +874,7 @@ module battle_garden::battle {
             winner_payout: config::winner_payout(config),
             treasury_share: config::treasury_share(config),
             treasury_addr: config::treasury(config),
-            last_move_ms: tx_context::epoch_timestamp_ms(ctx),
+            last_move_ms: sui::clock::timestamp_ms(clock),
             target_growth,
             p1_fifth_move_entitled: p1_entitled,
             p2_fifth_move_entitled: p2_entitled,
@@ -1013,6 +1014,7 @@ module battle_garden::battle {
         _nft: &T,
         bot_player: address,
         eligibility: FifthMoveEligibility,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext
     ) {
@@ -1044,7 +1046,7 @@ module battle_garden::battle {
             winner_payout: 0,
             treasury_share: 0,
             treasury_addr: config::treasury(config),
-            last_move_ms: tx_context::epoch_timestamp_ms(ctx),
+            last_move_ms: sui::clock::timestamp_ms(clock),
             target_growth: 50,
             p1_fifth_move_entitled: entitled,
             p1_eligibility_digest: fifth_move::attestation_digest(&eligibility),
@@ -1065,11 +1067,12 @@ module battle_garden::battle {
         nft_id: ID,
         bot_player: address,
         eligibility: FifthMoveEligibility,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext
     ) {
         let (nft, borrow) = kiosk::borrow_val<T>(kiosk, cap, nft_id);
-        internal_create_ranked_bot_battle_v2<T>(config, &nft, bot_player, eligibility, rand, ctx);
+        internal_create_ranked_bot_battle_v2<T>(config, &nft, bot_player, eligibility, clock, rand, ctx);
         kiosk::return_val(kiosk, nft, borrow);
     }
 
@@ -1080,18 +1083,20 @@ module battle_garden::battle {
         config: &Config,
         _nft: &T,
         bot_player: address,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext
     ) {
         assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
         assert!(bot_player == @0xbbe518c2a2025d2d95b9e5b6435911771f64d7d9fe037fbf2ec661981890d5b4, 1703);
-        internal_create_ranked_bot_battle_v2_standard<T>(config, _nft, bot_player, rand, ctx);
+        internal_create_ranked_bot_battle_v2_standard<T>(config, _nft, bot_player, clock, rand, ctx);
     }
 
     public(package) fun internal_create_ranked_bot_battle_v2_standard<T: key + store>(
         config: &Config,
         _nft: &T,
         bot_player: address,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext
     ) {
@@ -1100,6 +1105,7 @@ module battle_garden::battle {
             _nft,
             bot_player,
             fifth_move::standard_eligibility(),
+            clock,
             rand,
             ctx,
         );
@@ -1160,7 +1166,7 @@ module battle_garden::battle {
             expires_at_ms,
         );
         let eligibility = fifth_move::verify_attestation(fifth_move_config, payload, signature, clock, ctx);
-        internal_create_ranked_bot_battle_v2<T>(config, _nft, bot_player, eligibility, rand, ctx);
+        internal_create_ranked_bot_battle_v2<T>(config, _nft, bot_player, eligibility, clock, rand, ctx);
     }
 
     // Preserve the previous ABI without exposing a composable random action.
@@ -1172,12 +1178,13 @@ module battle_garden::battle {
         cap: &KioskOwnerCap,
         nft_id: ID,
         bot_player: address,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext
     ) {
         assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
         assert!(bot_player == @0xbbe518c2a2025d2d95b9e5b6435911771f64d7d9fe037fbf2ec661981890d5b4, 1703);
-        internal_create_ranked_bot_battle_v2_standard_from_kiosk<T>(config, kiosk, cap, nft_id, bot_player, rand, ctx);
+        internal_create_ranked_bot_battle_v2_standard_from_kiosk<T>(config, kiosk, cap, nft_id, bot_player, clock, rand, ctx);
     }
 
     public(package) fun internal_create_ranked_bot_battle_v2_standard_from_kiosk<T: key + store>(
@@ -1186,11 +1193,12 @@ module battle_garden::battle {
         cap: &KioskOwnerCap,
         nft_id: ID,
         bot_player: address,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext
     ) {
         let (nft, borrow) = kiosk::borrow_val<T>(kiosk, cap, nft_id);
-        internal_create_ranked_bot_battle_v2_standard<T>(config, &nft, bot_player, rand, ctx);
+        internal_create_ranked_bot_battle_v2_standard<T>(config, &nft, bot_player, clock, rand, ctx);
         kiosk::return_val(kiosk, nft, borrow);
     }
 
@@ -1575,7 +1583,7 @@ module battle_garden::battle {
         finish_and_payout_v3(battle, winner, ctx);
     }
 
-    public fun arena_claim_timeout_win_pvp_v3(battle: &mut ArenaPvp, ctx: &mut TxContext) {
+    public fun arena_claim_timeout_win_pvp_v3(battle: &mut ArenaPvp, clock: &Clock, ctx: &mut TxContext) {
         assert!(!battle.finished, errors::e_battle_finished());
         let sender = tx_context::sender(ctx);
         let is_player1 = sender == battle.player1;
@@ -1589,8 +1597,9 @@ module battle_garden::battle {
         };
         assert!(is_opponent_turn, errors::e_unauthorized_player());
 
-        let now = tx_context::epoch_timestamp_ms(ctx);
-        assert!(now >= battle.last_move_ms + TIMEOUT_MS, errors::e_unauthorized_player());
+        // Use elapsed consensus time, including when turns cross epoch boundaries.
+        let now = sui::clock::timestamp_ms(clock);
+        assert!(now >= battle.last_move_ms && now - battle.last_move_ms >= TIMEOUT_MS, errors::e_unauthorized_player());
         finish_and_payout_v3(battle, sender, ctx);
     }
 
@@ -1633,11 +1642,11 @@ module battle_garden::battle {
         finish_and_payout_ranked_bot_v2(battle, winner, ctx);
     }
 
-    public fun arena_claim_timeout_win_ranked_bot_v2(battle: &mut ArenaBot, ctx: &mut TxContext) {
+    public fun arena_claim_timeout_win_ranked_bot_v2(battle: &mut ArenaBot, clock: &Clock, ctx: &mut TxContext) {
         assert!(!battle.finished, errors::e_battle_finished());
         assert!(tx_context::sender(ctx) == battle.player1, errors::e_unauthorized_player());
-        let now = tx_context::epoch_timestamp_ms(ctx);
-        assert!(now >= battle.last_move_ms + BOT_TIMEOUT_MS, errors::e_unauthorized_player());
+        let now = sui::clock::timestamp_ms(clock);
+        assert!(now >= battle.last_move_ms && now - battle.last_move_ms >= BOT_TIMEOUT_MS, errors::e_unauthorized_player());
         let winner = battle.player1;
         finish_and_payout_ranked_bot_v2(battle, winner, ctx);
     }
@@ -2237,7 +2246,7 @@ module battle_garden::battle {
         battle.last_move_ms = tx_context::epoch_timestamp_ms(ctx);
     }
 
-    fun apply_player1_move_v3(battle: &mut ArenaPvp, move_id: u8, rand: &Random, ctx: &mut TxContext) {
+    fun apply_player1_move_v3(battle: &mut ArenaPvp, move_id: u8, clock: &Clock, rand: &Random, ctx: &mut TxContext) {
         let key = CardRulesKey {};
         if (dynamic_field::exists_(&battle.id, key)) {
             let rules = dynamic_field::borrow_mut<CardRulesKey, CardRulesState>(&mut battle.id, key);
@@ -2250,10 +2259,10 @@ module battle_garden::battle {
         };
         battle.p1_growth = utils::clamp(battle.p1_growth, 0, 100);
         battle.p2_growth = utils::clamp(battle.p2_growth, 0, 100);
-        battle.last_move_ms = tx_context::epoch_timestamp_ms(ctx);
+        battle.last_move_ms = sui::clock::timestamp_ms(clock);
     }
 
-    fun apply_player2_move_v3(battle: &mut ArenaPvp, move_id: u8, rand: &Random, ctx: &mut TxContext) {
+    fun apply_player2_move_v3(battle: &mut ArenaPvp, move_id: u8, clock: &Clock, rand: &Random, ctx: &mut TxContext) {
         let key = CardRulesKey {};
         if (dynamic_field::exists_(&battle.id, key)) {
             let rules = dynamic_field::borrow_mut<CardRulesKey, CardRulesState>(&mut battle.id, key);
@@ -2266,10 +2275,10 @@ module battle_garden::battle {
         };
         battle.p2_growth = utils::clamp(battle.p2_growth, 0, 100);
         battle.p1_growth = utils::clamp(battle.p1_growth, 0, 100);
-        battle.last_move_ms = tx_context::epoch_timestamp_ms(ctx);
+        battle.last_move_ms = sui::clock::timestamp_ms(clock);
     }
 
-    fun apply_player1_move_ranked_bot_v2(battle: &mut ArenaBot, move_id: u8, rand: &Random, ctx: &mut TxContext) {
+    fun apply_player1_move_ranked_bot_v2(battle: &mut ArenaBot, move_id: u8, clock: &Clock, rand: &Random, ctx: &mut TxContext) {
         let key = CardRulesKey {};
         if (dynamic_field::exists_(&battle.id, key)) {
             let rules = dynamic_field::borrow_mut<CardRulesKey, CardRulesState>(&mut battle.id, key);
@@ -2282,10 +2291,10 @@ module battle_garden::battle {
         };
         battle.p1_growth = utils::clamp(battle.p1_growth, 0, 100);
         battle.p2_growth = utils::clamp(battle.p2_growth, 0, 100);
-        battle.last_move_ms = tx_context::epoch_timestamp_ms(ctx);
+        battle.last_move_ms = sui::clock::timestamp_ms(clock);
     }
 
-    fun apply_player2_move_ranked_bot_v2(battle: &mut ArenaBot, move_id: u8, rand: &Random, ctx: &mut TxContext) {
+    fun apply_player2_move_ranked_bot_v2(battle: &mut ArenaBot, move_id: u8, clock: &Clock, rand: &Random, ctx: &mut TxContext) {
         let key = CardRulesKey {};
         if (dynamic_field::exists_(&battle.id, key)) {
             let rules = dynamic_field::borrow_mut<CardRulesKey, CardRulesState>(&mut battle.id, key);
@@ -2298,7 +2307,7 @@ module battle_garden::battle {
         };
         battle.p2_growth = utils::clamp(battle.p2_growth, 0, 100);
         battle.p1_growth = utils::clamp(battle.p1_growth, 0, 100);
-        battle.last_move_ms = tx_context::epoch_timestamp_ms(ctx);
+        battle.last_move_ms = sui::clock::timestamp_ms(clock);
     }
 
     // Preserve the previous ABI without exposing a composable random action.
@@ -2468,16 +2477,18 @@ module battle_garden::battle {
         battle: &mut ArenaPvp,
         fifth_move_id: u8,
         move_id: u8,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext,
     ) {
-        internal_use_ability_id_pvp_v3_with_fifth_move(battle, fifth_move_id, move_id, rand, ctx);
+        internal_use_ability_id_pvp_v3_with_fifth_move(battle, fifth_move_id, move_id, clock, rand, ctx);
     }
 
     public(package) fun internal_use_ability_id_pvp_v3_with_fifth_move(
         battle: &mut ArenaPvp,
         fifth_move_id: u8,
         move_id: u8,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext,
     ) {
@@ -2491,17 +2502,17 @@ module battle_garden::battle {
         } else {
             abort errors::e_unauthorized_player()
         };
-        internal_use_ability_id_pvp_v3(battle, move_id, rand, ctx);
+        internal_use_ability_id_pvp_v3(battle, move_id, clock, rand, ctx);
     }
 
     // Preserve the previous ABI without exposing a composable random action.
     public fun use_ability_id_pvp_v3(_battle: &mut PvpBattleV3, _move_id: u8, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
 
-    entry fun safe_use_ability_id_pvp_v3(battle: &mut ArenaPvp, move_id: u8, rand: &Random, ctx: &mut TxContext) {
-        internal_use_ability_id_pvp_v3(battle, move_id, rand, ctx);
+    entry fun safe_use_ability_id_pvp_v3(battle: &mut ArenaPvp, move_id: u8, clock: &Clock, rand: &Random, ctx: &mut TxContext) {
+        internal_use_ability_id_pvp_v3(battle, move_id, clock, rand, ctx);
     }
 
-    public(package) fun internal_use_ability_id_pvp_v3(battle: &mut ArenaPvp, move_id: u8, rand: &Random, ctx: &mut TxContext) {
+    public(package) fun internal_use_ability_id_pvp_v3(battle: &mut ArenaPvp, move_id: u8, clock: &Clock, rand: &Random, ctx: &mut TxContext) {
         assert!(!battle.finished, errors::e_battle_finished());
         let sender = tx_context::sender(ctx);
         let is_player_turn = if (battle.turn == 0) {
@@ -2518,7 +2529,7 @@ module battle_garden::battle {
         assert_not_repeated_and_record(battle, is_player1_turn, move_id);
 
         if (battle.turn == 0) {
-            apply_player1_move_v3(battle, move_id, rand, ctx);
+            apply_player1_move_v3(battle, move_id, clock, rand, ctx);
 
             if (battle.p1_growth >= battle.target_growth) {
                 let winner = battle.player1;
@@ -2528,7 +2539,7 @@ module battle_garden::battle {
                 emit_update_v3(battle);
             };
         } else {
-            apply_player2_move_v3(battle, move_id, rand, ctx);
+            apply_player2_move_v3(battle, move_id, clock, rand, ctx);
 
             if (battle.p2_growth >= battle.target_growth) {
                 let winner = battle.player2;
@@ -2546,15 +2557,17 @@ module battle_garden::battle {
     entry fun safe_use_ability_id_ranked_bot_v2(
         battle: &mut ArenaBot,
         move_id: u8,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext,
     ) {
-        internal_use_ability_id_ranked_bot_v2(battle, move_id, rand, ctx);
+        internal_use_ability_id_ranked_bot_v2(battle, move_id, clock, rand, ctx);
     }
 
     public(package) fun internal_use_ability_id_ranked_bot_v2(
         battle: &mut ArenaBot,
         move_id: u8,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext,
     ) {
@@ -2565,7 +2578,7 @@ module battle_garden::battle {
         assert!(utils::contains_u8(&battle.p1_moves, move_id), errors::e_invalid_move());
         assert_ranked_bot_move_not_repeated(battle, move_id);
 
-        apply_player1_move_ranked_bot_v2(battle, move_id, rand, ctx);
+        apply_player1_move_ranked_bot_v2(battle, move_id, clock, rand, ctx);
 
         if (battle.p1_growth >= battle.target_growth) {
             let winner = battle.player1;
@@ -2574,7 +2587,7 @@ module battle_garden::battle {
             let bot_move = choose_ranked_bot_v2_move(battle, rand, ctx);
             emit_ranked_bot_v2_move_resolved(battle, bot_move);
             rotate_ranked_bot_v2_move_to_end(battle, bot_move);
-            apply_player2_move_ranked_bot_v2(battle, bot_move, rand, ctx);
+            apply_player2_move_ranked_bot_v2(battle, bot_move, clock, rand, ctx);
 
             if (battle.p2_growth >= battle.target_growth) {
                 let winner = battle.player2;
@@ -2593,23 +2606,25 @@ module battle_garden::battle {
         battle: &mut ArenaBot,
         fifth_move_id: u8,
         move_id: u8,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext,
     ) {
-        internal_use_ability_id_ranked_bot_v2_with_fifth_move(battle, fifth_move_id, move_id, rand, ctx);
+        internal_use_ability_id_ranked_bot_v2_with_fifth_move(battle, fifth_move_id, move_id, clock, rand, ctx);
     }
 
     public(package) fun internal_use_ability_id_ranked_bot_v2_with_fifth_move(
         battle: &mut ArenaBot,
         fifth_move_id: u8,
         move_id: u8,
+        clock: &Clock,
         rand: &Random,
         ctx: &mut TxContext,
     ) {
         assert!(tx_context::sender(ctx) == battle.player1, errors::e_unauthorized_player());
         assert!(fifth_move_draft_pending(&battle.p1_moves, battle.p1_fifth_move_entitled), errors::e_fifth_move_draft_required());
         lock_fifth_move_draft(&mut battle.p1_moves, fifth_move_id);
-        internal_use_ability_id_ranked_bot_v2(battle, move_id, rand, ctx);
+        internal_use_ability_id_ranked_bot_v2(battle, move_id, clock, rand, ctx);
     }
 
     fun resolve_move(move_id: u8, self_growth: &mut u64, opp_growth: &mut u64, self_status: &mut Status, opp_status: &mut Status, rand: &Random, ctx: &mut TxContext) {
@@ -3350,4 +3365,10 @@ module battle_garden::battle {
     public fun set_ranked_bot_v2_last_move_ms_for_testing(battle: &mut ArenaBot, last_move_ms: u64) {
         battle.last_move_ms = last_move_ms;
     }
+
+    #[test_only]
+    public fun arena_pvp_time(b: &ArenaPvp): u64 { b.last_move_ms }
+
+    #[test_only]
+    public fun arena_bot_time(b: &ArenaBot): u64 { b.last_move_ms }
 }

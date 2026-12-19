@@ -17,18 +17,26 @@ export function verifyIsolation(before,after,routes){
  const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
  const expected=new Map(Object.keys(before).map(k=>[k,{}]));
  const disabled=new Set(['join_queue','join_queue_v2','join_queue_from_kiosk','join_queue_v2_from_kiosk']);
+ const clock=['Reference','2'.padStart(64,'0')+'::clock::Clock'];
  let guarded=0;
  for(const [name,mod] of routes){
   if(disabled.has(name))continue;
   const owner=key(mod),old=before[owner].calls[name];
-  expected.get(owner)['safe_'+name]=['Private',true,...mapType(old.slice(2))];
+  const sig=['Private',true,...mapType(old.slice(2))];
+  // Proof-based joins already take a Clock. Standard joins and every
+  // arena move take it immediately before Random.
+  if(/^(join_queue_v3|create_ranked_bot_battle_v2_standard|use_ability_id_(pvp_v3|ranked_bot_v2))/.test(name)
+     && !sig[3].some(t=>equal(t,clock)))sig[3].splice(-2,0,clock);
+  expected.get(owner)['safe_'+name]=sig;
   guarded++;
  }
  require(guarded===19,'Wrong guarded entry count');
  for(const name of ['surrender_pvp_v3','claim_timeout_win_pvp_v3','admin_force_close_pvp_v3',
     'admin_force_close_pvp_v3_with_winner','surrender_ranked_bot_v2','claim_timeout_win_ranked_bot_v2',
     'admin_force_close_ranked_bot_v2']){
-  expected.get(battle)['arena_'+name]=mapType(before[battle].calls[name]);
+  const sig=mapType(before[battle].calls[name]);
+  if(name.startsWith('claim_timeout_win_'))sig[3].splice(-1,0,clock);
+  expected.get(battle)['arena_'+name]=sig;
  }
  expected.get(queue).cancel_arena_queue=mapType(before[queue].calls.cancel_queue_v3);
  const create=structuredClone(before[queue].calls.create_queue_v3);

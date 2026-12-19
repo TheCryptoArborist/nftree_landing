@@ -206,6 +206,8 @@ module battle_garden::battle_tests {
         {
             let c = test_scenario::take_shared<Config>(&s);
             let r = test_scenario::take_shared<Random>(&s);
+            let mut timer = sui::clock::create_for_testing(test_scenario::ctx(&mut s));
+            sui::clock::set_for_testing(&mut timer, 2000000);
             battle::internal_create_pvp_battle_v3(
                 player,
                 opponent,
@@ -215,9 +217,10 @@ module battle_garden::battle_tests {
                 50,
                 fifth_move::standard_eligibility(),
                 fifth_move::standard_eligibility(),
-                &r,
+                &timer, &r,
                 test_scenario::ctx(&mut s),
             );
+            sui::clock::destroy_for_testing(timer);
             test_scenario::return_shared(r);
             test_scenario::return_shared(c);
         };
@@ -274,6 +277,8 @@ module battle_garden::battle_tests {
         {
             let c = test_scenario::take_shared<Config>(&s);
             let r = test_scenario::take_shared<Random>(&s);
+            let mut timer = sui::clock::create_for_testing(test_scenario::ctx(&mut s));
+            sui::clock::set_for_testing(&mut timer, 2000000);
             battle::internal_create_pvp_battle_v3(
                 player,
                 opponent,
@@ -283,9 +288,10 @@ module battle_garden::battle_tests {
                 50,
                 fifth_move::standard_eligibility(),
                 fifth_move::standard_eligibility(),
-                &r,
+                &timer, &r,
                 test_scenario::ctx(&mut s),
             );
+            sui::clock::destroy_for_testing(timer);
             test_scenario::return_shared(r);
             test_scenario::return_shared(c);
         };
@@ -331,14 +337,17 @@ module battle_garden::battle_tests {
             let r = test_scenario::take_shared<Random>(&s);
             let nft = TestNFT { id: object::new(test_scenario::ctx(&mut s)) };
             let eligibility = fifth_move::restore_pending(true, 1, 1, 1, vector[1]);
+            let mut timer = sui::clock::create_for_testing(test_scenario::ctx(&mut s));
+            sui::clock::set_for_testing(&mut timer, 2000000);
             battle::internal_create_ranked_bot_battle_v2<TestNFT>(
                 &c,
                 &nft,
                 bot,
                 eligibility,
-                &r,
+                &timer, &r,
                 test_scenario::ctx(&mut s),
             );
+            sui::clock::destroy_for_testing(timer);
             let TestNFT { id } = nft;
             object::delete(id);
             test_scenario::return_shared(r);
@@ -399,13 +408,16 @@ module battle_garden::battle_tests {
             let c = test_scenario::take_shared<Config>(&s);
             let r = test_scenario::take_shared<Random>(&s);
             let nft = TestNFT { id: object::new(test_scenario::ctx(&mut s)) };
+            let mut timer = sui::clock::create_for_testing(test_scenario::ctx(&mut s));
+            sui::clock::set_for_testing(&mut timer, 2000000);
             battle::internal_create_ranked_bot_battle_v2_standard<TestNFT>(
                 &c,
                 &nft,
                 bot,
-                &r,
+                &timer, &r,
                 test_scenario::ctx(&mut s),
             );
+            sui::clock::destroy_for_testing(timer);
             let TestNFT { id } = nft;
             object::delete(id);
             test_scenario::return_shared(r);

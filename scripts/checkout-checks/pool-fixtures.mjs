@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {rehearse,competingClaim,verifyHistory} from './pool-migration.mjs';
 import {Transaction} from '@mysten/sui/transactions';
 import {toBase64} from '@mysten/sui/utils';
 import {prepare,accept,reconcilePool,confirmPayment} from './marketplace/pool-service.mjs';
@@ -37,7 +37,7 @@ async function purchase(buyer,id){
   events:page([event]),objectChanges:page(outputs)}}};
 }
 export async function poolChecks({db,client,buyer,secondary,ref,sign,key,id,count,pending}){
- await db.query(await readFile('marketplace/pool-ledger.sql','utf8'));
+ await rehearse(db);
  const start=await count();
  for(const k of [buyer,secondary,key()]){
   const wallet=k.toSuiAddress(),recipient=k===buyer||k===secondary?ref.toSuiAddress():null;
@@ -55,6 +55,7 @@ export async function poolChecks({db,client,buyer,secondary,ref,sign,key,id,coun
   e.timestamp=new Date(0).toISOString();
   await assert.rejects(reconcilePool(ctx,digest));
   e.timestamp=time;
+  if(k===buyer)await competingClaim(db,inspectSale(d,digest),id);
   const proposals=await Promise.all([reconcilePool(ctx,digest),reconcilePool(ctx,digest)]);
   assert.equal(proposals.filter(x=>x.created).length,1);
   await pending(digest);
@@ -72,6 +73,8 @@ export async function poolChecks({db,client,buyer,secondary,ref,sign,key,id,coun
    effects:{status:'SUCCESS',checkpoint:{sequenceNumber:102,digest:'paid'},timestamp:time,
     events:page([]),objectChanges:page(rows)}}};
   const receipt=paid.transaction.digest;
+  if(recipient)await assert.rejects(db.query(`UPDATE nftree_pool_receipts
+    SET payment_digest=$1,settled_at=$2 WHERE digest=$3`,[receipt,time,digest]),/inconsistent referral payment/);
   ctx.read=async(_q,v)=>({data:v.digest===digest?d:paid});
   ctx.witness=async(q,v)=>structuredClone(await ctx.read(q,v));
   const before=await count();
@@ -88,6 +91,7 @@ export async function poolChecks({db,client,buyer,secondary,ref,sign,key,id,coun
   console.log('POOL PASS',k===buyer?'permanent':k===secondary?'linked':'direct',
     'commission MIST',credits.rows[0]?.amount??'0','invalid and duplicate payments blocked');
  }
+ await verifyHistory(db);
  assert.equal(await count(),start+2);
  console.log('Pool sale tests passed for permanent, linked and direct wallets');
 }

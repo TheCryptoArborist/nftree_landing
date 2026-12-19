@@ -11,7 +11,7 @@ import subprocess
 import tarfile
 import tempfile
 
-marker = 'Review homepage referrals and treasury dashboard without payments'
+marker = 'Rehearse NFTree pool ledger migration without activation'
 site = '4d62f7a3-d5c0-4808-a01e-d00b6e232d88'
 url = 'https://registry.npmjs.org/@embedded-postgres/linux-x64/-/linux-x64-17.12.0-beta.19.tgz'
 integrity = '8N6O9R9fadbb8Fnab2DUwhjVr4zKck8+Z1kTuEKiMdPvlzySv1vVNZLCttsv3ErkIkDwvHq0eWBNi9kAmfrPcw=='
@@ -43,7 +43,8 @@ def run(work):
                        stdin=subprocess.DEVNULL, preexec_fn=guard if isolated else None)
 
     # Copy only committed source and selected migrations to scratch space.
-    for name in ['marketplace/pool-dashboard.mjs','src/pool-referral.js','marketplace/pool-consent.mjs','marketplace/pool-service.mjs','marketplace/pool-sale.mjs','marketplace/pool-ledger.sql','src/primary-order.js','marketplace/checkout.mjs','public/marketplace/protocol.js',
+    for name in ['marketplace/pool-dashboard.mjs','src/pool-referral.js','marketplace/pool-consent.mjs','marketplace/pool-service.mjs','marketplace/pool-sale.mjs','marketplace/pool-ledger.sql',
+                 'marketplace/pool-preflight.sql','marketplace/pool-postflight.sql','marketplace/pool-rollback.sql','src/primary-order.js','marketplace/checkout.mjs','public/marketplace/protocol.js',
                  'marketplace/order-service.mjs','marketplace/settlement.mjs','public/marketplace/payout-proof.js',
                  'public/marketplace/allocation.js','netlify/functions/grove-core.mjs',
                  'netlify/functions/nftree-partners.mjs'] + [
@@ -61,6 +62,7 @@ def run(work):
     (work/'package.json').write_text('{"type":"module"}')
     (work/'node_modules').symlink_to(root/'node_modules',target_is_directory=True)
     shutil.copyfile(here/'suite.mjs',work/'suite.mjs')
+    shutil.copyfile(here/'pool-migration.mjs',work/'pool-migration.mjs')
     shutil.copyfile(here/'pool-fixtures.mjs',work/'pool-fixtures.mjs')
     # Replace dependencies in the throwaway copy only. No live RPC or database.
     def replace(path,old,new):
@@ -114,7 +116,20 @@ def run(work):
     try:
         del safe['LD_LIBRARY_PATH']
         safe['NFTREE_CHECKOUT_FIXTURE']=str(work)
-        command(shutil.which('node'),work/'suite.mjs',timeout=90)
+        # Require explicit completion evidence from the isolated process.
+        with (work/'checks.log').open('w+') as log:
+            subprocess.run([shutil.which('node'),work/'suite.mjs'],cwd=work,env=safe,
+                           stdin=subprocess.DEVNULL,stdout=log,preexec_fn=guard,timeout=90,check=True)
+            log.seek(0)
+            output=log.read()
+        print(output,flush=True)
+        for evidence in ('POOL PASS busy ledger, atomic failure, historical backfill, duplicate install, empty rollback and reinstall',
+                         'POOL PASS historical original and concurrent cross-channel claim blocked',
+                         'POOL PASS occupied rollback refused, immutable consent and receipts, claim parity',
+                         'Pool sale tests passed for permanent, linked and direct wallets',
+                         'NFTree.net checkout suite complete 44'):
+            if evidence not in output.splitlines():
+                raise RuntimeError('Missing rehearsal result: '+evidence)
     finally:
         safe['LD_LIBRARY_PATH']=str(native/'lib')
         command(pg/'pg_ctl','-D',data,'-m','immediate','-w','stop')

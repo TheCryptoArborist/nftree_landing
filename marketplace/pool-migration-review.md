@@ -1,0 +1,23 @@
+# NFTree sales pool settlement migration
+
+**Decision — ready for isolated rehearsal only.** Based on the published 61c19af source. No production records or permissions were inspected. No migration has been installed. The previous successful build predates these changes.
+
+## Changes and safeguards
+
+- Three empty or derived tables record buyer consent, pool receipts and original NFT IDs shared with individually selected official sales. Only IDs from existing individual-sale receipts are copied. Historical mints receive no retroactive credit. No changes to the collection, sale contracts, binding records or payment configuration.
+- The former draft copied IDs before installing triggers, so a competing writer could slip through. One atomic statement now takes a nonwaiting write lock before copying. It can briefly block new individual receipt writes until commit. If busy, leave the ledger disconnected and reschedule. Never bypass a duplicate or clear data to force installation.
+- Each consent is restricted to one of four configured Sui pools and two minutes. A receipt must reference that buyer, pool and acceptance interval. Each original, purchase, received coin and payment digest has a uniqueness check in its applicable table. New receipts start pending. Only one transition to paid is permitted.
+- For a referred 25 SUI mint, settlement requires the matching 1 SUI commission at commit. A direct mint requires no corresponding commission. The expected referred split is 20 SUI Tree Treasury, 1.25 SUI Tree Fund reserve, 1 SUI referral and 2.75 SUI combined project development. Direct sales allocate 3.75 SUI to development. Individual sales retain their own accounting. Community resales and TradePort are outside this change.
+- Database checks enforce consistency. They cannot prove a signature, NFT delivery or payment on Sui. Existing application verification and independent chain evidence remain necessary. Do not allow general clients to write ledger or commission records.
+
+## Approval sequence
+
+1. With approval for one NFTree.net production build, commit the candidate and fixture files outside netlify/database/migrations. Use the exact subject `Rehearse NFTree pool ledger migration without activation`. The existing build guard requires the official site, main, production and matching commit. The fixture uses a temporary Unix-socket PostgreSQL instance, synthetic signatures and no live DB connection. Require the checkout suite completion and POOL PASS logs including concurrent claims, rollback, direct and referred cases. A failed build consumes the attempt. Stop before another.
+2. Before separate live approval, confirm a recoverable backup, owner access, permissions for future receipt writers and dashboard readers, and an approved quiet window. Review the read-only pool-preflight.sql under the migration role. Require read committed isolation, all permission flags true, six absent candidate objects, no conflicting triggers and zero invalid IDs. Verify the role can lock and alter primary receipts. Record counts. Treat any drift as a stop.
+3. Only after explicit live schema approval, promote only the rehearsed pool-ledger.sql as a new timestamped Netlify migration through the Git-connected site. Never add rollback or preflight scripts to automatic migrations. Check for other unapplied migrations before publishing. Keep payments disabled.
+4. Compare pool-postflight.sql with the baseline. Require ten enabled triggers, zero new pool reviews and receipts, zero mismatches, claims equal to selected sales and no unexplained changes to counts. Check dashboard read access. The connected ledger should be empty. This step requires no real purchase.
+5. If installation fails, verify atomic rollback before retrying. For an installed but unused ledger, pool-rollback.sql is a separate, approval-only forward migration. It takes exclusive locks, refuses any reviews or receipts or inconsistent claims, and preserves original records. Once used, suspend writers and repair forward. Never delete history or reuse an applied migration name.
+
+## Separate activation work
+
+The homepage still performs a referral preview only. Keep the launch checkpoint unset and all payment routes disabled. Before any paid pilot, verify buyer consent tied to the exact purchase, binding changes between review and sale, independent confirmation, treasury signing, payment retries and reconciliation. Review production privileges, retention for unsigned reviews and the dashboard limit of 5,000 receipts. The database cannot prevent two separately authorized external transfers before recording them. Use a single reviewed settlement workflow that spends only the verified sale coin.

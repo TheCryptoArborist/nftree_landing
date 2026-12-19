@@ -496,7 +496,7 @@ ${s}`)}return e}function dW(e,t){if(typeof e!="object"||!e)return e;var n=e[Symb
    T(we);
    if(we===null||we<=0n||j!==we)throw Error("Reroll blocked: check the updated TREE price before continuing.");
    le=y2(we,A.battleVersion);
-   const {prepareReroll}=await import("./tree-reroll-v1.js");
+   const {prepareReroll}=await import("./tree-reroll-v2.js");
    re=await prepareReroll({owner:U,battle:A.battleId,config:z,random:y,cost:le,verify:lK});
  }catch(error){
    k("idle");

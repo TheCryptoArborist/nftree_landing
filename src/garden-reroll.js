@@ -44,6 +44,9 @@ export async function prepareReroll({owner, battle, config, random, cost, verify
   const [payment] = tx.splitCoins(coin,[tx.pure.u64(cost)]);
   tx.moveCall({target:pkg+'::battle::reroll_pvp_v3_moves',typeArguments:[TREE],
     arguments:[tx.object(battle),tx.object(config),payment,tx.object(random)]});
+  // Sui may select a newer Validity format for address-balance gas.
+  // Request a bounded ValidDuring window understood by this SDK before resolution.
+  await setRerollWindow(tx, client, signal);
   const bytes = await tx.build({client});
   const result = await client.simulateTransaction({transaction:bytes,signal,include:{balanceChanges:true}});
   if (result.$kind !== 'Transaction' || !result.Transaction.status.success)
@@ -52,4 +55,18 @@ export async function prepareReroll({owner, battle, config, random, cost, verify
     ({address,amount,coinType})=>({owner:{AddressOwner:address},amount,coinType})
   )},owner,cost);
   return Transaction.from(bytes);
+}
+
+export async function setRerollWindow(tx, client, signal) {
+  const [{chainIdentifier}, {systemState}] = await Promise.all([
+    client.getChainIdentifier({signal}), client.getCurrentSystemState({signal})
+  ]);
+  if (chainIdentifier !== '4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S')
+    throw Error('Reroll blocked: Sui mainnet could not be verified. No wallet request was sent.');
+  const epoch = BigInt(systemState.epoch);
+  tx.setExpiration({ValidDuring:{
+    minEpoch:String(epoch), maxEpoch:String(epoch+1n),
+    minTimestamp:null, maxTimestamp:null, chain:chainIdentifier,
+    nonce:crypto.getRandomValues(new Uint32Array(1))[0]
+  }});
 }

@@ -405,7 +405,7 @@ console.log('Queue timeout, failover, cancellation, stale state and terminal mat
 
 // Paid reroll. Import the actual release artifact, using only synthetic coins.
 {
-  const {selectCoins,prepareReroll}=await import(new URL('tree-reroll-v1.js',assets));
+  const {selectCoins,prepareReroll}=await import(new URL('tree-reroll-v2.js',assets));
   assert.equal(typeof prepareReroll,'function');
   const coin=(d,balance)=>({objectId:'0x'+d.repeat(64),balance});
   const first=coin('1','8000000000'),second=coin('2','12000000000');
@@ -423,10 +423,26 @@ console.log('Queue timeout, failover, cancellation, stale state and terminal mat
     const action=js.slice(js.indexOf('rerollBusy=p.useRef(false)'),js.indexOf('terminalRef=p.useRef(null)'));
     assert.ok(action.includes('finally{rerollBusy.current=false}'));
     assert.ok(action.includes('j!==we')&&action.includes('verify:lK'));
-    assert.ok(action.includes('import("./tree-reroll-v1.js")'));
+    assert.ok(action.includes('import("./tree-reroll-v2.js")'));
     assert.ok(!/await IK\(|dryRunTransactionBlock/.test(action));
     assert.equal(action.split('await rc(').length,2);
     assert.ok(action.indexOf('await prepareReroll(')<action.indexOf('await rc('));
   }
   console.log('Paid reroll coin and wallet guards passed without submitting transactions.');
+}
+{
+  const {setRerollWindow}=await import(new URL('tree-reroll-v2.js',assets));
+  const {Transaction}=await import('@mysten/sui/transactions');
+  const chainIdentifier='4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
+  const client={getChainIdentifier:async()=>({chainIdentifier}),
+    getCurrentSystemState:async()=>({systemState:{epoch:'1346'}})};
+  const tx=new Transaction();
+  await setRerollWindow(tx,client);
+  const exp=tx.getData().expiration.ValidDuring;
+  assert.deepEqual([exp.minEpoch,exp.maxEpoch,exp.chain],['1346','1347',chainIdentifier]);
+  assert.ok(Number.isInteger(exp.nonce)&&exp.nonce>=0&&exp.nonce<=4294967295);
+  await assert.rejects(setRerollWindow(tx,{...client,getChainIdentifier:async()=>({chainIdentifier:'other'})}),/mainnet/);
+  const source=readFileSync(new URL('../src/garden-reroll.js',import.meta.url),'utf8');
+  assert.match(source,/await setRerollWindow\(tx, client, signal\);\s*const bytes = await tx.build/);
+  console.log('Reroll mainnet and expiration checks passed.');
 }

@@ -37,7 +37,7 @@ def verify(path, expected):
     require(digest.hexdigest() == expected, "Checksum mismatch: " + path.name)
 
 
-def tools(tmp, env):
+def tools(tmp, env, framework=FRAMEWORK):
     archive = tmp / "sui.tgz"
     subprocess.run(["curl", "-q", "-fsSL", "--proto", "=https", "--retry", "1",
                     "--max-time", "240", "-o", archive, RELEASE],
@@ -55,7 +55,7 @@ def tools(tmp, env):
     archive.unlink()
 
     # Populate the pinned Move cache before disabling networking.
-    cache = tmp / ".move/git" / ("https___github_com_MystenLabs_sui_git_" + FRAMEWORK)
+    cache = tmp / ".move/git" / ("https___github_com_MystenLabs_sui_git_" + framework)
     cache.mkdir(parents=True)
     def dep(*args):
         subprocess.run(["git", *args], cwd=cache, env=env, check=True, timeout=120)
@@ -65,8 +65,8 @@ def tools(tmp, env):
     dep("config", "remote.origin.partialclonefilter", "blob:none")
     dep("sparse-checkout", "set", "--cone", "crates/sui-framework/packages/move-stdlib",
         "crates/sui-framework/packages/sui-framework")
-    dep("fetch", "-q", "--depth=1", "--filter=blob:none", "--no-tags", "origin", FRAMEWORK)
-    dep("checkout", "-q", "--detach", FRAMEWORK)
+    dep("fetch", "-q", "--depth=1", "--filter=blob:none", "--no-tags", "origin", framework)
+    dep("checkout", "-q", "--detach", framework)
     return cli
 
 

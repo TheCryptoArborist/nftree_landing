@@ -1,5 +1,5 @@
 [build]
-  command = "node scripts/inventory-dashboard-checks.mjs && python3 scripts/nftree-move-build.py && python3 scripts/checkout-checks/build.py && npm run build"
+  command = "node scripts/inventory-dashboard-checks.mjs && python3 scripts/nftree-move-build.py && python3 scripts/check-garden-move.py && python3 scripts/checkout-checks/build.py && npm run build"
   publish = "public"
 
 [build.environment]

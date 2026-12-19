@@ -109,7 +109,7 @@ export function socialCardComponent(React, jsx) {
     const share = async () => {
       try {
         if (navigator.share && navigator.canShare?.({ files: [card.file] })) {
-          await navigator.share({ title: `${mode} result`, text: message + "\n" + WEBSITE, files: [card.file] });
+          await navigator.share({ title: `${mode} result`, text: message + "\n" + WEBSITE + "\n\nWant to try it free first? No wallet needed. https://nftree.net/battle/", files: [card.file] });
         } else setStatus("Image sharing is unavailable here. Save the card, then attach it in your social app.");
       } catch (e) {
         if (e.name !== "AbortError") setStatus("Sharing failed. Save the card and attach it in your social app.");

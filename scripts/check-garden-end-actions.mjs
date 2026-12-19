@@ -211,3 +211,22 @@ for(const file of ['index-tree-lock-v16.js','garden-bot-same-origin-preview.js',
  for(const anchor of ['PvpUI.Badge','PvpUI.Lobby','await gardenReview(Y,_.queueId,U)','const ae=await u(I,Hf,gardenReview)',quick])assert.ok(client.includes(anchor),anchor);
 }
 console.log('PvP availability, invitations, mobile routing and Telegram delivery fixtures passed.');
+
+// Production-only checks for the social invitation and free practice fallback.
+const freePlayUrl='https://nftree.net/battle/';
+assert.ok(share.message.endsWith(freePlayUrl)&&share.message.includes(share.url));
+const intents=Object.fromEntries(share.links);
+assert.equal(new URL(intents['Post on X']).searchParams.get('text'),share.message);
+assert.equal(new URL(intents.Telegram).searchParams.get('url'),share.url);
+assert.ok(new URL(intents.Telegram).searchParams.get('text').endsWith(freePlayUrl));
+assert.equal(new URL(intents.Facebook).searchParams.get('u'),share.url);
+assert.ok(decodeURIComponent(intents.Messages).endsWith(freePlayUrl));
+assert.ok(share.message.replace(/https:\/\/[^\s]+/g,'x'.repeat(23)).length<275);
+const arenaPage=readFileSync(new URL('../arena-entry.html',assets),'utf8');
+for(const part of ['summary_large_image','/battle/assets/arena/duel.jpg','index-tree-lock-v16.js','pvp-lobby.css'])
+ assert.ok(arenaPage.includes(part));
+for(const part of ['challenge.jpg','duel.jpg','logo.webp','forest.webp','guardian.webp','challenger.webp','Bangers.ttf'])
+ assert.ok(readFileSync(new URL('arena/'+part,assets)).length>1024);
+for(const file of ['arcade-result-share-builder.js','garden-bot-social-card.js'])
+ execFileSync(process.execPath,['--input-type=module','--check'],{input:readFileSync(new URL(file,assets)),stdio:['pipe','ignore','inherit']});
+console.log('PvP poster, captions and free practice links verified.');

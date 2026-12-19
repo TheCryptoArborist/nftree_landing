@@ -38,34 +38,26 @@ export function canJoin(before,now,id,address){
  return !!address&&!!before&&!!now&&before.id===now.id&&before.player===now.player&&
   ['open','waiting'].includes(state(now,id,address));
 }
+const practice='https://nftree.net/battle/';
+const free='Want to try it free first? No wallet needed. '+practice;
+export function withPractice(caption){return caption+'\n\n'+free}
 export function shareLinks(id){
  if(!valid(id))throw Error('Missing challenge');
- const url=destination(id),text='⚔️ Garden Battles • Challenger waiting! First to 50 Growth. NFTree required. 3 SUI entry + gas, 5 SUI to the winner. Check availability on NFTree.net.';
+ const url=destination(id),text='Think you can beat me? ⚔️ I’m in the Garden Battles PvP queue. First to 50 Growth takes 5 SUI. Bring an NFTree and 3 SUI + gas.';
  const link=(site,args)=>site+'?'+new URLSearchParams(args);
- return {text,url,links:[
-  ['Post on X',link('https://twitter.com/intent/tweet',{text,url})],
-  ['Telegram',link('https://t.me/share/url',{url,text})],
+ const message=withPractice(text+'\n'+url);
+ return {text,url,message,links:[
+  ['Post on X',link('https://twitter.com/intent/tweet',{text:message})],
+  ['Telegram',link('https://t.me/share/url',{url,text:withPractice(text)})],
   ['Facebook',link('https://www.facebook.com/sharer/sharer.php',{u:url})],
-  ['Messages','sms:?body='+encodeURIComponent(text+' '+url)]
+  ['Messages',(/iPad|iPhone|iPod/.test(globalThis.navigator?.userAgent||'')?'sms:&body=':'sms:?body=')+encodeURIComponent(message)]
  ]};
 }
+const poster='/battle/assets/arena/challenge.jpg';
 async function imageCard(){
- const c=document.createElement('canvas');c.width=1200;c.height=630;
- const g=c.getContext('2d'),bg=g.createLinearGradient(0,0,1200,630);
- bg.addColorStop(0,'#041820'); bg.addColorStop(1,'#11463a');
- g.fillStyle=bg;g.fillRect(0,0,1200,630);
- g.strokeStyle='#53ebbc36';g.lineWidth=2;
- for(let r=90;r<610;r+=29){g.beginPath();g.arc(1000,312,r,0,7);g.stroke()}
- const line=(s,y,size,color)=>{g.fillStyle=color;g.font='bold '+size+'px system-ui';g.fillText(s,64,y,805)};
- line('NFTREE.NET    /    GARDEN BATTLES',94,30,'#71f7ce');
- line('Challenger waiting',221,77,'#ffe19a');
- line('First to 50 Growth',298,48,'white');
- line('3 SUI entry   •   5 SUI to the winner',405,38,'#83fbd6');
- line('NFTree required. Gas is separate.',459,28,'white');
- line('Check availability at NFTree.net/battle/pvp',558,30,'#ffe19a');
- const img=new Image();img.src='/battle/assets/battle-trees/player-stage-3.png';
- try{await img.decode();const k=Math.min(340/img.width,470/img.height);g.drawImage(img,995-img.width*k/2,315-img.height*k/2,img.width*k,img.height*k)}catch{}
- return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(new File([b],'Garden-Battles.png',{type:'image/png'})):reject(Error('Image unavailable'))));
+ const response=await fetch(poster);
+ if(!response.ok||!response.headers.get('content-type')?.startsWith('image/jpeg'))throw Error('Missing poster');
+ return new File([await response.blob()],'Garden-Battles-PvP.jpg',{type:'image/jpeg'});
 }
 export function createLobby({React,read,queue,Wallet,useBattle,nightly,phantom}){
  const {createElement:h,useState,useRef,useEffect}=React;
@@ -122,7 +114,7 @@ export function createLobby({React,read,queue,Wallet,useBattle,nightly,phantom})
  }
  function Sharing({q,address,update}){
   const dialog=useRef(null),[message,tell]=useState(''),[file,save]=useState(null);
-  const {url,text,links}=shareLinks(q.id);
+  const {url,message:captionText,links}=shareLinks(q.id);
   async function open(){
    const live=await update();
    if(live?.id!==q.id||state(live,null,address)!=='mine'||!dialog.current)return;
@@ -130,26 +122,33 @@ export function createLobby({React,read,queue,Wallet,useBattle,nightly,phantom})
    imageCard().then(save).catch(()=>tell('Artwork unavailable. You can still share the link.'));
   }
   async function copy(){try{await navigator.clipboard.writeText(url);tell('Invitation link copied.')}catch{tell('Select and copy the link above.')}}
+  const photo={title:'Garden Battles',text:captionText,files:[file]};
+  const withArt=file&&navigator.canShare?.(photo);
   async function native(){
-   try{const args={title:'Garden Battles',text,url};
-    if(file&&navigator.canShare?.({files:[file]}))args.files=[file];
+   try{const args=withArt?photo:{title:'Garden Battles',text:captionText};
     await navigator.share(args);
    }catch(e){if(e.name!=='AbortError')tell('Try Copy link or download the card.')}
   }
-  function download(){
-   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();
-   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  async function caption(){
+   try{await navigator.clipboard.writeText(captionText);tell('Caption and challenge link copied.')}
+   catch{tell('Copy the caption and link from the caption above.')}
   }
   return h('div',{className:'gp-sharing'},btn('Share challenge ↗',open,false,'gp-primary'),
    h('dialog',{ref:dialog,'aria-label':'Share PvP challenge'},
-    btn('Close',()=>dialog.current.close(),false,'gp-close'),h('small',null,'GARDEN BATTLES'),
-    h('h2',null,'Invite an opponent'),h('p',null,text),
-    h('input',{readOnly:true,value:url,'aria-label':'Invitation link',onFocus:e=>e.target.select()}),
-    h('div',{className:'gp-buttons'},navigator.share&&btn('Share to apps',native,false,'gp-primary'),btn('Copy link',copy),
-      ...links.map(([title,href])=>h('a',{key:title,href,target:href.startsWith('sms:')?undefined:'_blank',rel:'noopener noreferrer'},title)),
-      btn('Download card',download,!file)),
-    h('p',null,'Anyone with the link can view the challenge. The card is a snapshot. Share the link for live availability.'),
-    h('span',{role:'status'},message)));
+    h('div',{className:'gp-share-head'},h('h2',null,'Invite an opponent'),btn('Close',()=>dialog.current.close())),
+    h('div',{className:'gp-share-body'},
+     h('img',{src:poster,width:1080,height:1350,loading:'lazy',alt:'Two Garden Battles trees face off. Think you can beat me?'}),
+     h('div',null,
+      h('textarea',{readOnly:true,rows:5,value:captionText,'aria-label':'Challenge caption',onFocus:e=>e.target.select()}),
+      h('input',{readOnly:true,value:url,'aria-label':'Invitation link',onFocus:e=>e.target.select()}),
+      h('div',{className:'gp-buttons'},
+       h('a',{href:poster,download:'Garden-Battles-PvP.jpg',className:'gp-primary'},'Save poster'),
+       btn('Copy caption + link',caption),
+       ...links.map(([title,href])=>h('a',{key:title,href,target:href.startsWith('sms:')?undefined:'_blank',rel:'noopener noreferrer'},title)),
+       navigator.share&&btn(withArt?'Share with poster':'Share link',native),
+       btn('Copy link',copy)),
+      h('span',{role:'status'},message),
+      h('p',null,'For a photo post on X, save the poster, open Post on X and attach it. For Facebook, paste the copied caption into your post.')))));
  }
  function Lobby({queued=false,blocked,busy,join,recover,recovering,guide,benefits,refundPending}){
   const {q,error,update,at}=useLive();
@@ -185,27 +184,36 @@ export function createLobby({React,read,queue,Wallet,useBattle,nightly,phantom})
    finally{locked.current=false;setPending(false)}
   }
   return h('section',{className:'gp-lobby gp-'+mode,'aria-label':'PvP lobby'},
-   h('div',{className:'gp-copy'},
-    h('a',{href:'/battle/'},'‹ All battle modes'),
-    h('h1',null,'PvP Battle Arena'),
-    h('div',{className:'gp-status',role:'status'},label),h('p',null,info),
-    h('div',{className:'gp-terms'},...['3 SUI|Entry','5 SUI|Winner','50|Growth'].map(pair=>{
-     const [value,label]=pair.split('|');return h('div',{key:label},h('b',null,value),label)})),
-    h('p',null,'NFTree required. 1 SUI of the 6 SUI pot funds TREE buybacks. Network gas is separate.'),
-    h('div',{className:'gp-buttons'},btn('Card guide',guide),btn('TREE benefits',benefits))),
+   h('div',{className:'gp-rail'},
+    h('a',{href:'/battle/'},'‹ Battle modes'),
+    h('div',{className:'gp-status',role:'status'},label)),
+   h('div',{className:'gp-stage'},
+    h('div',{className:'gp-scene','aria-hidden':true},
+     h('img',{src:'/battle/assets/arena/guardian.webp',alt:''}),
+     h('strong',null,'VS'),
+     h('img',{src:'/battle/assets/arena/challenger.webp',alt:''})),
+    h('div',{className:'gp-bill'},
+     h('img',{src:'/battle/assets/arena/logo.webp',alt:'The Garden Battles'}),
+     h('h1',null,'PvP Arena'),
+     h('div',{className:'gp-stakes'},'Winner takes ',h('b',null,'5 SUI')),
+     h('div',{className:'gp-goal'},'First to 50 Growth'))),
    h('div',{className:'gp-action'},
+    h('p',{className:'gp-summary'},blocked?'Finish your active session before joining.':info),
     mode==='expired'?h('a',{className:'gp-primary',href:base},'View current queue'):
-    !address?h('div',null,h('h2',null,'Connect to play'),h(WalletChoices,{id})):
-    h('div',null,h('h2',null,blocked?'Finish your active session':'Ready to play?'),
-     mode!=='mine'&&btn(busy||pending?'Checking entry…':mode==='waiting'?'Review challenge · 3 SUI':'Review queue entry · 3 SUI',()=>review.current.showModal(),!allowed,'gp-primary'),
-     btn(recovering?'Checking…':'Check my queue',recover,recovering||pending||busy)),
-    h('p',{role:'status'},notice),
-    h('div',{className:'gp-update'},at?'Checked '+new Date(at).toLocaleTimeString():'Live queue',btn('Refresh',()=>update(),pending||busy))),
+    !address?h('details',{className:'gp-connect',open:id!==null},
+      h('summary',{className:'gp-primary'},'Connect to play · 3 SUI'),h('a',{className:'gp-free',href:practice},'Try Free Practice without a wallet →'),h(WalletChoices,{id})):
+    mode!=='mine'&&btn(busy||pending?'Checking entry…':mode==='waiting'?'Review challenge · 3 SUI':'Enter arena · 3 SUI',()=>review.current.showModal(),!allowed,'gp-primary'),
+    h('div',{role:'status'},notice),
+    h('p',{className:'gp-rules'},'NFTree required · 3 SUI per player + gas · 1 SUI of the pot funds TREE buybacks.')),
+   h('a',{className:'gp-free',href:practice},'Want to try it free first? ',h('b',null,'Play Free Practice →')),
+   h('div',{className:'gp-tools'},btn('Card guide',guide),btn('TREE benefits',benefits),
+    address&&btn(recovering?'Checking…':'Check my queue',recover,recovering||pending||busy),
+    btn('Refresh',()=>update(),pending||busy),at&&h('small',null,'Checked '+new Date(at).toLocaleTimeString())),
    h('dialog',{ref:review,'aria-label':'Review PvP payment'},
      h('h2',null,'Review entry · 3 SUI'),
      h('p',null,'The wallet will request 3 SUI plus gas. The winner receives 5 SUI. The remaining 1 SUI funds TREE buybacks.'),
      h('p',null,'This is a public queue. If it changes during wallet approval, you may face another player or wait for a match. Refunds are available only while unmatched.'),
      h('div',{className:'gp-buttons'},btn('Cancel',()=>review.current.close()),btn('Continue to wallet',approve,!allowed,'gp-primary'))));
  }
- return {Lobby,Badge};
+ return {Lobby,Badge,withPractice};
 }

@@ -1,3 +1,7 @@
+function battleLink(game){
+ if(game.id!=='garden-bot'&&game.id!=='pvp')return 'https://tree-token.xyz/play/';
+ return 'https://nftree.net/battle/'+(game.id==='pvp'?'pvp':'garden-bot')+'\n\nWant to try it free first? No wallet needed. https://nftree.net/battle/';
+}
 export const shareGames=[
  {id:'treeforce89',name:'Tree Force ’89',url:'https://tree-token.xyz/play/treeforce89/',art:'/assets/arcade/tree-force-89-poster.webp'},
  {id:'canopy-breaker',name:'Canopy Breaker',url:'https://tree-token.xyz/play/canopy-breaker/',art:'/assets/arcade/canopy-breaker-game.webp'},
@@ -10,7 +14,7 @@ const shareCardHooks={
  'garden-bot':['CAN YOUR STRATEGY OUTSMART THE BOT?','YOUR NEXT MOVE COULD CHANGE THE MATCH.','WHAT WOULD YOU PLAY NEXT? FIND OUT.'],
  pvp:['WHAT HAPPENS WHEN YOUR GARDEN GOES TO WAR?','WHO WINS WHEN TWO GARDENS COLLIDE?','YOUR NEXT RIVAL IS WAITING. READY?']
 };
-export function shareMessages(game,challenge=false){const link='https://tree-token.xyz/play/';return challenge?[
+export function shareMessages(game,challenge=false){const link=battleLink(game);return challenge?[
  `Who’s up for ${game.name}? Play a run and reply with your result. Let’s see what you’ve got! 🌳 ${link}`,
  `Your next arcade challenge: ${game.name}. I’m playing—join me and share your run! 🌳 ${link}`,
  `Calling the TREE crew: take on ${game.name} and reply with your gameplay. Your move! 🌳 ${link}`
@@ -52,7 +56,7 @@ export function resultMessages(game,run=null){
  const points=Number.isSafeInteger(run?.score)?run.score.toLocaleString('en-US'):null;
  const stage=Number.isSafeInteger(run?.stage)&&run.stage>0?`${game.id==='canopy-breaker'?'Grove':'Wave'} ${run.stage}`:null;
  const stats=points?`${points} points${stage?' · '+stage:''}`:'Match complete';
- const link='https://tree-token.xyz/play/';
+ const link=battleLink(game);
  const hooks={treeforce89:['The canopy called. I answered. 🚀','Canopy crew, you’re up! 🌳','New challenger wanted. 🎮'],
  'canopy-breaker':['Bricks down. Roots up. 🌳','Got a better bounce? 🎮','The canopy has a new challenger. 🍃'],
  'garden-bot':['Planted my strategy. Finished the fight. 🌱','Garden crew, your move! 🌳','Big roots. Bigger strategy. 🎮'],

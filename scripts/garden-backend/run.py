@@ -3,14 +3,14 @@ import os, subprocess as sp, tempfile, shutil, re, hashlib, json
 from pathlib import Path
 root=Path(__file__).resolve().parent
 def git(*cmd):return sp.check_output(['git',*cmd],text=True).strip()
-if git('log','-1','--format=%s')!='Validate isolated Garden Battles backend on NFTree.net':
+if git('log','-1','--format=%s')!='Recheck corrected Garden Battles backend on NFTree.net':
     raise SystemExit(0)
 expected=dict(SITE_ID='4d62f7a3-d5c0-4808-a01e-d00b6e232d88',NETLIFY='true',BRANCH='main',
               CONTEXT='production',COMMIT_REF=git('rev-parse','HEAD'))
 if any(os.getenv(k)!=v for k,v in expected.items()) or os.getenv('URL','').rstrip('/')!='https://nftree.net':
     raise SystemExit('NFTree.net production builder required')
 archive=root/'source.tar.gz'
-if hashlib.sha256(archive.read_bytes()).hexdigest()!='7178f2c50d6f91626fbef470a4a154a79f4ca8cd439d27ea1472b175cf93a7ba':raise SystemExit('Backend source mismatch')
+if hashlib.sha256(archive.read_bytes()).hexdigest()!='0fd24823acfef251354ddecda57c8bd94901f7c008c5f9702efb19d3dba999dc':raise SystemExit('Backend source mismatch')
 failures=[]
 with tempfile.TemporaryDirectory(prefix='garden-backend-') as temp:
     work=Path(temp)
@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory(prefix='garden-backend-') as temp:
             for msg in (details or lines[-18:])[:35]:print('GB DIAGNOSTIC',msg[:350])
         print('GB END',label,result.returncode,flush=True)
         return result.returncode==0
-    print('GB source 00788e8c6216b574bd7978e532a652d46b38815a',flush=True)
+    print('GB source a9c68e63d8d238b62eef52dd18c2e533738d8dc8',flush=True)
     npm=['npm','ci','--include=dev','--no-audit','--no-fund','--fetch-retries=2']
     if not run('install',npm,optional=True):
         if not run('install-retry',npm+['--legacy-peer-deps']):raise SystemExit('Backend install failed')

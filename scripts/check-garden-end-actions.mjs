@@ -402,3 +402,31 @@ console.log('Queue timeout, failover, cancellation, stale state and terminal mat
   db.close();
   console.log('PvP announcement fixtures passed without sending messages.');
 }
+
+// Paid reroll. Import the actual release artifact, using only synthetic coins.
+{
+  const {selectCoins,prepareReroll}=await import(new URL('tree-reroll-v1.js',assets));
+  assert.equal(typeof prepareReroll,'function');
+  const coin=(d,balance)=>({objectId:'0x'+d.repeat(64),balance});
+  const first=coin('1','8000000000'),second=coin('2','12000000000');
+  const cost=20000000000n;
+  const client={listCoins:async ({cursor,coinType})=>{
+    assert.equal(coinType,(await import('./pvp-announcements.mjs')).treeType);
+    return cursor?{objects:[second],hasNextPage:false}:{objects:[first],hasNextPage:true,cursor:'next'};
+  }};
+  assert.deepEqual(await selectCoins(client,'owner',cost),[first.objectId,second.objectId]);
+  assert.deepEqual(await selectCoins(client,'owner',cost+1n),[]);
+  await assert.rejects(selectCoins({listCoins:async()=>({objects:[first,first]})},'owner',cost),/Incomplete/);
+  await assert.rejects(selectCoins({listCoins:async()=>{throw Error('offline')}},'owner',cost),/offline/);
+  for(const file of ['index-tree-lock-v16.js','garden-bot-same-origin-preview.js','pvp-mobile-preview.js']){
+    const js=readFileSync(new URL(file,assets),'utf8');
+    const action=js.slice(js.indexOf('rerollBusy=p.useRef(false)'),js.indexOf('terminalRef=p.useRef(null)'));
+    assert.ok(action.includes('finally{rerollBusy.current=false}'));
+    assert.ok(action.includes('j!==we')&&action.includes('verify:lK'));
+    assert.ok(action.includes('import("./tree-reroll-v1.js")'));
+    assert.ok(!/await IK\(|dryRunTransactionBlock/.test(action));
+    assert.equal(action.split('await rc(').length,2);
+    assert.ok(action.indexOf('await prepareReroll(')<action.indexOf('await rc('));
+  }
+  console.log('Paid reroll coin and wallet guards passed without submitting transactions.');
+}

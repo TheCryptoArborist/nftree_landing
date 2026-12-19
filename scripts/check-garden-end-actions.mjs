@@ -104,3 +104,53 @@ for(const [width,height,top,bottom,expected] of [
   assert.equal(scrolled,expected);
 }
 console.log('Desktop battle entry and asset checks passed.');
+
+// Phase 1. Keep these checks inside the existing NFTree.net-only production gate.
+const {resumeTarget,walletDestination,wantsPractice,createShell}=await import(new URL('garden-shell.mjs',assets));
+const player='0xabc', opponent='0xdef';
+const game={battleId:'example',player1:player,player2:opponent,isBotBattle:true,finished:false};
+const queue={queueId:'queue',player};
+assert.equal(resumeTarget(undefined,game,queue),null);
+assert.equal(resumeTarget('unrelated',game,queue),null);
+assert.equal(resumeTarget(player.toUpperCase(),game,queue).url,'/battle/garden-bot');
+assert.equal(resumeTarget(opponent,{...game,isBotBattle:false},null).url,'/battle/pvp');
+assert.equal(resumeTarget(player,{...game,finished:true},null),null);
+assert.equal(resumeTarget(player,{...game,winner:opponent},null),null);
+assert.equal(resumeTarget(player,null,queue).label,'Resume PvP queue');
+assert.equal(resumeTarget(player,null,{...queue,player:opponent}),null);
+assert.equal(wantsPractice('garden-bot','?practice=1',false),true);
+assert.equal(wantsPractice('garden-bot','?practice=1',true),false);
+assert.equal(wantsPractice('pvp','?practice=1',false),false);
+assert.equal(wantsPractice('garden-bot','',false),false);
+for(const mode of ['garden-bot','pvp']){
+ assert.equal(walletDestination('/battle/'+mode+'/'),'https://nftree.net/battle/'+mode);
+}
+for(const path of ['//outside.example','/battle/pvp/other','/battle/garden-bot-preview','/battle/pvp?redirect=x']){
+ assert.equal(walletDestination(path),'https://nftree.net/battle/');
+}
+const chrome=readFileSync(new URL('garden-shell.css',assets),'utf8');
+assert.ok(chrome.includes('.gs-playing .gs-in-game'));
+assert.ok(css.includes('grid-area: 9 / 1 / 10 / -1'));
+for(const entry of ['','garden-bot/','garden-bot-preview/','pvp-preview/','leaderboard/','trials/']){
+ const html=readFileSync(new URL('../'+entry+'index.html',assets),'utf8');
+ assert.ok(html.includes('/battle/assets/garden-shell.css'));
+}
+for(const name of ['index-tree-lock-v16.js','garden-bot-same-origin-preview.js','pvp-mobile-preview.js']){
+ const client=readFileSync(new URL(name,assets),'utf8');
+ for(const part of ['GardenShell.Hub','GardenShell.usePractice','page:"trial",guard:fe','button-emergency-refund','gardenWalletDestination(location.pathname)','button-start-practice-battle','GardenShell.Header']){
+   assert.ok(client.includes(part),name+' missing '+part);
+ }
+}
+for(const name of ['thick.png','battle-trees/player-stage-3.png','battle-trees/garden-bot-stage-3.png'])
+ assert.ok(readFileSync(new URL(name,assets)).length>0);
+// Exercise both presentation functions without mounting a chain provider.
+const virtual={createElement:(type,props,...children)=>({type,props,children}),
+  useState:value=>[value,()=>{}],useEffect:()=>{},useRef:value=>({current:value})};
+const ui=createShell({React:virtual,Wallet:'test-wallet',Link:'test-link',Crest:'test-crest',useBattle:()=>({}),useClient:()=>null});
+const hubText=JSON.stringify(ui.Hub());
+assert.ok(hubText.includes('/battle/garden-bot?practice=1'));
+assert.ok(hubText.includes('3 SUI per player'));
+const barText=JSON.stringify(ui.Header({page:'trial',active:true,refund:'refund-control'}));
+for(const label of ['Daily Trial','Guide','Rankings','test-wallet','refund-control','TREE Arcade'])
+ assert.ok(barText.includes(label));
+console.log('Garden Battles Phase 1 navigation, session, wallet destinations and practice checks passed.');

@@ -1,0 +1,111 @@
+/* Garden Battles • Shared chrome is scoped to the game. */
+.gs-head,.gs-hub,.gs-guide {
+  --mint:#68f4cd; --gold:#ffda80; --quiet:#b1cdc9; --rule:#234247;
+  color:#f4fbfb; font: 500 15px/1.48 system-ui,sans-serif;
+  text-align:left; letter-spacing:normal; text-transform:none;
+}
+.gs-head *,.gs-hub *,.gs-guide { box-sizing:border-box }
+.gs-head { position:relative; background:#040f16; border-bottom:1px solid var(--rule); box-shadow:0 5px 22px #0003 }
+.gs-head a,.gs-hub a { color:inherit; text-decoration:none }
+.gs-head :is(summary,a,button):focus-visible,.gs-hub a:focus-visible,.gs-free:focus-visible { outline:3px solid #ffda80;outline-offset:3px }
+.gs-line,.gs-tabs,.gs-ecosystem,.gs-brand,.gs-tools { display:flex;align-items:center;gap:clamp(12px,2vw,28px) }
+.gs-line,.gs-tabs,.gs-tools { width:min(1440px,96%);margin:auto;padding:0 10px }
+.gs-line { min-height:66px;font-size:14px;font-weight:650 }
+.gs-head .gs-brand { gap:9px; margin-right:auto;color:var(--gold);line-height:1.2;font-weight:850;letter-spacing:.06em }
+.gs-brand small { display:block;font-size:10px;letter-spacing:.18em;color:var(--quiet) }
+.gs-brand img { object-fit:contain;border-radius:50% }
+.gs-ecosystem a,.gs-more summary,.gs-dropdown :is(a,button),.gs-tab { display:flex; align-items:center; min-height:44px }
+.gs-more { position:relative }
+.gs-head summary { cursor:pointer; list-style:none }
+.gs-head summary::-webkit-details-marker {display:none}
+.gs-head .gs-more summary { padding:0 12px;border-radius:10px;background:#132933 }
+.gs-dropdown { position:absolute;right:0;top:calc(100% + 5px);z-index:1100;width:min(266px,92vw);padding:8px;border-radius:14px;border:1px solid #386161;box-shadow:0 16px 32px #0007;background:#0a1c25;max-height:76dvh;overflow:auto }
+.gs-dropdown :is(a,button) { padding:8px 12px;border:0;border-radius:8px;color:#e1f6f0;cursor:pointer;background:none;width:100%;font:inherit;text-align:left }
+.gs-dropdown :is(a,button):hover { background:#153533 }
+.gs-compact { display:none }
+.gs-wallet {min-width:0;max-width:210px}
+.gs-head .gs-wallet button {min-height:42px;max-width:100%;font:700 14px/1.2 system-ui,sans-serif;border-radius:10px}
+.gs-head .gs-wallet button[data-state="closed"],.gs-head .gs-wallet button[data-dapp-kit] {background-color:var(--mint);color:#03231d}
+.gs-navline { background:#0b1c23; border-top:1px solid #1b363b }
+.gs-tabs { min-height:46px;gap:12px }
+.gs-head .gs-title { margin-right:auto;font:800 15px Orbitron,system-ui;color:#f3fff9;letter-spacing:.01em }
+.gs-head .gs-tab { min-height:46px;font:650 14px system-ui;color:#b9d1d3;cursor:pointer;border-radius:0;border:0;border-bottom:3px solid transparent;padding:3px 12px 0;background:none;justify-content:center }
+.gs-head .gs-tab[aria-current],.gs-head .gs-tab:hover { color:var(--mint);border-color:var(--mint) }
+.gs-head .gs-ecosystem a:hover,.gs-dropdown a:hover,.gs-tools summary:hover,.gs-hub footer a:hover {color:var(--mint)}
+.gs-tools { justify-content:flex-end;flex-wrap:wrap;gap:8px;padding-block:4px }
+.gs-tools details { flex:1;min-width:0 }
+.gs-tools summary { font-weight:650;text-align:right;padding:6px;color:#c4d9d7;font-size:13px }
+.gs-tools summary::after {content:"  ＋"}
+.gs-tools details[open] summary::after {content:"  −"}
+.gs-tools .gb-refund-button { display:inline-flex;align-items:center;min-height:42px }
+.gs-tools .gb-player-status-strip {width:100%;max-width:none}
+.gs-head .gs-guide { margin:auto;width:min(480px,92vw);max-height:88dvh;overflow:auto;background:#0b2028;border:1px solid #35655e;border-radius:20px;padding:24px;box-shadow:0 24px 120px #000a }
+.gs-guide::backdrop {background:#01080dd9}
+.gs-guide .gs-close,.gs-guide .gs-text,.gs-notice button {cursor:pointer;padding:12px;background:none;border:0;color:var(--mint);font:inherit}
+.gs-guide .gs-close {float:right}
+.gs-guide h2 {color:white;margin:6px 0 16px;font-size:28px}
+.gs-guide p {color:#d3e2e4;margin:0 0 16px}
+.gs-hub {min-height:100dvh;background:radial-gradient(ellipse at 70% 5%,#113e36,transparent 59%),#051318}
+.gs-main {width:min(1152px,94%);margin:auto;padding:clamp(16px,3vw,40px) 0 36px}
+.gs-hero,.gs-tile {border-radius:20px;border:1px solid #2d504c;position:relative;overflow:hidden}
+.gs-hero {display:flex;align-items:center;justify-content:space-between;background:radial-gradient(ellipse at 82% 68%,#37915655,transparent 40%),linear-gradient(120deg,#0e302d,#08181c);padding:clamp(22px,3vw,44px);isolation:isolate}
+.gs-hero::after { content:'';position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(circle at 83% 54%,transparent 0 25px,#a4ffbd1c 26px,transparent 27px);mask-image:linear-gradient(90deg,transparent 40%,black) }
+.gs-hero img { width:28%;object-fit:contain;height:clamp(180px,25vh,285px);filter:drop-shadow(0 10px 25px #051a19) }
+.gs-hub .gs-hero h1 { color:var(--gold);font:850 clamp(38px,4.35vw,67px)/1.06 system-ui;letter-spacing:-.045em;margin:10px 0;text-align:left }
+.gs-hub .gs-hero p {margin:0 0 23px;color:#def1ed;font-size:clamp(16px,1.45vw,20px)}
+.gs-hero small,.gs-tile small,.gs-guide small {font:750 12px/1.35 system-ui;letter-spacing:.09em;text-transform:uppercase;color:var(--mint)}
+.gs-hub .gs-cta,.gs-head .gs-cta,.gb-battle-page .gs-free {display:inline-flex;justify-content:center;align-items:center;background:#67f2ca;color:#042620;min-height:48px;cursor:pointer;border:0;padding:12px 20px;font:750 16px/1.35 system-ui;border-radius:11px;transition:background .15s}
+.gs-hub .gs-cta:hover,.gb-battle-page .gs-free:hover,.gs-head .gs-cta:hover { background:#a1ffe7 }
+.gs-caption {color:var(--quiet);display:inline-block;font-size:14px;padding:10px 14px}
+.gs-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:18px 0}
+.gs-hub .gs-tile {display:flex;flex-direction:column;align-items:start;background:linear-gradient(155deg,#10352f,#0b2025);padding:clamp(18px,1.8vw,28px);--tone:#6cf3cd}
+.gs-hub .gs-arborist-trials {--tone:#c5baff;background:linear-gradient(155deg,#262846,#111d2b);border-color:#46436a}
+.gs-hub .gs-pvp-battle {--tone:#ffd481;background:linear-gradient(155deg,#362b1d,#181d22);border-color:#654c2e}
+.gs-hub .gs-tile:hover {border-color:var(--tone)}
+.gs-tile > div {display:flex;gap:12px;align-items:center}
+.gs-tile .gb-mode-crest {width:52px;height:52px;flex:none}
+.gs-tile small,.gs-tile strong {color:var(--tone)}
+.gs-tile h2 {font:750 clamp(21px,2vw,28px)/1.2 system-ui;letter-spacing:-.03em;color:#fff;margin:12px 0 7px}
+.gs-tile p {color:#cfdddc;line-height:1.5;margin:0 0 16px}
+.gs-tile strong {margin-top:auto}
+.gs-hub footer {display:flex;justify-content:space-between;color:#b2cbcb;flex-wrap:wrap;font-size:14px}
+.gs-hub footer a {padding:12px 0}
+.gs-notice {padding:10px 14px;background:#122d35;border-radius:10px;margin-bottom:12px}
+@media(max-width:980px){
+ .gs-ecosystem {display:none}
+ .gs-compact {display:block;border-bottom:1px solid #25474c}
+ .gs-line {gap:10px}
+ .gs-more {position:static}
+ .gs-dropdown {top:58px;right:3%}
+ .gs-choices {grid-template-columns:1fr;gap:12px}
+ .gs-tile .gb-mode-crest {height:38px;width:38px}
+ .gs-hero img {width:24%}
+}
+@media(max-width:680px){
+ .gs-head .gs-title,.gs-brand span {display:none}
+ .gs-line {padding:0 5px;min-height:60px;gap:6px}
+ .gs-head .gs-wallet {max-width:calc(100% - 130px)}
+ .gs-wallet button {font-size:13px!important}
+ .gs-tabs {display:grid;grid-template-columns:.7fr 1.25fr 1.08fr .8fr;padding:0;gap:0}
+ .gs-head .gs-tab {padding-inline:2px;font-size:13px}
+ .gs-hero {padding:20px}
+ .gs-hub .gs-hero h1 {font-size:clamp(30px,8vw,40px);max-width:72%}
+ .gs-hero img {position:absolute;right:6px;top:35px;height:94px;z-index:-1}
+ .gs-hub .gs-hero p {font-size:15px;margin-bottom:16px;max-width:78%}
+ .gs-cta {width:100%}
+ .gs-caption {display:block;text-align:center;padding:8px 0 0}
+ .gs-playing .gs-navline {display:none}
+ .gs-playing .gs-compact {display:block}
+ .gs-playing .gs-line {min-height:52px}
+ .gs-playing .gs-tools {padding-block:0}
+ .gs-playing .gs-tools summary {padding:4px}
+ .gs-tile h2 {margin-top:8px}
+ .gs-tile p {margin-bottom:10px}
+}
+.gs-in-game {display:none}
+@media(max-width:680px){
+ .gs-playing .gs-in-game {display:block;border-bottom:1px solid var(--rule)}
+ .gs-playing .gs-tools details:not([open]) {display:none}
+ .gs-playing .gs-tools details[open] {display:none}
+ .gs-playing .gs-tools:not(:has(.gb-refund-button)) {display:none}
+}

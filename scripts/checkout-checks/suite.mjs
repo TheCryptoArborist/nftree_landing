@@ -388,5 +388,7 @@ try {
     pass('Checkpoint replay advances once without duplicate commission and waits at tip');
   }
   assert.equal(checks.length,44);
+  const {poolChecks}=await import('./pool-fixtures.mjs');
+  await poolChecks({db:pool,client,buyer,secondary,ref,sign,key,id,count});
   console.log('NFTree.net checkout suite complete',checks.length);
 } finally {await pool.end()}

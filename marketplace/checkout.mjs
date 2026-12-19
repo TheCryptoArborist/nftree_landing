@@ -212,7 +212,7 @@ export async function reconcile(sql,client,digest,index,witness) {
 
 // Reconstruct the enrollment text. An expiry bounds the enrollment request,
 // not the lifetime of a correctly signed, recorded referral.
-async function verifyEnrollment(db,client,buyer,code,recipient) {
+export async function verifyEnrollment(db,client,buyer,code,recipient) {
   const {rows} = await db.query(`SELECT p.* FROM nftree_buyer_bindings b
     JOIN nftree_buyer_bindings p ON p.network=b.network AND p.buyer IN (b.buyer,b.root_wallet)
     WHERE b.network='sui:mainnet' AND b.buyer=$1`,[buyer]);

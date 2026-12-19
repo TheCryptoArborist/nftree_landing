@@ -64,6 +64,7 @@
 .gs-hub .gs-tile:hover {border-color:var(--tone)}
 .gs-tile > div {display:flex;gap:12px;align-items:center}
 .gs-tile .gb-mode-crest {width:52px;height:52px;flex:none}
+.gs-tile .gs-trials-logo {width:min(156px,54%);height:52px;object-fit:contain;object-position:left center}
 .gs-tile small,.gs-tile strong {color:var(--tone)}
 .gs-tile h2 {font:750 clamp(21px,2vw,28px)/1.2 system-ui;letter-spacing:-.03em;color:#fff;margin:12px 0 7px}
 .gs-tile p {color:#cfdddc;line-height:1.5;margin:0 0 16px}
@@ -79,6 +80,7 @@
  .gs-dropdown {top:58px;right:3%}
  .gs-choices {grid-template-columns:1fr;gap:12px}
  .gs-tile .gb-mode-crest {height:38px;width:38px}
+ .gs-tile .gs-trials-logo {width:min(130px,52%);height:43px}
  .gs-hero img {width:24%}
 }
 @media(max-width:680px){

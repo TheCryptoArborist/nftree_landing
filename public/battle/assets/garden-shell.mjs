@@ -110,7 +110,12 @@ export function createShell({React,Wallet,Link,useBattle,useClient,readBattle,re
    const match=result?.match;
    const busy=address&&((key&&!result)||isBattleRefreshPending);
    const tile=(type,tag,title,copy,cta,url)=>h('a',{href:url,className:'gs-tile gs-'+type},
-     h('div',null,h(Crest,{type,alt:''}),h('small',null,tag)),h('h2',null,title),h('p',null,copy),h('strong',null,cta+' →'));
+     h('div',null,
+       type==='arborist-trials'
+         ? h('img',{className:'gs-trials-logo',src:root+'assets/arborist-trials-logo.webp',width:1600,height:533,alt:''})
+         : h(Crest,{type,alt:''}),
+       h('small',null,tag)),
+     h('h2',null,title),h('p',null,copy),h('strong',null,cta+' →'));
    return h('div',{className:'gs-hub'},h(Header,{page:'play'}),
     h('main',{className:'gs-main'},
      h('div',{'aria-live':'polite'},busy?h('p',{className:'gs-notice'},'Checking your current session…'):

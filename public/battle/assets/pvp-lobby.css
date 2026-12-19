@@ -1,0 +1,42 @@
+.gs-tile .gp-badge {margin:0 0 12px;border-radius:18px;border:1px solid #756445;color:#ffe2ae;background:#100f0f68;padding:5px 12px;font-size:13px}
+.gs-tile .gp-waiting,.gs-tile .gp-mine {border-color:#59d4ad;color:#89ffcf}
+.gp-lobby,.gp-sharing,.gp-verify {font:500 15px/1.5 system-ui,sans-serif;text-align:left;color:#d7eceb;overflow-wrap:anywhere}
+.gp-lobby *,.gp-sharing * {box-sizing:border-box}
+.gp-lobby {display:grid;grid-template-columns:1.2fr 1fr;max-width:1080px;margin:8px auto 18px;border:1px solid #286355;border-radius:20px;background:radial-gradient(ellipse at top left,#134236,#071922 68%);box-shadow:0 14px 50px #00120d55}
+.gp-copy,.gp-action {padding:clamp(20px,2.4vw,38px)}
+.gp-copy>a,.gp-status,.gp-sharing small {color:#6df6cd;font-weight:750;text-decoration:none}
+.gp-lobby h1 {font:800 clamp(30px,3.3vw,48px)/1.1 system-ui;letter-spacing:-.04em;color:#ffdf90;margin:16px 0}
+.gp-status {font-size:19px}
+.gp-status::before {content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:9px;background:#a8bfbb}
+.gp-waiting .gp-status::before,.gp-mine .gp-status::before {background:#62f6b8;box-shadow:0 0 12px #5dffac}
+.gp-expired .gp-status {color:#ffd991}
+.gp-lobby p,.gp-sharing p {font:500 15px/1.48 system-ui;margin:10px 0 16px;color:#bdd6d6}
+.gp-terms {display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.gp-terms div {background:#031720ae;border:1px solid #325454;text-align:center;padding:10px 0;border-radius:12px;color:#b8d5ce;font-size:13px}
+.gp-terms b {display:block;color:white;font-size:clamp(18px,2vw,24px)}
+.gp-action {align-self:center;border-radius:18px;background:#02111970;margin:12px}
+.gp-lobby h2,.gp-sharing h2 {font:750 24px/1.2 system-ui;margin:0 0 16px;color:white}
+.gp-wallet-list,.gp-buttons {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.gp-wallet-list {margin-bottom:12px}
+.gp-wallet-list>div>div {width:100%}
+.gp-lobby button,.gp-action a,.gp-sharing :is(button,a),.gp-wallet select {display:inline-flex;align-items:center;justify-content:center;padding:11px;min-height:44px;background:#142f39;border:1px solid #335863;border-radius:10px;font:650 14px system-ui;color:#f1fffd;cursor:pointer;text-decoration:none;text-align:center}
+.gp-wallet-list :is(button,a),.gp-primary {width:100%}
+.gp-action>div>.gp-primary {margin-bottom:10px}
+.gp-lobby .gp-primary,.gp-sharing .gp-primary {background:#64edc5;color:#06261d}
+.gp-wallet select {margin:4px}
+.gp-lobby button:disabled,.gp-sharing button:disabled {opacity:.55;cursor:not-allowed}
+.gp-update {display:flex;justify-content:space-between;gap:6px;align-items:center;font-size:13px;color:#9cb7b9}
+.gp-lobby dialog,.gp-sharing dialog {margin:auto;width:min(92vw,490px);border-radius:18px;max-height:86dvh;background:#071e26;color:#effff7;border:1px solid #45927f;padding:24px}
+.gp-lobby dialog::backdrop,.gp-sharing dialog::backdrop {background:#010709df}
+.gp-sharing input {width:100%;margin-bottom:14px;padding:11px;color:white;background:#06131a;border:1px solid #486c70;border-radius:8px}
+.gp-close {float:right}
+.gb-battle-main:has(.gp-lobby) .gb-quick-start-tools {display:none}
+.gb-battle-main:has(.gp-lobby) .gb-tree-benefits-trigger {display:none}
+@media(max-width:860px){
+ .gp-lobby {display:flex;flex-direction:column}
+ .gp-action {align-self:stretch;margin:0 10px 10px;padding:16px}
+ .gp-copy {padding:16px}
+ .gp-lobby h1 {margin:8px 0}
+ .gp-lobby p {margin:7px 0 10px}
+ .gp-terms div {padding:6px 0}
+}

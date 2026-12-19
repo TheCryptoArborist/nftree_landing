@@ -154,3 +154,60 @@ const barText=JSON.stringify(ui.Header({page:'trial',active:true,refund:'refund-
 for(const label of ['Daily Trial','Guide','Rankings','test-wallet','refund-control','TREE Arcade'])
  assert.ok(barText.includes(label));
 console.log('Garden Battles Phase 1 navigation, session, wallet destinations and practice checks passed.');
+
+// Offline fixtures only within this official Netlify build. No Telegram requests.
+const {parseQueue,state,invitation,destination,canJoin,shareLinks,walletLinks}=await import(new URL('pvp-lobby.mjs',assets));
+const {deliveryKey,pendingRoutes,pvpUrl,receiptLabel}=await import('./pvp-delivery.mjs');
+const quick='0xb380a69e611ad7636f2b7993fab6656c272c0802fd7a6ec35448a58956a0c38f';
+const sample=(waiting,target_growth=50)=>({objectId:quick,previousTransaction:digest,content:{fields:{waiting,target_growth}}});
+const slot={player,entry_fee_snapshot:'3000000000'};
+const live=parseQueue(sample(slot),quick);
+for(const waiting of [null,[],{vec:[]},{fields:{vec:[]}}]){
+ const open=parseQueue(sample(waiting),quick);
+ assert.equal(state(open,null,player),'open');
+ assert.equal(state(open,digest,player),'expired');
+ assert.equal(canJoin(live,open,digest,opponent),false);
+}
+for(const waiting of [{fields:slot},{vec:[slot]},[slot],{fields:{vec:[{fields:slot}]}}]){
+ assert.deepEqual(parseQueue(sample(waiting),quick),live);
+}
+for(const invalid of [sample({}),sample([slot,slot]),sample(slot,75),sample({...slot,entry_fee_snapshot:1}),sample(undefined),null]){
+ assert.throws(()=>parseQueue(invalid,quick));
+}
+assert.equal(state(null,digest,opponent),'unknown');
+assert.equal(state(live,digest,player),'mine');
+assert.equal(state(live,digest,opponent),'waiting');
+assert.equal(canJoin(live,live,digest,player),false);
+assert.equal(canJoin(live,live,digest,opponent),true);
+assert.equal(canJoin(live,{...live,id:'C'.repeat(43)},digest,opponent),false);
+assert.equal(canJoin(live,live,null,null),false);
+for(const bad of ['?invite=','?invite=//example.invalid','?invite='+digest+'&invite='+digest]){
+ assert.equal(state(live,invitation(bad),opponent),'expired');
+}
+const share=shareLinks(digest);
+assert.equal(share.url,destination(digest));
+assert.equal(invitation(new URL(share.url).search),digest);
+assert.equal(share.links.length,4);
+assert.throws(()=>shareLinks('bad'));
+const mobile=walletLinks(digest,encodeURIComponent,encodeURIComponent);
+for(const href of Object.values(mobile))assert.equal(decodeURIComponent(href),share.url);
+const alert={queueId:quick,targetGrowth:50,entryFeeMist:3000000000,previousTransaction:digest};
+assert.equal(pvpUrl(alert,'fallback'),share.url);
+assert.throws(()=>pvpUrl({...alert,previousTransaction:null},'fallback'));
+const topic={chatId:'@cryptoarborist',messageThreadId:115319},channel={chatId:'@thickquidity'};
+assert.equal(receiptLabel({username:'cryptoarborist'},115319),'cryptoarborist/115319');
+assert.equal(receiptLabel({username:'cryptoarborist'},111),'other');
+assert.equal(receiptLabel({username:'thickquidity'},null),'thickquidity');
+const routes=[topic,channel],receipts=[{route:deliveryKey(channel),message_id:'123',attempts:1},{route:deliveryKey(topic),message_id:null,attempts:1,retry_at:110}];
+assert.deepEqual(pendingRoutes(routes,[],false,1),routes);
+assert.deepEqual(pendingRoutes(routes,[],true,1),[]);
+assert.deepEqual(pendingRoutes(routes,receipts,true,100),[]);
+assert.deepEqual(pendingRoutes(routes,receipts,true,120),[topic]);
+assert.deepEqual(pendingRoutes(routes,[{...receipts[1],retry_at:null}],false,120),[]);
+assert.deepEqual(pendingRoutes(routes,[{...receipts[1],attempts:3}],false,120),[]);
+assert.ok(hubText.includes('arborist-trials-logo.webp'));
+for(const file of ['index-tree-lock-v16.js','garden-bot-same-origin-preview.js','pvp-mobile-preview.js']){
+ const client=readFileSync(new URL(file,assets),'utf8');
+ for(const anchor of ['PvpUI.Badge','PvpUI.Lobby','await gardenReview(Y,_.queueId,U)','const ae=await u(I,Hf,gardenReview)',quick])assert.ok(client.includes(anchor),anchor);
+}
+console.log('PvP availability, invitations, mobile routing and Telegram delivery fixtures passed.');

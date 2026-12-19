@@ -21,7 +21,7 @@ export function resumeTarget(address,battle,queue){
 export function wantsPractice(mode,search,active){
   return mode==='garden-bot' && !active && new URLSearchParams(search).get('practice')==='1';
 }
-export function createShell({React,Wallet,Link,useBattle,useClient,readBattle,readQueue,Crest}){
+export function createShell({Badge,React,Wallet,Link,useBattle,useClient,readBattle,readQueue,Crest}){
  const {createElement:h,useState,useRef,useEffect}=React;
  function Header({page,guard,profile,refund,cards,benefits,shop,active=false}){
   const guide=useRef(null), more=useRef(null);
@@ -115,7 +115,7 @@ export function createShell({React,Wallet,Link,useBattle,useClient,readBattle,re
          ? h('img',{className:'gs-trials-logo',src:root+'assets/arborist-trials-logo.webp',width:1600,height:533,alt:''})
          : h(Crest,{type,alt:''}),
        h('small',null,tag)),
-     h('h2',null,title),h('p',null,copy),h('strong',null,cta+' →'));
+     h('h2',null,title),h('p',null,copy),type==='pvp-battle'&&Badge&&h(Badge),h('strong',null,cta+' →'));
    return h('div',{className:'gs-hub'},h(Header,{page:'play'}),
     h('main',{className:'gs-main'},
      h('div',{'aria-live':'polite'},busy?h('p',{className:'gs-notice'},'Checking your current session…'):

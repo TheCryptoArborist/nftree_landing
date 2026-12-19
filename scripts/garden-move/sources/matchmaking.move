@@ -46,6 +46,27 @@ module battle_garden::matchmaking {
         attestation_digest: vector<u8>,
     }
 
+    // Only the new queue can hold an ArenaPending and its matching escrow.
+    public struct ArenaQueue has key {
+        id: UID,
+        waiting: Option<ArenaPending>,
+        bank: Balance<SUI>,
+        target_growth: u64,
+    }
+
+    public struct ArenaPending has copy, drop, store {
+        player: address,
+        payout: u64,
+        share: u64,
+        treasury: address,
+        entry_fee_snapshot: u64,
+        fifth_move_entitled: bool,
+        verified_underlying_tree_raw: u64,
+        source_bitmap: u8,
+        eligibility_config_version: u64,
+        attestation_digest: vector<u8>,
+    }
+
     #[test_only]
     public fun has_waiting(queue: &MatchmakingQueue): bool {
         option::is_some(&queue.waiting)
@@ -91,48 +112,58 @@ module battle_garden::matchmaking {
     }
 
     #[test_only]
-    public fun has_waiting_v3(queue: &MatchmakingQueueV3): bool {
+    public fun has_waiting_v3(queue: &ArenaQueue): bool {
         option::is_some(&queue.waiting)
     }
 
     #[test_only]
-    public fun waiting_player_v3(queue: &MatchmakingQueueV3): address {
+    public fun waiting_player_v3(queue: &ArenaQueue): address {
         option::borrow(&queue.waiting).player
     }
 
     #[test_only]
-    public fun waiting_entry_fee_snapshot_v3(queue: &MatchmakingQueueV3): u64 {
+    public fun waiting_entry_fee_snapshot_v3(queue: &ArenaQueue): u64 {
         option::borrow(&queue.waiting).entry_fee_snapshot
     }
 
     #[test_only]
-    public fun waiting_fifth_move_entitled_v3(queue: &MatchmakingQueueV3): bool {
+    public fun waiting_fifth_move_entitled_v3(queue: &ArenaQueue): bool {
         option::borrow(&queue.waiting).fifth_move_entitled
     }
 
     #[test_only]
-    public fun waiting_verified_underlying_tree_raw_v3(queue: &MatchmakingQueueV3): u64 {
+    public fun waiting_verified_underlying_tree_raw_v3(queue: &ArenaQueue): u64 {
         option::borrow(&queue.waiting).verified_underlying_tree_raw
     }
 
     #[test_only]
-    public fun waiting_source_bitmap_v3(queue: &MatchmakingQueueV3): u8 {
+    public fun waiting_source_bitmap_v3(queue: &ArenaQueue): u8 {
         option::borrow(&queue.waiting).source_bitmap
     }
 
     #[test_only]
-    public fun waiting_eligibility_config_version_v3(queue: &MatchmakingQueueV3): u64 {
+    public fun waiting_eligibility_config_version_v3(queue: &ArenaQueue): u64 {
         option::borrow(&queue.waiting).eligibility_config_version
     }
 
     #[test_only]
-    public fun waiting_attestation_digest_len_v3(queue: &MatchmakingQueueV3): u64 {
+    public fun waiting_attestation_digest_len_v3(queue: &ArenaQueue): u64 {
         vector::length(&option::borrow(&queue.waiting).attestation_digest)
     }
 
     #[test_only]
-    public fun bank_value_v3(queue: &MatchmakingQueueV3): u64 {
+    public fun bank_value_v3(queue: &ArenaQueue): u64 {
         balance::value(&queue.bank)
+    }
+
+    #[test_only]
+    public fun arena_target(queue: &ArenaQueue): u64 {
+        queue.target_growth
+    }
+
+    #[test_only]
+    public fun legacy_empty(queue: &MatchmakingQueueV3): bool {
+        option::is_none(&queue.waiting) && balance::value(&queue.bank) == 0
     }
 
     public fun target_growth_v3(queue: &MatchmakingQueueV3): u64 {
@@ -165,6 +196,19 @@ module battle_garden::matchmaking {
         sui::transfer::share_object(queue);
     }
 
+    entry fun create_arena_queue(config: &mut Config, target_growth: u64, ctx: &mut TxContext) {
+        assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
+        assert!(battle::is_valid_pvp_v2_target(target_growth), errors::e_invalid_target_growth());
+        let queue = ArenaQueue {
+            id: object::new(ctx),
+            waiting: option::none(),
+            bank: balance::zero(),
+            target_growth,
+        };
+        config::register_arena(config, target_growth, object::id(&queue), ctx);
+        sui::transfer::share_object(queue);
+    }
+
     public entry fun create_queue_v3(config: &Config, target_growth: u64, ctx: &mut TxContext) {
         assert!(tx_context::sender(ctx) == config::admin(config), errors::e_admin_only());
         assert!(battle::is_valid_pvp_v2_target(target_growth), errors::e_invalid_target_growth());
@@ -190,6 +234,18 @@ module battle_garden::matchmaking {
     }
 
     #[test_only]
+    public fun create_arena_for_testing(target_growth: u64, ctx: &mut TxContext) {
+        assert!(battle::is_valid_pvp_v2_target(target_growth), errors::e_invalid_target_growth());
+        let queue = ArenaQueue {
+            id: object::new(ctx),
+            waiting: option::none(),
+            bank: balance::zero(),
+            target_growth,
+        };
+        sui::transfer::share_object(queue);
+    }
+
+    #[test_only]
     public fun create_queue_v3_for_testing(target_growth: u64, ctx: &mut TxContext) {
         assert!(battle::is_valid_pvp_v2_target(target_growth), errors::e_invalid_target_growth());
         let queue = MatchmakingQueueV3 {
@@ -203,11 +259,6 @@ module battle_garden::matchmaking {
 
     // Preserve the previous ABI without exposing a composable random action.
     public fun join_queue<T: key + store>(_config: &Config, _queue: &mut MatchmakingQueue, _nft: &T, _payment: Coin<SUI>, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
-
-    entry fun safe_join_queue<T: key + store>(config: &Config, queue: &mut MatchmakingQueue, _nft: &T, payment: Coin<SUI>, rand: &Random, ctx: &mut TxContext) {
-        assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
-        internal_join_queue<T>(config, queue, _nft, payment, rand, ctx);
-    }
 
     public(package) fun internal_join_queue<T: key + store>(config: &Config, queue: &mut MatchmakingQueue, _nft: &T, payment: Coin<SUI>, rand: &Random, ctx: &mut TxContext) {
         assert!(!config::paused(config), errors::e_paused());
@@ -237,11 +288,6 @@ module battle_garden::matchmaking {
     // Preserve the previous ABI without exposing a composable random action.
     public fun join_queue_v2<T: key + store>(_config: &Config, _queue: &mut MatchmakingQueueV2, _nft: &T, _payment: Coin<SUI>, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
 
-    entry fun safe_join_queue_v2<T: key + store>(config: &Config, queue: &mut MatchmakingQueueV2, _nft: &T, payment: Coin<SUI>, rand: &Random, ctx: &mut TxContext) {
-        assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
-        internal_join_queue_v2<T>(config, queue, _nft, payment, rand, ctx);
-    }
-
     public(package) fun internal_join_queue_v2<T: key + store>(config: &Config, queue: &mut MatchmakingQueueV2, _nft: &T, payment: Coin<SUI>, rand: &Random, ctx: &mut TxContext) {
         assert!(!config::paused(config), errors::e_paused());
         assert!(config::is_collection_whitelisted<T>(config), errors::e_nft_not_whitelisted());
@@ -270,7 +316,7 @@ module battle_garden::matchmaking {
 
     fun join_queue_v3_with_eligibility<T: key + store>(
         config: &Config,
-        queue: &mut MatchmakingQueueV3,
+        queue: &mut ArenaQueue,
         _nft: &T,
         payment: Coin<SUI>,
         eligibility: FifthMoveEligibility,
@@ -298,7 +344,11 @@ module battle_garden::matchmaking {
                 assert!(pending.attestation_digest != fifth_move::attestation_digest(&eligibility),
                     errors::e_unauthorized_player());
             };
+            assert!(balance::value(&queue.bank) == 2 * entry_fee, 1713);
             let battle_fund = balance::split(&mut queue.bank, pending.entry_fee_snapshot + entry_fee);
+            assert!(pending.payout == config::winner_payout(config) &&
+                pending.share == config::treasury_share(config) &&
+                pending.treasury == config::treasury(config), 1712);
             let pending_eligibility = fifth_move::restore_pending(
                 pending.fifth_move_entitled,
                 pending.verified_underlying_tree_raw,
@@ -319,7 +369,10 @@ module battle_garden::matchmaking {
                 ctx,
             );
         } else {
-            let pending = PendingV3 {
+            let pending = ArenaPending {
+                payout: config::winner_payout(config),
+                share: config::treasury_share(config),
+                treasury: config::treasury(config),
                 player: sender,
                 entry_fee_snapshot: entry_fee,
                 fifth_move_entitled: fifth_move::entitled(&eligibility),
@@ -337,22 +390,20 @@ module battle_garden::matchmaking {
 
     entry fun safe_join_queue_v3<T: key + store>(
         config: &Config,
-        queue: &mut MatchmakingQueueV3,
+        queue: &mut ArenaQueue,
         _nft: &T,
         payment: Coin<SUI>,
         rand: &Random,
         ctx: &mut TxContext,
     ) {
         assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
-        let queue_id = object::id_address(queue);
-        assert!(queue_id == @0xb380a69e611ad7636f2b7993fab6656c272c0802fd7a6ec35448a58956a0c38f ||
-            queue_id == @0x03e77c44e4ef2a6203a0d84378a4a8faf3acfb82ddfef84cd5e0bb243ff5abe1, 1703);
+        config::assert_arena(config, queue.target_growth, object::id(queue));
         internal_join_queue_v3<T>(config, queue, _nft, payment, rand, ctx);
     }
 
     public(package) fun internal_join_queue_v3<T: key + store>(
         config: &Config,
-        queue: &mut MatchmakingQueueV3,
+        queue: &mut ArenaQueue,
         _nft: &T,
         payment: Coin<SUI>,
         rand: &Random,
@@ -375,7 +426,7 @@ module battle_garden::matchmaking {
     entry fun safe_join_queue_v3_with_fifth_move<T: key + store>(
         config: &Config,
         fifth_move_config: &FifthMoveConfig,
-        queue: &mut MatchmakingQueueV3,
+        queue: &mut ArenaQueue,
         _nft: &T,
         payment: Coin<SUI>,
         signature: vector<u8>,
@@ -392,16 +443,14 @@ module battle_garden::matchmaking {
     ) {
         assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
         assert!(object::id_address(fifth_move_config) == @0x083a9303bd13b789e87f3e746b817a8723290f25414f3686ac8868f90a5020b3, 1703);
-        let queue_id = object::id_address(queue);
-        assert!(queue_id == @0xb380a69e611ad7636f2b7993fab6656c272c0802fd7a6ec35448a58956a0c38f ||
-            queue_id == @0x03e77c44e4ef2a6203a0d84378a4a8faf3acfb82ddfef84cd5e0bb243ff5abe1, 1703);
+        config::assert_arena(config, queue.target_growth, object::id(queue));
         internal_join_queue_v3_with_fifth_move<T>(config, fifth_move_config, queue, _nft, payment, signature, qualified, verified_underlying_tree_raw, threshold_raw, source_bitmap, config_version, issued_at_ms, expires_at_ms, clock, rand, ctx);
     }
 
     public(package) fun internal_join_queue_v3_with_fifth_move<T: key + store>(
         config: &Config,
         fifth_move_config: &FifthMoveConfig,
-        queue: &mut MatchmakingQueueV3,
+        queue: &mut ArenaQueue,
         _nft: &T,
         payment: Coin<SUI>,
         signature: vector<u8>,
@@ -434,20 +483,6 @@ module battle_garden::matchmaking {
     // Join queue from kiosk (for collections that require it)
     // Preserve the previous ABI without exposing a composable random action.
     public fun join_queue_from_kiosk<T: key + store>(_config: &Config, _queue: &mut MatchmakingQueue, _kiosk: &mut Kiosk, _cap: &KioskOwnerCap, _nft_id: ID, _payment: Coin<SUI>, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
-
-    entry fun safe_join_queue_from_kiosk<T: key + store>(
-        config: &Config,
-        queue: &mut MatchmakingQueue,
-        kiosk: &mut Kiosk,
-        cap: &KioskOwnerCap,
-        _nft_id: ID,
-        payment: Coin<SUI>,
-        rand: &Random,
-        ctx: &mut TxContext
-    ) {
-        assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
-        internal_join_queue_from_kiosk<T>(config, queue, kiosk, cap, _nft_id, payment, rand, ctx);
-    }
 
     public(package) fun internal_join_queue_from_kiosk<T: key + store>(
         config: &Config, 
@@ -489,20 +524,6 @@ module battle_garden::matchmaking {
 
     // Preserve the previous ABI without exposing a composable random action.
     public fun join_queue_v2_from_kiosk<T: key + store>(_config: &Config, _queue: &mut MatchmakingQueueV2, _kiosk: &mut Kiosk, _cap: &KioskOwnerCap, _nft_id: ID, _payment: Coin<SUI>, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
-
-    entry fun safe_join_queue_v2_from_kiosk<T: key + store>(
-        config: &Config,
-        queue: &mut MatchmakingQueueV2,
-        kiosk: &mut Kiosk,
-        cap: &KioskOwnerCap,
-        _nft_id: ID,
-        payment: Coin<SUI>,
-        rand: &Random,
-        ctx: &mut TxContext
-    ) {
-        assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
-        internal_join_queue_v2_from_kiosk<T>(config, queue, kiosk, cap, _nft_id, payment, rand, ctx);
-    }
 
     public(package) fun internal_join_queue_v2_from_kiosk<T: key + store>(
         config: &Config,
@@ -548,7 +569,7 @@ module battle_garden::matchmaking {
 
     entry fun safe_join_queue_v3_from_kiosk<T: key + store>(
         config: &Config,
-        queue: &mut MatchmakingQueueV3,
+        queue: &mut ArenaQueue,
         kiosk: &mut Kiosk,
         cap: &KioskOwnerCap,
         _nft_id: ID,
@@ -557,15 +578,13 @@ module battle_garden::matchmaking {
         ctx: &mut TxContext
     ) {
         assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
-        let queue_id = object::id_address(queue);
-        assert!(queue_id == @0xb380a69e611ad7636f2b7993fab6656c272c0802fd7a6ec35448a58956a0c38f ||
-            queue_id == @0x03e77c44e4ef2a6203a0d84378a4a8faf3acfb82ddfef84cd5e0bb243ff5abe1, 1703);
+        config::assert_arena(config, queue.target_growth, object::id(queue));
         internal_join_queue_v3_from_kiosk<T>(config, queue, kiosk, cap, _nft_id, payment, rand, ctx);
     }
 
     public(package) fun internal_join_queue_v3_from_kiosk<T: key + store>(
         config: &Config,
-        queue: &mut MatchmakingQueueV3,
+        queue: &mut ArenaQueue,
         kiosk: &mut Kiosk,
         cap: &KioskOwnerCap,
         _nft_id: ID,
@@ -595,7 +614,7 @@ module battle_garden::matchmaking {
     entry fun safe_join_queue_v3_with_fifth_move_from_kiosk<T: key + store>(
         config: &Config,
         fifth_move_config: &FifthMoveConfig,
-        queue: &mut MatchmakingQueueV3,
+        queue: &mut ArenaQueue,
         kiosk: &mut Kiosk,
         cap: &KioskOwnerCap,
         _nft_id: ID,
@@ -614,16 +633,14 @@ module battle_garden::matchmaking {
     ) {
         assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
         assert!(object::id_address(fifth_move_config) == @0x083a9303bd13b789e87f3e746b817a8723290f25414f3686ac8868f90a5020b3, 1703);
-        let queue_id = object::id_address(queue);
-        assert!(queue_id == @0xb380a69e611ad7636f2b7993fab6656c272c0802fd7a6ec35448a58956a0c38f ||
-            queue_id == @0x03e77c44e4ef2a6203a0d84378a4a8faf3acfb82ddfef84cd5e0bb243ff5abe1, 1703);
+        config::assert_arena(config, queue.target_growth, object::id(queue));
         internal_join_queue_v3_with_fifth_move_from_kiosk<T>(config, fifth_move_config, queue, kiosk, cap, _nft_id, payment, signature, qualified, verified_underlying_tree_raw, threshold_raw, source_bitmap, config_version, issued_at_ms, expires_at_ms, clock, rand, ctx);
     }
 
     public(package) fun internal_join_queue_v3_with_fifth_move_from_kiosk<T: key + store>(
         config: &Config,
         fifth_move_config: &FifthMoveConfig,
-        queue: &mut MatchmakingQueueV3,
+        queue: &mut ArenaQueue,
         kiosk: &mut Kiosk,
         cap: &KioskOwnerCap,
         _nft_id: ID,
@@ -678,6 +695,18 @@ module battle_garden::matchmaking {
     }
 
     public fun cancel_queue_v2(queue: &mut MatchmakingQueueV2, ctx: &mut TxContext) {
+        assert!(option::is_some(&queue.waiting), errors::e_no_pending_to_cancel());
+
+        let sender = tx_context::sender(ctx);
+        let pending_ref = option::borrow(&queue.waiting);
+        assert!(pending_ref.player == sender, errors::e_unauthorized_player());
+
+        let pending = option::extract(&mut queue.waiting);
+        let refund = balance::split(&mut queue.bank, pending.entry_fee_snapshot);
+        transfer::public_transfer(coin::from_balance(refund, ctx), sender);
+    }
+
+    public fun cancel_arena_queue(queue: &mut ArenaQueue, ctx: &mut TxContext) {
         assert!(option::is_some(&queue.waiting), errors::e_no_pending_to_cancel());
 
         let sender = tx_context::sender(ctx);

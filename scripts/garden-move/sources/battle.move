@@ -214,6 +214,97 @@ module battle_garden::battle {
         p1_reroll_used: bool,
     }
 
+    // Fresh Move types. Earlier packages cannot borrow these objects or emit these updates.
+    public struct ArenaBotMoveResolved has copy, drop {
+        battle_id: ID,
+        bot_player: address,
+        move_id: u8,
+    }
+    public struct ArenaPvp has key {
+        id: UID,
+        player1: address,
+        player2: address,
+        p1_growth: u64,
+        p2_growth: u64,
+        turn: u8,
+        finished: bool,
+        winner: Option<address>,
+        p1_moves: vector<u8>,
+        p2_moves: vector<u8>,
+        p1_status: Status,
+        p2_status: Status,
+        vault: Balance<SUI>,
+        battle_entry_fee: u64,
+        winner_payout: u64,
+        treasury_share: u64,
+        treasury_addr: address,
+        last_move_ms: u64,
+        target_growth: u64,
+        p1_fifth_move_entitled: bool,
+        p2_fifth_move_entitled: bool,
+        p1_eligibility_digest: vector<u8>,
+        p2_eligibility_digest: vector<u8>,
+        p1_reroll_used: bool,
+        p2_reroll_used: bool,
+    }
+
+    public struct ArenaBot has key {
+        id: UID,
+        player1: address,
+        player2: address,
+        p1_growth: u64,
+        p2_growth: u64,
+        turn: u8,
+        finished: bool,
+        winner: Option<address>,
+        p1_moves: vector<u8>,
+        p2_moves: vector<u8>,
+        p1_status: Status,
+        p2_status: Status,
+        vault: Balance<SUI>,
+        battle_entry_fee: u64,
+        winner_payout: u64,
+        treasury_share: u64,
+        treasury_addr: address,
+        last_move_ms: u64,
+        target_growth: u64,
+        p1_fifth_move_entitled: bool,
+        p1_eligibility_digest: vector<u8>,
+        p1_reroll_used: bool,
+    }
+
+    public struct ArenaPvpUpdate has copy, drop {
+        battle_id: ID,
+        player1: address,
+        player2: address,
+        player1_moves: vector<u8>,
+        player2_moves: vector<u8>,
+        player1_growth: u64,
+        player2_growth: u64,
+        winner: Option<address>,
+        last_move_ms: u64,
+        target_growth: u64,
+        p1_fifth_move_entitled: bool,
+        p2_fifth_move_entitled: bool,
+        p1_reroll_used: bool,
+        p2_reroll_used: bool,
+    }
+
+    public struct ArenaBotUpdate has copy, drop {
+        battle_id: ID,
+        player1: address,
+        player2: address,
+        player1_moves: vector<u8>,
+        player2_moves: vector<u8>,
+        player1_growth: u64,
+        player2_growth: u64,
+        winner: Option<address>,
+        last_move_ms: u64,
+        target_growth: u64,
+        p1_fifth_move_entitled: bool,
+        p1_reroll_used: bool,
+    }
+
     // ═══════════════════════════════════════════════════════════════════════════
     //  Core battle functions (unchanged)
     // ═══════════════════════════════════════════════════════════════════════════
@@ -503,8 +594,8 @@ module battle_garden::battle {
         });
     }
 
-    fun emit_ranked_bot_v2_move_resolved(battle: &RankedBotBattleV2, move_id: u8) {
-        event::emit(BotMoveResolved {
+    fun emit_ranked_bot_v2_move_resolved(battle: &ArenaBot, move_id: u8) {
+        event::emit(ArenaBotMoveResolved {
             battle_id: object::uid_to_inner(&battle.id),
             bot_player: battle.player2,
             move_id,
@@ -535,8 +626,8 @@ module battle_garden::battle {
         event::emit(update);
     }
 
-    fun emit_update_v3(battle: &PvpBattleV3) {
-        let update = PvpBattleV3Update {
+    fun emit_update_v3(battle: &ArenaPvp) {
+        let update = ArenaPvpUpdate {
             battle_id: object::uid_to_inner(&battle.id),
             player1: battle.player1,
             player2: battle.player2,
@@ -555,8 +646,8 @@ module battle_garden::battle {
         event::emit(update);
     }
 
-    fun emit_update_ranked_bot_v2(battle: &RankedBotBattleV2) {
-        let update = RankedBotBattleV2Update {
+    fun emit_update_ranked_bot_v2(battle: &ArenaBot) {
+        let update = ArenaBotUpdate {
             battle_id: object::uid_to_inner(&battle.id),
             player1: battle.player1,
             player2: battle.player2,
@@ -615,8 +706,9 @@ module battle_garden::battle {
         emit_update_v2(battle);
     }
 
-    fun finish_and_payout_v3(battle: &mut PvpBattleV3, winner: address, ctx: &mut TxContext) {
+    fun finish_and_payout_v3(battle: &mut ArenaPvp, winner: address, ctx: &mut TxContext) {
         assert!(!battle.finished, errors::e_battle_finished());
+        assert!(winner == battle.player1 || winner == battle.player2, errors::e_unauthorized_player());
         battle.finished = true;
         battle.winner = option::some(winner);
         assert!(balance::value(&battle.vault) >= battle.winner_payout + battle.treasury_share, errors::e_insufficient_vault());
@@ -636,8 +728,9 @@ module battle_garden::battle {
         emit_update_v3(battle);
     }
 
-    fun finish_and_payout_ranked_bot_v2(battle: &mut RankedBotBattleV2, winner: address, ctx: &mut TxContext) {
+    fun finish_and_payout_ranked_bot_v2(battle: &mut ArenaBot, winner: address, ctx: &mut TxContext) {
         assert!(!battle.finished, errors::e_battle_finished());
+        assert!(winner == battle.player1 || winner == battle.player2, errors::e_unauthorized_player());
         battle.finished = true;
         battle.winner = option::some(winner);
         assert!(balance::value(&battle.vault) >= battle.winner_payout + battle.treasury_share, errors::e_insufficient_vault());
@@ -762,7 +855,7 @@ module battle_garden::battle {
         let p2_entitled = fifth_move::entitled(&p2_eligibility);
         let mut starting_turn_rng = random::new_generator(rand, ctx);
         let starting_turn = (random::generate_u64_in_range(&mut starting_turn_rng, 0, 2 - 1)) as u8;
-        let mut battle = PvpBattleV3 {
+        let mut battle = ArenaPvp {
             id: object::new(ctx),
             player1,
             player2,
@@ -933,7 +1026,7 @@ module battle_garden::battle {
 
         let p1_status = Status { block_turns: 0, next_turn_penalty: 0, poison_ticks: 0, poison_dpt: 0 };
         let p2_status = Status { block_turns: 0, next_turn_penalty: 0, poison_ticks: 0, poison_dpt: 0 };
-        let mut battle = RankedBotBattleV2 {
+        let mut battle = ArenaBot {
             id: object::new(ctx),
             player1: player,
             player2: bot_player,
@@ -1299,6 +1392,85 @@ module battle_garden::battle {
         finish_and_payout_v2(battle, winner, ctx);
     }
 
+    // Preserve the published settlement ABI for old objects only.
+    fun legacy_emit_update_v3(battle: &PvpBattleV3) {
+        let update = PvpBattleV3Update {
+            battle_id: object::uid_to_inner(&battle.id),
+            player1: battle.player1,
+            player2: battle.player2,
+            player1_moves: utils::clone_vec_u8(&battle.p1_moves),
+            player2_moves: utils::clone_vec_u8(&battle.p2_moves),
+            player1_growth: battle.p1_growth,
+            player2_growth: battle.p2_growth,
+            winner: battle.winner,
+            last_move_ms: battle.last_move_ms,
+            target_growth: battle.target_growth,
+            p1_fifth_move_entitled: battle.p1_fifth_move_entitled,
+            p2_fifth_move_entitled: battle.p2_fifth_move_entitled,
+            p1_reroll_used: battle.p1_reroll_used,
+            p2_reroll_used: battle.p2_reroll_used,
+        };
+        event::emit(update);
+    }
+
+    fun legacy_emit_update_ranked_bot_v2(battle: &RankedBotBattleV2) {
+        let update = RankedBotBattleV2Update {
+            battle_id: object::uid_to_inner(&battle.id),
+            player1: battle.player1,
+            player2: battle.player2,
+            player1_moves: utils::clone_vec_u8(&battle.p1_moves),
+            player2_moves: utils::clone_vec_u8(&battle.p2_moves),
+            player1_growth: battle.p1_growth,
+            player2_growth: battle.p2_growth,
+            winner: battle.winner,
+            last_move_ms: battle.last_move_ms,
+            target_growth: battle.target_growth,
+            p1_fifth_move_entitled: battle.p1_fifth_move_entitled,
+            p1_reroll_used: battle.p1_reroll_used,
+        };
+        event::emit(update);
+    }
+    fun legacy_finish_and_payout_v3(battle: &mut PvpBattleV3, winner: address, ctx: &mut TxContext) {
+        assert!(!battle.finished, errors::e_battle_finished());
+        battle.finished = true;
+        battle.winner = option::some(winner);
+        assert!(balance::value(&battle.vault) >= battle.winner_payout + battle.treasury_share, errors::e_insufficient_vault());
+        if (battle.winner_payout > 0) {
+            let payout = balance::split(&mut battle.vault, battle.winner_payout);
+            transfer::public_transfer(coin::from_balance(payout, ctx), winner);
+        };
+        if (battle.treasury_share > 0) {
+            let treasury_cut = balance::split(&mut battle.vault, battle.treasury_share);
+            transfer::public_transfer(coin::from_balance(treasury_cut, ctx), battle.treasury_addr);
+        };
+        let remaining = balance::value(&battle.vault);
+        if (remaining > 0) {
+            let rem = balance::split(&mut battle.vault, remaining);
+            transfer::public_transfer(coin::from_balance(rem, ctx), winner);
+        };
+        legacy_emit_update_v3(battle);
+    }
+
+    fun legacy_finish_and_payout_ranked_bot_v2(battle: &mut RankedBotBattleV2, winner: address, ctx: &mut TxContext) {
+        assert!(!battle.finished, errors::e_battle_finished());
+        battle.finished = true;
+        battle.winner = option::some(winner);
+        assert!(balance::value(&battle.vault) >= battle.winner_payout + battle.treasury_share, errors::e_insufficient_vault());
+        if (battle.winner_payout > 0) {
+            let payout = balance::split(&mut battle.vault, battle.winner_payout);
+            transfer::public_transfer(coin::from_balance(payout, ctx), winner);
+        };
+        if (battle.treasury_share > 0) {
+            let treasury_cut = balance::split(&mut battle.vault, battle.treasury_share);
+            transfer::public_transfer(coin::from_balance(treasury_cut, ctx), battle.treasury_addr);
+        };
+        let remaining = balance::value(&battle.vault);
+        if (remaining > 0) {
+            let rem = balance::split(&mut battle.vault, remaining);
+            transfer::public_transfer(coin::from_balance(rem, ctx), winner);
+        };
+        legacy_emit_update_ranked_bot_v2(battle);
+    }
     public fun surrender_pvp_v3(battle: &mut PvpBattleV3, ctx: &mut TxContext) {
         assert!(!battle.finished, errors::e_battle_finished());
         let sender = tx_context::sender(ctx);
@@ -1309,7 +1481,7 @@ module battle_garden::battle {
         } else {
             abort errors::e_unauthorized_player()
         };
-        finish_and_payout_v3(battle, winner, ctx);
+        legacy_finish_and_payout_v3(battle, winner, ctx);
     }
 
     public fun claim_timeout_win_pvp_v3(battle: &mut PvpBattleV3, ctx: &mut TxContext) {
@@ -1328,7 +1500,7 @@ module battle_garden::battle {
 
         let now = tx_context::epoch_timestamp_ms(ctx);
         assert!(now >= battle.last_move_ms + TIMEOUT_MS, errors::e_unauthorized_player());
-        finish_and_payout_v3(battle, sender, ctx);
+        legacy_finish_and_payout_v3(battle, sender, ctx);
     }
 
     public fun admin_force_close_pvp_v3(battle: &mut PvpBattleV3, config: &Config, ctx: &mut TxContext) {
@@ -1347,7 +1519,7 @@ module battle_garden::battle {
             let rem = balance::split(&mut battle.vault, remaining);
             transfer::public_transfer(coin::from_balance(rem, ctx), battle.player1);
         };
-        emit_update_v3(battle);
+        legacy_emit_update_v3(battle);
     }
 
     public fun admin_force_close_pvp_v3_with_winner(
@@ -1358,14 +1530,14 @@ module battle_garden::battle {
     ) {
         assert!(tx_context::sender(ctx) == config::admin(config), errors::e_admin_only());
         assert!(!battle.finished, errors::e_battle_finished());
-        finish_and_payout_v3(battle, winner, ctx);
+        legacy_finish_and_payout_v3(battle, winner, ctx);
     }
 
     public fun surrender_ranked_bot_v2(battle: &mut RankedBotBattleV2, ctx: &mut TxContext) {
         assert!(!battle.finished, errors::e_battle_finished());
         assert!(tx_context::sender(ctx) == battle.player1, errors::e_unauthorized_player());
         let winner = battle.player2;
-        finish_and_payout_ranked_bot_v2(battle, winner, ctx);
+        legacy_finish_and_payout_ranked_bot_v2(battle, winner, ctx);
     }
 
     public fun claim_timeout_win_ranked_bot_v2(battle: &mut RankedBotBattleV2, ctx: &mut TxContext) {
@@ -1374,10 +1546,108 @@ module battle_garden::battle {
         let now = tx_context::epoch_timestamp_ms(ctx);
         assert!(now >= battle.last_move_ms + BOT_TIMEOUT_MS, errors::e_unauthorized_player());
         let winner = battle.player1;
-        finish_and_payout_ranked_bot_v2(battle, winner, ctx);
+        legacy_finish_and_payout_ranked_bot_v2(battle, winner, ctx);
     }
 
     public fun admin_force_close_ranked_bot_v2(battle: &mut RankedBotBattleV2, config: &Config, ctx: &mut TxContext) {
+        assert!(tx_context::sender(ctx) == config::admin(config), errors::e_admin_only());
+        assert!(!battle.finished, errors::e_battle_finished());
+        battle.finished = true;
+        battle.winner = option::none();
+        let total = balance::value(&battle.vault);
+        if (total > 0) {
+            let refund = balance::split(&mut battle.vault, total);
+            transfer::public_transfer(coin::from_balance(refund, ctx), battle.player1);
+        };
+        legacy_emit_update_ranked_bot_v2(battle);
+    }
+
+    public fun arena_surrender_pvp_v3(battle: &mut ArenaPvp, ctx: &mut TxContext) {
+        assert!(!battle.finished, errors::e_battle_finished());
+        let sender = tx_context::sender(ctx);
+        let winner = if (sender == battle.player1) {
+            battle.player2
+        } else if (sender == battle.player2) {
+            battle.player1
+        } else {
+            abort errors::e_unauthorized_player()
+        };
+        finish_and_payout_v3(battle, winner, ctx);
+    }
+
+    public fun arena_claim_timeout_win_pvp_v3(battle: &mut ArenaPvp, ctx: &mut TxContext) {
+        assert!(!battle.finished, errors::e_battle_finished());
+        let sender = tx_context::sender(ctx);
+        let is_player1 = sender == battle.player1;
+        let is_player2 = sender == battle.player2;
+        assert!(is_player1 || is_player2, errors::e_unauthorized_player());
+
+        let is_opponent_turn = if (battle.turn == 0) {
+            sender == battle.player2
+        } else {
+            sender == battle.player1
+        };
+        assert!(is_opponent_turn, errors::e_unauthorized_player());
+
+        let now = tx_context::epoch_timestamp_ms(ctx);
+        assert!(now >= battle.last_move_ms + TIMEOUT_MS, errors::e_unauthorized_player());
+        finish_and_payout_v3(battle, sender, ctx);
+    }
+
+    public fun arena_admin_force_close_pvp_v3(battle: &mut ArenaPvp, config: &Config, ctx: &mut TxContext) {
+        assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
+        assert!(tx_context::sender(ctx) == config::admin(config), errors::e_admin_only());
+        assert!(!battle.finished, errors::e_battle_finished());
+        battle.finished = true;
+        battle.winner = option::none();
+        let total = balance::value(&battle.vault);
+        let half = total / 2;
+        let p1_refund = balance::split(&mut battle.vault, half);
+        transfer::public_transfer(coin::from_balance(p1_refund, ctx), battle.player1);
+        let p2_refund = balance::split(&mut battle.vault, half);
+        transfer::public_transfer(coin::from_balance(p2_refund, ctx), battle.player2);
+        let remaining = balance::value(&battle.vault);
+        if (remaining > 0) {
+            let rem = balance::split(&mut battle.vault, remaining);
+            transfer::public_transfer(coin::from_balance(rem, ctx), battle.player1);
+        };
+        emit_update_v3(battle);
+    }
+
+    public fun arena_admin_force_close_pvp_v3_with_winner(
+        battle: &mut ArenaPvp,
+        config: &Config,
+        winner: address,
+        ctx: &mut TxContext,
+    ) {
+        assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
+        assert!(tx_context::sender(ctx) == config::admin(config), errors::e_admin_only());
+        assert!(!battle.finished, errors::e_battle_finished());
+        finish_and_payout_v3(battle, winner, ctx);
+    }
+
+    public fun arena_surrender_ranked_bot_v2(battle: &mut ArenaBot, ctx: &mut TxContext) {
+        assert!(!battle.finished, errors::e_battle_finished());
+        assert!(tx_context::sender(ctx) == battle.player1, errors::e_unauthorized_player());
+        let winner = battle.player2;
+        finish_and_payout_ranked_bot_v2(battle, winner, ctx);
+    }
+
+    public fun arena_claim_timeout_win_ranked_bot_v2(battle: &mut ArenaBot, ctx: &mut TxContext) {
+        assert!(!battle.finished, errors::e_battle_finished());
+        assert!(tx_context::sender(ctx) == battle.player1, errors::e_unauthorized_player());
+        let now = tx_context::epoch_timestamp_ms(ctx);
+        assert!(now >= battle.last_move_ms + BOT_TIMEOUT_MS, errors::e_unauthorized_player());
+        let winner = battle.player1;
+        finish_and_payout_ranked_bot_v2(battle, winner, ctx);
+    }
+
+    public fun arena_admin_force_close_ranked_bot_v2(battle: &mut ArenaBot, config: &Config, ctx: &mut TxContext) {
+        assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
+        internal_arena_close_bot(battle, config, ctx);
+    }
+
+    public(package) fun internal_arena_close_bot(battle: &mut ArenaBot, config: &Config, ctx: &mut TxContext) {
         assert!(tx_context::sender(ctx) == config::admin(config), errors::e_admin_only());
         assert!(!battle.finished, errors::e_battle_finished());
         battle.finished = true;
@@ -1842,7 +2112,7 @@ module battle_garden::battle {
         };
     }
 
-    fun choose_ranked_bot_v2_move(battle: &RankedBotBattleV2, rand: &Random, ctx: &mut TxContext): u8 {
+    fun choose_ranked_bot_v2_move(battle: &ArenaBot, rand: &Random, ctx: &mut TxContext): u8 {
         let moves_len = vector::length(&battle.p2_moves);
         assert!(moves_len > 0, errors::e_invalid_move());
         let recent_move = *vector::borrow(&battle.p2_moves, moves_len - 1);
@@ -1894,7 +2164,7 @@ module battle_garden::battle {
         *vector::borrow(&battle.p2_moves, 0)
     }
 
-    fun rotate_ranked_bot_v2_move_to_end(battle: &mut RankedBotBattleV2, move_id: u8) {
+    fun rotate_ranked_bot_v2_move_to_end(battle: &mut ArenaBot, move_id: u8) {
         let moves_len = vector::length(&battle.p2_moves);
         let mut i = 0;
         while (i < moves_len) {
@@ -1967,7 +2237,7 @@ module battle_garden::battle {
         battle.last_move_ms = tx_context::epoch_timestamp_ms(ctx);
     }
 
-    fun apply_player1_move_v3(battle: &mut PvpBattleV3, move_id: u8, rand: &Random, ctx: &mut TxContext) {
+    fun apply_player1_move_v3(battle: &mut ArenaPvp, move_id: u8, rand: &Random, ctx: &mut TxContext) {
         let key = CardRulesKey {};
         if (dynamic_field::exists_(&battle.id, key)) {
             let rules = dynamic_field::borrow_mut<CardRulesKey, CardRulesState>(&mut battle.id, key);
@@ -1983,7 +2253,7 @@ module battle_garden::battle {
         battle.last_move_ms = tx_context::epoch_timestamp_ms(ctx);
     }
 
-    fun apply_player2_move_v3(battle: &mut PvpBattleV3, move_id: u8, rand: &Random, ctx: &mut TxContext) {
+    fun apply_player2_move_v3(battle: &mut ArenaPvp, move_id: u8, rand: &Random, ctx: &mut TxContext) {
         let key = CardRulesKey {};
         if (dynamic_field::exists_(&battle.id, key)) {
             let rules = dynamic_field::borrow_mut<CardRulesKey, CardRulesState>(&mut battle.id, key);
@@ -1999,7 +2269,7 @@ module battle_garden::battle {
         battle.last_move_ms = tx_context::epoch_timestamp_ms(ctx);
     }
 
-    fun apply_player1_move_ranked_bot_v2(battle: &mut RankedBotBattleV2, move_id: u8, rand: &Random, ctx: &mut TxContext) {
+    fun apply_player1_move_ranked_bot_v2(battle: &mut ArenaBot, move_id: u8, rand: &Random, ctx: &mut TxContext) {
         let key = CardRulesKey {};
         if (dynamic_field::exists_(&battle.id, key)) {
             let rules = dynamic_field::borrow_mut<CardRulesKey, CardRulesState>(&mut battle.id, key);
@@ -2015,7 +2285,7 @@ module battle_garden::battle {
         battle.last_move_ms = tx_context::epoch_timestamp_ms(ctx);
     }
 
-    fun apply_player2_move_ranked_bot_v2(battle: &mut RankedBotBattleV2, move_id: u8, rand: &Random, ctx: &mut TxContext) {
+    fun apply_player2_move_ranked_bot_v2(battle: &mut ArenaBot, move_id: u8, rand: &Random, ctx: &mut TxContext) {
         let key = CardRulesKey {};
         if (dynamic_field::exists_(&battle.id, key)) {
             let rules = dynamic_field::borrow_mut<CardRulesKey, CardRulesState>(&mut battle.id, key);
@@ -2159,7 +2429,7 @@ module battle_garden::battle {
         vector::push_back(moves, fifth_move_id);
     }
 
-    fun assert_not_repeated_and_record(battle: &mut PvpBattleV3, player1: bool, move_id: u8) {
+    fun assert_not_repeated_and_record(battle: &mut ArenaPvp, player1: bool, move_id: u8) {
         let key = PvpV3RulesKey {};
         if (!dynamic_field::exists_(&battle.id, key)) {
             // Battles created before this package upgrade have no rules field
@@ -2180,7 +2450,7 @@ module battle_garden::battle {
         };
     }
 
-    fun assert_ranked_bot_move_not_repeated(battle: &RankedBotBattleV2, move_id: u8) {
+    fun assert_ranked_bot_move_not_repeated(battle: &ArenaBot, move_id: u8) {
         let key = CardRulesKey {};
         if (!dynamic_field::exists_(&battle.id, key)) return;
         let rules = dynamic_field::borrow<CardRulesKey, CardRulesState>(&battle.id, key);
@@ -2195,7 +2465,7 @@ module battle_garden::battle {
     public fun use_ability_id_pvp_v3_with_fifth_move(_battle: &mut PvpBattleV3, _fifth_move_id: u8, _move_id: u8, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
 
     entry fun safe_use_ability_id_pvp_v3_with_fifth_move(
-        battle: &mut PvpBattleV3,
+        battle: &mut ArenaPvp,
         fifth_move_id: u8,
         move_id: u8,
         rand: &Random,
@@ -2205,7 +2475,7 @@ module battle_garden::battle {
     }
 
     public(package) fun internal_use_ability_id_pvp_v3_with_fifth_move(
-        battle: &mut PvpBattleV3,
+        battle: &mut ArenaPvp,
         fifth_move_id: u8,
         move_id: u8,
         rand: &Random,
@@ -2227,11 +2497,11 @@ module battle_garden::battle {
     // Preserve the previous ABI without exposing a composable random action.
     public fun use_ability_id_pvp_v3(_battle: &mut PvpBattleV3, _move_id: u8, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
 
-    entry fun safe_use_ability_id_pvp_v3(battle: &mut PvpBattleV3, move_id: u8, rand: &Random, ctx: &mut TxContext) {
+    entry fun safe_use_ability_id_pvp_v3(battle: &mut ArenaPvp, move_id: u8, rand: &Random, ctx: &mut TxContext) {
         internal_use_ability_id_pvp_v3(battle, move_id, rand, ctx);
     }
 
-    public(package) fun internal_use_ability_id_pvp_v3(battle: &mut PvpBattleV3, move_id: u8, rand: &Random, ctx: &mut TxContext) {
+    public(package) fun internal_use_ability_id_pvp_v3(battle: &mut ArenaPvp, move_id: u8, rand: &Random, ctx: &mut TxContext) {
         assert!(!battle.finished, errors::e_battle_finished());
         let sender = tx_context::sender(ctx);
         let is_player_turn = if (battle.turn == 0) {
@@ -2274,7 +2544,7 @@ module battle_garden::battle {
     public fun use_ability_id_ranked_bot_v2(_battle: &mut RankedBotBattleV2, _move_id: u8, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
 
     entry fun safe_use_ability_id_ranked_bot_v2(
-        battle: &mut RankedBotBattleV2,
+        battle: &mut ArenaBot,
         move_id: u8,
         rand: &Random,
         ctx: &mut TxContext,
@@ -2283,7 +2553,7 @@ module battle_garden::battle {
     }
 
     public(package) fun internal_use_ability_id_ranked_bot_v2(
-        battle: &mut RankedBotBattleV2,
+        battle: &mut ArenaBot,
         move_id: u8,
         rand: &Random,
         ctx: &mut TxContext,
@@ -2320,7 +2590,7 @@ module battle_garden::battle {
     public fun use_ability_id_ranked_bot_v2_with_fifth_move(_battle: &mut RankedBotBattleV2, _fifth_move_id: u8, _move_id: u8, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
 
     entry fun safe_use_ability_id_ranked_bot_v2_with_fifth_move(
-        battle: &mut RankedBotBattleV2,
+        battle: &mut ArenaBot,
         fifth_move_id: u8,
         move_id: u8,
         rand: &Random,
@@ -2330,7 +2600,7 @@ module battle_garden::battle {
     }
 
     public(package) fun internal_use_ability_id_ranked_bot_v2_with_fifth_move(
-        battle: &mut RankedBotBattleV2,
+        battle: &mut ArenaBot,
         fifth_move_id: u8,
         move_id: u8,
         rand: &Random,
@@ -2574,7 +2844,7 @@ module battle_garden::battle {
     public entry fun reroll_pvp_v3_moves<T>(_battle: &mut PvpBattleV3, _tree_config: &TreeConfig, _payment: coin::Coin<T>, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
 
     entry fun safe_reroll_pvp_v3_moves<T>(
-        battle: &mut PvpBattleV3,
+        battle: &mut ArenaPvp,
         tree_config: &TreeConfig,
         payment: coin::Coin<T>,
         rand: &Random,
@@ -2585,7 +2855,7 @@ module battle_garden::battle {
     }
 
     public(package) fun internal_reroll_pvp_v3_moves<T>(
-        battle: &mut PvpBattleV3,
+        battle: &mut ArenaPvp,
         tree_config: &TreeConfig,
         payment: coin::Coin<T>,
         rand: &Random,
@@ -2629,7 +2899,7 @@ module battle_garden::battle {
     public entry fun reroll_ranked_bot_v2_moves_free(_battle: &mut RankedBotBattleV2, _rand: &Random, _ctx: &mut TxContext) { abort EUseGuardedEntry }
 
     entry fun safe_reroll_ranked_bot_v2_moves_free(
-        battle: &mut RankedBotBattleV2,
+        battle: &mut ArenaBot,
         rand: &Random,
         ctx: &mut TxContext,
     ) {
@@ -2637,7 +2907,7 @@ module battle_garden::battle {
     }
 
     public(package) fun internal_reroll_ranked_bot_v2_moves_free(
-        battle: &mut RankedBotBattleV2,
+        battle: &mut ArenaBot,
         rand: &Random,
         ctx: &mut TxContext,
     ) {
@@ -2981,103 +3251,103 @@ module battle_garden::battle {
     public fun pvp_v2_turn(battle: &PvpBattleV2): u8 { battle.turn }
 
     #[test_only]
-    public fun pvp_v3_p1_moves(battle: &PvpBattleV3): &vector<u8> { &battle.p1_moves }
+    public fun pvp_v3_p1_moves(battle: &ArenaPvp): &vector<u8> { &battle.p1_moves }
     #[test_only]
-    public fun pvp_v3_p2_moves(battle: &PvpBattleV3): &vector<u8> { &battle.p2_moves }
+    public fun pvp_v3_p2_moves(battle: &ArenaPvp): &vector<u8> { &battle.p2_moves }
     #[test_only]
-    public fun set_pvp_v3_p1_moves_for_testing(battle: &mut PvpBattleV3, moves: vector<u8>) {
+    public fun set_pvp_v3_p1_moves_for_testing(battle: &mut ArenaPvp, moves: vector<u8>) {
         battle.p1_moves = moves;
     }
     #[test_only]
-    public fun set_pvp_v3_p1_growth_for_testing(battle: &mut PvpBattleV3, growth: u64) {
+    public fun set_pvp_v3_p1_growth_for_testing(battle: &mut ArenaPvp, growth: u64) {
         battle.p1_growth = growth;
     }
     #[test_only]
-    public fun set_pvp_v3_p2_growth_for_testing(battle: &mut PvpBattleV3, growth: u64) {
+    public fun set_pvp_v3_p2_growth_for_testing(battle: &mut ArenaPvp, growth: u64) {
         battle.p2_growth = growth;
     }
     #[test_only]
-    public fun set_pvp_v3_last_move_ms_for_testing(battle: &mut PvpBattleV3, last_move_ms: u64) {
+    public fun set_pvp_v3_last_move_ms_for_testing(battle: &mut ArenaPvp, last_move_ms: u64) {
         battle.last_move_ms = last_move_ms;
     }
     #[test_only]
-    public fun set_pvp_v3_turn_for_testing(battle: &mut PvpBattleV3, turn: u8) {
+    public fun set_pvp_v3_turn_for_testing(battle: &mut ArenaPvp, turn: u8) {
         assert!(turn <= 1, errors::e_invalid_move());
         battle.turn = turn;
     }
     #[test_only]
-    public fun pvp_v3_p1_growth(battle: &PvpBattleV3): u64 { battle.p1_growth }
+    public fun pvp_v3_p1_growth(battle: &ArenaPvp): u64 { battle.p1_growth }
     #[test_only]
-    public fun pvp_v3_p2_growth(battle: &PvpBattleV3): u64 { battle.p2_growth }
+    public fun pvp_v3_p2_growth(battle: &ArenaPvp): u64 { battle.p2_growth }
     #[test_only]
-    public fun pvp_v3_target_growth(battle: &PvpBattleV3): u64 { battle.target_growth }
+    public fun pvp_v3_target_growth(battle: &ArenaPvp): u64 { battle.target_growth }
     #[test_only]
-    public fun pvp_v3_vault_value(battle: &PvpBattleV3): u64 { balance::value(&battle.vault) }
+    public fun pvp_v3_vault_value(battle: &ArenaPvp): u64 { balance::value(&battle.vault) }
     #[test_only]
-    public fun pvp_v3_battle_entry_fee(battle: &PvpBattleV3): u64 { battle.battle_entry_fee }
+    public fun pvp_v3_battle_entry_fee(battle: &ArenaPvp): u64 { battle.battle_entry_fee }
     #[test_only]
-    public fun pvp_v3_winner_payout(battle: &PvpBattleV3): u64 { battle.winner_payout }
+    public fun pvp_v3_winner_payout(battle: &ArenaPvp): u64 { battle.winner_payout }
     #[test_only]
-    public fun pvp_v3_treasury_share(battle: &PvpBattleV3): u64 { battle.treasury_share }
+    public fun pvp_v3_treasury_share(battle: &ArenaPvp): u64 { battle.treasury_share }
     #[test_only]
-    public fun pvp_v3_is_finished(battle: &PvpBattleV3): bool { battle.finished }
+    public fun pvp_v3_is_finished(battle: &ArenaPvp): bool { battle.finished }
     #[test_only]
-    public fun pvp_v3_winner(battle: &PvpBattleV3): Option<address> { battle.winner }
+    public fun pvp_v3_winner(battle: &ArenaPvp): Option<address> { battle.winner }
     #[test_only]
-    public fun pvp_v3_player1(battle: &PvpBattleV3): address { battle.player1 }
+    public fun pvp_v3_player1(battle: &ArenaPvp): address { battle.player1 }
     #[test_only]
-    public fun pvp_v3_player2(battle: &PvpBattleV3): address { battle.player2 }
+    public fun pvp_v3_player2(battle: &ArenaPvp): address { battle.player2 }
     #[test_only]
-    public fun pvp_v3_turn(battle: &PvpBattleV3): u8 { battle.turn }
+    public fun pvp_v3_turn(battle: &ArenaPvp): u8 { battle.turn }
     #[test_only]
-    public fun pvp_v3_p1_fifth_move_entitled(battle: &PvpBattleV3): bool { battle.p1_fifth_move_entitled }
+    public fun pvp_v3_p1_fifth_move_entitled(battle: &ArenaPvp): bool { battle.p1_fifth_move_entitled }
     #[test_only]
-    public fun pvp_v3_p2_fifth_move_entitled(battle: &PvpBattleV3): bool { battle.p2_fifth_move_entitled }
+    public fun pvp_v3_p2_fifth_move_entitled(battle: &ArenaPvp): bool { battle.p2_fifth_move_entitled }
     #[test_only]
-    public fun pvp_v3_p1_reroll_used(battle: &PvpBattleV3): bool { battle.p1_reroll_used }
+    public fun pvp_v3_p1_reroll_used(battle: &ArenaPvp): bool { battle.p1_reroll_used }
     #[test_only]
-    public fun pvp_v3_p2_reroll_used(battle: &PvpBattleV3): bool { battle.p2_reroll_used }
+    public fun pvp_v3_p2_reroll_used(battle: &ArenaPvp): bool { battle.p2_reroll_used }
     #[test_only]
-    public fun pvp_v3_p1_eligibility_digest_len(battle: &PvpBattleV3): u64 { vector::length(&battle.p1_eligibility_digest) }
+    public fun pvp_v3_p1_eligibility_digest_len(battle: &ArenaPvp): u64 { vector::length(&battle.p1_eligibility_digest) }
     #[test_only]
-    public fun pvp_v3_p2_eligibility_digest_len(battle: &PvpBattleV3): u64 { vector::length(&battle.p2_eligibility_digest) }
+    public fun pvp_v3_p2_eligibility_digest_len(battle: &ArenaPvp): u64 { vector::length(&battle.p2_eligibility_digest) }
 
     #[test_only]
-    public fun ranked_bot_v2_p1_moves(battle: &RankedBotBattleV2): &vector<u8> { &battle.p1_moves }
+    public fun ranked_bot_v2_p1_moves(battle: &ArenaBot): &vector<u8> { &battle.p1_moves }
     #[test_only]
-    public fun ranked_bot_v2_p2_moves(battle: &RankedBotBattleV2): &vector<u8> { &battle.p2_moves }
+    public fun ranked_bot_v2_p2_moves(battle: &ArenaBot): &vector<u8> { &battle.p2_moves }
     #[test_only]
-    public fun ranked_bot_v2_p1_fifth_move_entitled(battle: &RankedBotBattleV2): bool { battle.p1_fifth_move_entitled }
+    public fun ranked_bot_v2_p1_fifth_move_entitled(battle: &ArenaBot): bool { battle.p1_fifth_move_entitled }
     #[test_only]
-    public fun ranked_bot_v2_p1_reroll_used(battle: &RankedBotBattleV2): bool { battle.p1_reroll_used }
+    public fun ranked_bot_v2_p1_reroll_used(battle: &ArenaBot): bool { battle.p1_reroll_used }
     #[test_only]
-    public fun ranked_bot_v2_target_growth(battle: &RankedBotBattleV2): u64 { battle.target_growth }
+    public fun ranked_bot_v2_target_growth(battle: &ArenaBot): u64 { battle.target_growth }
     #[test_only]
-    public fun ranked_bot_v2_is_finished(battle: &RankedBotBattleV2): bool { battle.finished }
+    public fun ranked_bot_v2_is_finished(battle: &ArenaBot): bool { battle.finished }
     #[test_only]
-    public fun ranked_bot_v2_winner(battle: &RankedBotBattleV2): Option<address> { battle.winner }
+    public fun ranked_bot_v2_winner(battle: &ArenaBot): Option<address> { battle.winner }
     #[test_only]
-    public fun ranked_bot_v2_vault_value(battle: &RankedBotBattleV2): u64 { balance::value(&battle.vault) }
+    public fun ranked_bot_v2_vault_value(battle: &ArenaBot): u64 { balance::value(&battle.vault) }
     #[test_only]
-    public fun ranked_bot_v2_battle_entry_fee(battle: &RankedBotBattleV2): u64 { battle.battle_entry_fee }
+    public fun ranked_bot_v2_battle_entry_fee(battle: &ArenaBot): u64 { battle.battle_entry_fee }
     #[test_only]
-    public fun ranked_bot_v2_winner_payout(battle: &RankedBotBattleV2): u64 { battle.winner_payout }
+    public fun ranked_bot_v2_winner_payout(battle: &ArenaBot): u64 { battle.winner_payout }
     #[test_only]
-    public fun ranked_bot_v2_treasury_share(battle: &RankedBotBattleV2): u64 { battle.treasury_share }
+    public fun ranked_bot_v2_treasury_share(battle: &ArenaBot): u64 { battle.treasury_share }
     #[test_only]
-    public fun ranked_bot_v2_eligibility_digest_len(battle: &RankedBotBattleV2): u64 {
+    public fun ranked_bot_v2_eligibility_digest_len(battle: &ArenaBot): u64 {
         vector::length(&battle.p1_eligibility_digest)
     }
     #[test_only]
-    public fun set_ranked_bot_v2_p1_moves_for_testing(battle: &mut RankedBotBattleV2, moves: vector<u8>) {
+    public fun set_ranked_bot_v2_p1_moves_for_testing(battle: &mut ArenaBot, moves: vector<u8>) {
         battle.p1_moves = moves;
     }
     #[test_only]
-    public fun set_ranked_bot_v2_p1_growth_for_testing(battle: &mut RankedBotBattleV2, growth: u64) {
+    public fun set_ranked_bot_v2_p1_growth_for_testing(battle: &mut ArenaBot, growth: u64) {
         battle.p1_growth = growth;
     }
     #[test_only]
-    public fun set_ranked_bot_v2_last_move_ms_for_testing(battle: &mut RankedBotBattleV2, last_move_ms: u64) {
+    public fun set_ranked_bot_v2_last_move_ms_for_testing(battle: &mut ArenaBot, last_move_ms: u64) {
         battle.last_move_ms = last_move_ms;
     }
 }

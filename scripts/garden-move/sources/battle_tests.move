@@ -223,7 +223,7 @@ module battle_garden::battle_tests {
         };
         test_scenario::next_tx(&mut s, player);
         {
-            let mut b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             let tc = test_scenario::take_shared<TreeConfig>(&s);
             let r = test_scenario::take_shared<Random>(&s);
             battle::set_pvp_v3_turn_for_testing(&mut b, 0);
@@ -291,7 +291,7 @@ module battle_garden::battle_tests {
         };
         test_scenario::next_tx(&mut s, player);
         {
-            let mut b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             let tc = test_scenario::take_shared<TreeConfig>(&s);
             let r = test_scenario::take_shared<Random>(&s);
             battle::set_pvp_v3_turn_for_testing(&mut b, 0);
@@ -346,7 +346,7 @@ module battle_garden::battle_tests {
         };
         test_scenario::next_tx(&mut s, player);
         {
-            let mut b = test_scenario::take_shared<battle::RankedBotBattleV2>(&s);
+            let mut b = test_scenario::take_shared<battle::ArenaBot>(&s);
             let r = test_scenario::take_shared<Random>(&s);
             let old_moves = utils::clone_vec_u8(battle::ranked_bot_v2_p1_moves(&b));
 
@@ -413,7 +413,7 @@ module battle_garden::battle_tests {
         };
         test_scenario::next_tx(&mut s, player);
         {
-            let mut b = test_scenario::take_shared<battle::RankedBotBattleV2>(&s);
+            let mut b = test_scenario::take_shared<battle::ArenaBot>(&s);
             let r = test_scenario::take_shared<Random>(&s);
             battle::internal_reroll_ranked_bot_v2_moves_free(&mut b, &r, test_scenario::ctx(&mut s));
             battle::internal_reroll_ranked_bot_v2_moves_free(&mut b, &r, test_scenario::ctx(&mut s));

@@ -9,7 +9,7 @@ import tempfile
 
 base = runpy.run_path(str(Path(__file__).with_name('nftree-move-build.py')))
 git, require = base['git'], base['require']
-marker = 'Verify hardened Garden Battles Move tests and release bytecode'
+marker = 'Verify isolated Garden Battles queues and settlement on NFTree.net'
 if git('log', '-1', '--format=%s') != marker:
     raise SystemExit(0)
 
@@ -18,8 +18,8 @@ expected = {'NETLIFY': 'true', 'CONTEXT': 'production', 'BRANCH': 'main',
 require(all(os.environ.get(k) == v for k,v in expected.items()) and
         os.environ.get('URL', '').rstrip('/') == 'https://nftree.net',
         'Wrong production builder')
-# Move.toml, Move.lock and sources only from Garden Battles 1ea40de.
-tree = 'ece6b32253acf2b01f095268da728a5abbdf02b9'
+# Move.toml, Move.lock and sources only from the isolated Garden Battles source tree.
+tree = '4da00b6c5c0b61fde601f46b027f36f107c65aa9'
 require(git('rev-parse', 'HEAD:scripts/garden-move') == tree, 'Game source mismatch')
 with tempfile.TemporaryDirectory(prefix='garden-move-') as scratch:
     tmp = Path(scratch)
@@ -45,6 +45,10 @@ with tempfile.TemporaryDirectory(prefix='garden-move-') as scratch:
     require((package/'Move.lock').read_bytes()==lock, 'Move dependency change')
     passed = re.findall(r'\[\s*PASS\s*\]\s+(?:\w+::)?(\w+::\w+)',log)
     required = {
+        *('matchmaking_tests::arena_'+name for name in (
+            'registered_queue_matches','unregistered_queue_rejected','duplicate_target_rejected',
+            'wrong_target_rejected','wrong_object_rejected','non_admin_rejected',
+            'changed_payout_rejected','legacy_bank_stays_empty')),
         'fifth_move::original_layout_and_identity', 'fifth_move::only_top_three_tiers',
         'fifth_move::rejects_external_entitlement', 'fifth_move::rejects_external_balance_claim',
         'fifth_move::empty_legacy_snapshot_is_standard',
@@ -66,8 +70,8 @@ with tempfile.TemporaryDirectory(prefix='garden-move-') as scratch:
     subprocess.run([node,'scripts/garden-abi/verify.mjs',release/'build'/'battle_garden'/'bytecode_modules'],
         env=env,stdin=subprocess.DEVNULL,check=True,timeout=60,preexec_fn=base['offline'],close_fds=True)
     require(result.returncode == 0, 'Move test failure')
-    require(len(set(passed)) == len(passed) == 112 and required.issubset(passed)
-            and 'Test result: OK. Total tests: 112; passed: 112; failed: 0' in log,
+    require(len(set(passed)) == len(passed) == 120 and required.issubset(passed)
+            and 'Test result: OK. Total tests: 120; passed: 120; failed: 0' in log,
             'Incomplete Garden Battles test run')
     require('WC10007' not in log, 'Weak expected failure annotation')
-    print('NFTree.net | Garden Battles 112/112 passed', flush=True)
+    print('NFTree.net | Garden Battles 120/120 passed', flush=True)

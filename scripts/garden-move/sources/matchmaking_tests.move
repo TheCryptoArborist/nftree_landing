@@ -10,7 +10,7 @@ module battle_garden::matchmaking_tests {
     use battle_garden::battle;
     use battle_garden::config::{Self, Config};
     use battle_garden::fifth_move::{Self, FifthMoveConfig};
-    use battle_garden::matchmaking::{Self, MatchmakingQueue, MatchmakingQueueV2, MatchmakingQueueV3};
+    use battle_garden::matchmaking::{Self, MatchmakingQueue, MatchmakingQueueV2, ArenaQueue};
 
     public struct TestNFT has key, store { id: UID }
     public struct OtherNFT has key, store { id: UID }
@@ -133,7 +133,7 @@ module battle_garden::matchmaking_tests {
         test_scenario::next_tx(&mut s, ADMIN);
         {
             config::create_config_for_testing(test_scenario::ctx(&mut s));
-            matchmaking::create_queue_v3_for_testing(target_growth, test_scenario::ctx(&mut s));
+            matchmaking::create_arena_for_testing(target_growth, test_scenario::ctx(&mut s));
             fifth_move::create_for_testing<TREE>(signer_public_key(), 300_000, test_scenario::ctx(&mut s));
         };
 
@@ -199,7 +199,7 @@ module battle_garden::matchmaking_tests {
         test_scenario::next_tx(s, player);
         {
             let c = test_scenario::take_shared<Config>(s);
-            let mut q = test_scenario::take_shared<MatchmakingQueueV3>(s);
+            let mut q = test_scenario::take_shared<ArenaQueue>(s);
             let r = test_scenario::take_shared<Random>(s);
             let nft = TestNFT { id: object::new(test_scenario::ctx(s)) };
             let payment = coin::mint_for_testing<SUI>(ENTRY_FEE, test_scenario::ctx(s));
@@ -218,7 +218,7 @@ module battle_garden::matchmaking_tests {
         test_scenario::next_tx(s, player);
         {
             let c = test_scenario::take_shared<Config>(s);
-            let mut q = test_scenario::take_shared<MatchmakingQueueV3>(s);
+            let mut q = test_scenario::take_shared<matchmaking::MatchmakingQueueV3>(s);
             let r = test_scenario::take_shared<Random>(s);
             let nft = TestNFT { id: object::new(test_scenario::ctx(s)) };
             let payment = coin::mint_for_testing<SUI>(ENTRY_FEE, test_scenario::ctx(s));
@@ -237,6 +237,7 @@ module battle_garden::matchmaking_tests {
     #[expected_failure(abort_code = 1701, location = battle_garden::matchmaking)]
     fun legacy_queue_entry_is_closed() {
         let mut s = setup_v3(TARGET_50);
+        matchmaking::create_queue_v3_for_testing(TARGET_50, test_scenario::ctx(&mut s));
         try_legacy_queue(&mut s, PLAYER_A);
         test_scenario::end(s);
     }
@@ -263,7 +264,7 @@ module battle_garden::matchmaking_tests {
         {
             let c = test_scenario::take_shared<Config>(s);
             let fm = test_scenario::take_shared<FifthMoveConfig>(s);
-            let mut q = test_scenario::take_shared<MatchmakingQueueV3>(s);
+            let mut q = test_scenario::take_shared<ArenaQueue>(s);
             let r = test_scenario::take_shared<Random>(s);
             let nft = TestNFT { id: object::new(test_scenario::ctx(s)) };
             let payment = coin::mint_for_testing<SUI>(ENTRY_FEE, test_scenario::ctx(s));
@@ -833,13 +834,13 @@ module battle_garden::matchmaking_tests {
 
         test_scenario::next_tx(&mut s, ADMIN);
         {
-            let q = test_scenario::take_shared<MatchmakingQueueV3>(&s);
+            let q = test_scenario::take_shared<ArenaQueue>(&s);
             assert!(!matchmaking::has_waiting_v3(&q), 0);
             assert!(matchmaking::bank_value_v3(&q) == 0, 0);
-            assert!(matchmaking::target_growth_v3(&q) == TARGET_50, 0);
+            assert!(matchmaking::arena_target(&q) == TARGET_50, 0);
             test_scenario::return_shared(q);
 
-            let b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             assert!(battle::pvp_v3_player1(&b) == PLAYER_A, 0);
             assert!(battle::pvp_v3_player2(&b) == PLAYER_B, 0);
             assert!(battle::pvp_v3_target_growth(&b) == TARGET_50, 0);
@@ -863,7 +864,7 @@ module battle_garden::matchmaking_tests {
 
         test_scenario::next_tx(&mut s, ADMIN);
         {
-            let q = test_scenario::take_shared<MatchmakingQueueV3>(&s);
+            let q = test_scenario::take_shared<ArenaQueue>(&s);
             assert!(matchmaking::has_waiting_v3(&q), 0);
             assert!(matchmaking::waiting_player_v3(&q) == PLAYER_A, 0);
             assert!(matchmaking::waiting_fifth_move_entitled_v3(&q), 0);
@@ -874,7 +875,7 @@ module battle_garden::matchmaking_tests {
 
         test_scenario::next_tx(&mut s, ADMIN);
         {
-            let b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             assert!(battle::pvp_v3_target_growth(&b) == TARGET_75, 0);
             assert!(vector::length(battle::pvp_v3_p1_moves(&b)) == 7, 0);
             assert!(vector::length(battle::pvp_v3_p2_moves(&b)) == 4, 0);
@@ -892,8 +893,8 @@ module battle_garden::matchmaking_tests {
 
         test_scenario::next_tx(&mut s, PLAYER_A);
         {
-            let mut q = test_scenario::take_shared<MatchmakingQueueV3>(&s);
-            matchmaking::cancel_queue_v3(&mut q, test_scenario::ctx(&mut s));
+            let mut q = test_scenario::take_shared<ArenaQueue>(&s);
+            matchmaking::cancel_arena_queue(&mut q, test_scenario::ctx(&mut s));
             assert!(!matchmaking::has_waiting_v3(&q), 0);
             assert!(matchmaking::bank_value_v3(&q) == 0, 0);
             test_scenario::return_shared(q);
@@ -909,7 +910,7 @@ module battle_garden::matchmaking_tests {
 
         test_scenario::next_tx(&mut s, PLAYER_A);
         {
-            let mut b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             let r = test_scenario::take_shared<Random>(&s);
             battle::set_pvp_v3_turn_for_testing(&mut b, 0);
             battle::set_pvp_v3_p1_moves_for_testing(&mut b, vector[20]);
@@ -931,7 +932,7 @@ module battle_garden::matchmaking_tests {
         join_as_v3(&mut s, PLAYER_B);
         test_scenario::next_tx(&mut s, ADMIN);
         {
-            let b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             assert!(battle::pvp_v3_turn(&b) <= 1, 0);
             assert_standard_hand(battle::pvp_v3_p1_moves(&b));
             assert_standard_hand(battle::pvp_v3_p2_moves(&b));
@@ -951,7 +952,7 @@ module battle_garden::matchmaking_tests {
         join_as_v3(&mut s, PLAYER_B);
         test_scenario::next_tx(&mut s, ADMIN);
         {
-            let b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             assert_fifth_move_draft(battle::pvp_v3_p1_moves(&b));
             assert_standard_hand(battle::pvp_v3_p2_moves(&b));
             assert!(battle::pvp_v3_p1_fifth_move_entitled(&b), 0);
@@ -970,7 +971,7 @@ module battle_garden::matchmaking_tests {
         join_as_v3_with_fifth(&mut s, PLAYER_B);
         test_scenario::next_tx(&mut s, ADMIN);
         {
-            let b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             assert_standard_hand(battle::pvp_v3_p1_moves(&b));
             assert_fifth_move_draft(battle::pvp_v3_p2_moves(&b));
             assert!(!battle::pvp_v3_p1_fifth_move_entitled(&b), 0);
@@ -987,7 +988,7 @@ module battle_garden::matchmaking_tests {
         join_as_v3_with_fifth(&mut s, PLAYER_B);
         test_scenario::next_tx(&mut s, ADMIN);
         {
-            let b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             assert_fifth_move_draft(battle::pvp_v3_p1_moves(&b));
             assert_fifth_move_draft(battle::pvp_v3_p2_moves(&b));
             assert!(battle::pvp_v3_p1_fifth_move_entitled(&b), 0);
@@ -1005,7 +1006,7 @@ module battle_garden::matchmaking_tests {
 
         test_scenario::next_tx(&mut s, ADMIN);
         {
-            let mut b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             battle::set_pvp_v3_turn_for_testing(&mut b, 0);
             battle::set_pvp_v3_p1_moves_for_testing(&mut b, vector[1, 20, 8, 21, 31, 34, 37]);
             test_scenario::return_shared(b);
@@ -1013,7 +1014,7 @@ module battle_garden::matchmaking_tests {
 
         test_scenario::next_tx(&mut s, PLAYER_A);
         {
-            let mut b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             let r = test_scenario::take_shared<Random>(&s);
             battle::internal_use_ability_id_pvp_v3_with_fifth_move(
                 &mut b,
@@ -1040,13 +1041,13 @@ module battle_garden::matchmaking_tests {
         join_as_v3(&mut s, PLAYER_B);
         test_scenario::next_tx(&mut s, ADMIN);
         {
-            let mut b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             battle::set_pvp_v3_turn_for_testing(&mut b, 0);
             test_scenario::return_shared(b);
         };
         test_scenario::next_tx(&mut s, PLAYER_A);
         {
-            let mut b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             let r = test_scenario::take_shared<Random>(&s);
             let move_id = *vector::borrow(battle::pvp_v3_p1_moves(&b), 0);
             battle::internal_use_ability_id_pvp_v3(&mut b, move_id, &r, test_scenario::ctx(&mut s));
@@ -1065,7 +1066,7 @@ module battle_garden::matchmaking_tests {
 
         test_scenario::next_tx(&mut s, ADMIN);
         {
-            let mut b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             battle::set_pvp_v3_turn_for_testing(&mut b, 0);
             battle::set_pvp_v3_p1_moves_for_testing(&mut b, vector[20, 21, 8, 1]);
             test_scenario::return_shared(b);
@@ -1073,7 +1074,7 @@ module battle_garden::matchmaking_tests {
 
         test_scenario::next_tx(&mut s, PLAYER_A);
         {
-            let mut b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             let r = test_scenario::take_shared<Random>(&s);
             battle::internal_use_ability_id_pvp_v3(&mut b, 20, &r, test_scenario::ctx(&mut s));
             test_scenario::return_shared(r);
@@ -1082,7 +1083,7 @@ module battle_garden::matchmaking_tests {
 
         test_scenario::next_tx(&mut s, PLAYER_B);
         {
-            let mut b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             let r = test_scenario::take_shared<Random>(&s);
             let move_id = *vector::borrow(battle::pvp_v3_p2_moves(&b), 0);
             battle::internal_use_ability_id_pvp_v3(&mut b, move_id, &r, test_scenario::ctx(&mut s));
@@ -1092,7 +1093,7 @@ module battle_garden::matchmaking_tests {
 
         test_scenario::next_tx(&mut s, PLAYER_A);
         {
-            let mut b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             let r = test_scenario::take_shared<Random>(&s);
             battle::internal_use_ability_id_pvp_v3(&mut b, 20, &r, test_scenario::ctx(&mut s));
             test_scenario::return_shared(r);
@@ -1108,7 +1109,7 @@ module battle_garden::matchmaking_tests {
 
         test_scenario::next_tx(&mut s, ADMIN);
         {
-            let q = test_scenario::take_shared<MatchmakingQueueV3>(&s);
+            let q = test_scenario::take_shared<ArenaQueue>(&s);
             assert!(matchmaking::has_waiting_v3(&q), 0);
             assert!(matchmaking::waiting_fifth_move_entitled_v3(&q), 0);
             assert!(matchmaking::waiting_verified_underlying_tree_raw_v3(&q) == THRESHOLD, 0);
@@ -1120,8 +1121,8 @@ module battle_garden::matchmaking_tests {
 
         test_scenario::next_tx(&mut s, PLAYER_A);
         {
-            let mut q = test_scenario::take_shared<MatchmakingQueueV3>(&s);
-            matchmaking::cancel_queue_v3(&mut q, test_scenario::ctx(&mut s));
+            let mut q = test_scenario::take_shared<ArenaQueue>(&s);
+            matchmaking::cancel_arena_queue(&mut q, test_scenario::ctx(&mut s));
             assert!(!matchmaking::has_waiting_v3(&q), 0);
             assert!(matchmaking::bank_value_v3(&q) == 0, 0);
             test_scenario::return_shared(q);
@@ -1163,11 +1164,11 @@ module battle_garden::matchmaking_tests {
 
         test_scenario::next_tx(&mut s, ADMIN);
         {
-            let q = test_scenario::take_shared<MatchmakingQueueV3>(&s);
-            assert!(matchmaking::target_growth_v3(&q) == TARGET_75, 0);
+            let q = test_scenario::take_shared<ArenaQueue>(&s);
+            assert!(matchmaking::arena_target(&q) == TARGET_75, 0);
             test_scenario::return_shared(q);
 
-            let b = test_scenario::take_shared<battle::PvpBattleV3>(&s);
+            let b = test_scenario::take_shared<battle::ArenaPvp>(&s);
             assert!(battle::pvp_v3_target_growth(&b) == TARGET_75, 0);
             test_scenario::return_shared(b);
         };
@@ -1181,7 +1182,7 @@ module battle_garden::matchmaking_tests {
 
         test_scenario::next_tx(&mut s, ADMIN);
         {
-            let b = test_scenario::take_shared<battle::RankedBotBattleV2>(&s);
+            let b = test_scenario::take_shared<battle::ArenaBot>(&s);
             assert_standard_hand(battle::ranked_bot_v2_p1_moves(&b));
             assert_standard_hand(battle::ranked_bot_v2_p2_moves(&b));
             assert!(!battle::ranked_bot_v2_p1_fifth_move_entitled(&b), 0);
@@ -1199,7 +1200,7 @@ module battle_garden::matchmaking_tests {
 
         test_scenario::next_tx(&mut s, ADMIN);
         {
-            let b = test_scenario::take_shared<battle::RankedBotBattleV2>(&s);
+            let b = test_scenario::take_shared<battle::ArenaBot>(&s);
             assert_fifth_move_draft(battle::ranked_bot_v2_p1_moves(&b));
             assert_standard_hand(battle::ranked_bot_v2_p2_moves(&b));
             assert!(battle::ranked_bot_v2_p1_fifth_move_entitled(&b), 0);
@@ -1257,7 +1258,7 @@ module battle_garden::matchmaking_tests {
 
         test_scenario::next_tx(&mut s, ADMIN);
         {
-            let b = test_scenario::take_shared<battle::RankedBotBattleV2>(&s);
+            let b = test_scenario::take_shared<battle::ArenaBot>(&s);
             assert_standard_hand(battle::ranked_bot_v2_p1_moves(&b));
             assert_standard_hand(battle::ranked_bot_v2_p2_moves(&b));
             test_scenario::return_shared(b);
@@ -1271,8 +1272,8 @@ module battle_garden::matchmaking_tests {
         create_ranked_bot_standard(&mut s, PLAYER_A);
         test_scenario::next_tx(&mut s, PLAYER_A);
         {
-            let mut b = test_scenario::take_shared<battle::RankedBotBattleV2>(&s);
-            battle::surrender_ranked_bot_v2(&mut b, test_scenario::ctx(&mut s));
+            let mut b = test_scenario::take_shared<battle::ArenaBot>(&s);
+            battle::arena_surrender_ranked_bot_v2(&mut b, test_scenario::ctx(&mut s));
             assert!(battle::ranked_bot_v2_is_finished(&b), 0);
             assert!(option::borrow(&battle::ranked_bot_v2_winner(&b)) == &@0xB07, 0);
             assert!(battle::ranked_bot_v2_vault_value(&b) == 0, 0);
@@ -1287,9 +1288,9 @@ module battle_garden::matchmaking_tests {
         create_ranked_bot_standard(&mut s, PLAYER_A);
         test_scenario::later_epoch(&mut s, 10 * 60 * 1000, PLAYER_A);
         {
-            let mut b = test_scenario::take_shared<battle::RankedBotBattleV2>(&s);
+            let mut b = test_scenario::take_shared<battle::ArenaBot>(&s);
             battle::set_ranked_bot_v2_last_move_ms_for_testing(&mut b, 0);
-            battle::claim_timeout_win_ranked_bot_v2(&mut b, test_scenario::ctx(&mut s));
+            battle::arena_claim_timeout_win_ranked_bot_v2(&mut b, test_scenario::ctx(&mut s));
             assert!(battle::ranked_bot_v2_is_finished(&b), 0);
             assert!(option::borrow(&battle::ranked_bot_v2_winner(&b)) == &PLAYER_A, 0);
             test_scenario::return_shared(b);
@@ -1304,14 +1305,85 @@ module battle_garden::matchmaking_tests {
         test_scenario::next_tx(&mut s, ADMIN);
         {
             let c = test_scenario::take_shared<Config>(&s);
-            let mut b = test_scenario::take_shared<battle::RankedBotBattleV2>(&s);
-            battle::admin_force_close_ranked_bot_v2(&mut b, &c, test_scenario::ctx(&mut s));
+            let mut b = test_scenario::take_shared<battle::ArenaBot>(&s);
+            battle::internal_arena_close_bot(&mut b, &c, test_scenario::ctx(&mut s));
             assert!(battle::ranked_bot_v2_is_finished(&b), 0);
             assert!(option::is_none(&battle::ranked_bot_v2_winner(&b)), 0);
             assert!(battle::ranked_bot_v2_vault_value(&b) == 0, 0);
             test_scenario::return_shared(b);
             test_scenario::return_shared(c);
         };
+        test_scenario::end(s);
+    }
+
+    fun registry_case(mode: u8, sender: address) {
+        let mut s = setup_v3(TARGET_50);
+        test_scenario::next_tx(&mut s, sender);
+        let mut c = test_scenario::take_shared<Config>(&s);
+        let q = test_scenario::take_shared<ArenaQueue>(&s);
+        let id = object::id(&q);
+        if (mode != 1) config::register_arena(&mut c, TARGET_50, id, test_scenario::ctx(&mut s));
+        if (mode == 2) config::register_arena(&mut c, TARGET_50, id, test_scenario::ctx(&mut s));
+        let target = if (mode == 3) TARGET_75 else TARGET_50;
+        let supplied = if (mode == 4) object::id(&c) else id;
+        config::assert_arena(&c, target, supplied);
+        test_scenario::return_shared(q);
+        test_scenario::return_shared(c);
+        test_scenario::end(s);
+    }
+
+    #[test]
+    fun arena_registered_queue_matches() { registry_case(0, ADMIN); }
+
+    #[test]
+    #[expected_failure(abort_code = 1711, location = battle_garden::config)]
+    fun arena_unregistered_queue_rejected() { registry_case(1, ADMIN); }
+
+    #[test]
+    #[expected_failure(abort_code = 1710, location = battle_garden::config)]
+    fun arena_duplicate_target_rejected() { registry_case(2, ADMIN); }
+
+    #[test]
+    #[expected_failure(abort_code = 1711, location = battle_garden::config)]
+    fun arena_wrong_target_rejected() { registry_case(3, ADMIN); }
+
+    #[test]
+    #[expected_failure(abort_code = 1711, location = battle_garden::config)]
+    fun arena_wrong_object_rejected() { registry_case(4, ADMIN); }
+
+    #[test]
+    #[expected_failure(abort_code = 100, location = battle_garden::config)]
+    fun arena_non_admin_rejected() { registry_case(0, PLAYER_A); }
+
+    #[test]
+    #[expected_failure(abort_code = 1712, location = battle_garden::matchmaking)]
+    fun arena_changed_payout_rejected() {
+        let mut s = setup_v3(TARGET_50);
+        join_as_v3(&mut s, PLAYER_A);
+        test_scenario::next_tx(&mut s, ADMIN);
+        let mut c = test_scenario::take_shared<Config>(&s);
+        config::set_economics(&mut c, ENTRY_FEE, WINNER_PAYOUT - 1, TREASURY_SHARE + 1, test_scenario::ctx(&mut s));
+        test_scenario::return_shared(c);
+        join_as_v3(&mut s, PLAYER_B);
+        test_scenario::end(s);
+    }
+
+    #[test]
+    fun arena_legacy_bank_stays_empty() {
+        let mut s = setup_v3(TARGET_50);
+        matchmaking::create_queue_v3_for_testing(TARGET_50, test_scenario::ctx(&mut s));
+        join_as_v3(&mut s, PLAYER_A);
+        test_scenario::next_tx(&mut s, PLAYER_A);
+        let mut q = test_scenario::take_shared<ArenaQueue>(&s);
+        let old = test_scenario::take_shared<matchmaking::MatchmakingQueueV3>(&s);
+        assert!(object::id(&q) != object::id(&old), 1);
+        assert!(matchmaking::bank_value_v3(&q) == ENTRY_FEE, 2);
+        assert!(matchmaking::legacy_empty(&old), 3);
+        matchmaking::cancel_arena_queue(&mut q, test_scenario::ctx(&mut s));
+        assert!(matchmaking::bank_value_v3(&q) == 0 && !matchmaking::has_waiting_v3(&q), 4);
+        assert!(matchmaking::legacy_empty(&old), 5);
+        test_scenario::return_shared(old);
+        test_scenario::return_shared(q);
         test_scenario::end(s);
     }
 }

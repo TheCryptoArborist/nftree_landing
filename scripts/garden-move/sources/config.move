@@ -257,4 +257,21 @@ module battle_garden::config {
     public fun create_tree_config_for_testing(ctx: &mut TxContext) {
         init_tree_config(ctx);
     }
+
+    // A queue registration is permanent for this generation and target.
+    // No replacement, migration or access to an earlier queue's funds.
+    public struct ArenaQueueKey has copy, drop, store { target: u64 }
+
+    public(package) fun register_arena(config: &mut Config, target: u64, queue: ID, ctx: &TxContext) {
+        assert!(tx_context::sender(ctx) == config.admin, errors::e_admin_only());
+        let key = ArenaQueueKey { target };
+        assert!(!sui::dynamic_field::exists_(&config.id, key), 1710);
+        sui::dynamic_field::add(&mut config.id, key, queue);
+    }
+
+    public(package) fun assert_arena(config: &Config, target: u64, queue: ID) {
+        let key = ArenaQueueKey { target };
+        assert!(sui::dynamic_field::exists_(&config.id, key), 1711);
+        assert!(*sui::dynamic_field::borrow<ArenaQueueKey, ID>(&config.id, key) == queue, 1711);
+    }
 }

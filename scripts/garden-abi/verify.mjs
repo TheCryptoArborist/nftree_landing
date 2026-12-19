@@ -1,3 +1,4 @@
+import {verifyIsolation} from './isolation.mjs';
 import {readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -20,16 +21,7 @@ const after=layout(release);
 console.log('Compared against V16',check(before,after));
 const routes=Object.entries(json('routes.json'));
 assert.equal(routes.length,23);
-for(const [name,mod] of routes){
- const key=Object.keys(before).find(k=>k.endsWith('::'+mod));
- const old=before[key].calls[name], next=after[key].calls['safe_'+name];
- assert.deepEqual(next,['Private',true,...old.slice(2)],'Incorrect private entry '+name);
-}
-for(const [mod,abi] of Object.entries(after)){
- const added=Object.keys(abi.calls).filter(n=>!Object.hasOwn(before[mod].calls,n));
- const expected=routes.filter(([,owner])=>mod.endsWith('::'+owner)).map(([n])=>'safe_'+n);
- assert.deepEqual(added.sort(),expected.sort(),'Unexpected callable surface '+mod);
-}
+verifyIsolation(before,after,routes);
 let closed=0;
 for(const m of release){
  for(const f of m.function_defs){
@@ -50,4 +42,4 @@ for(const m of release){
 assert.equal(closed,30);
 const total=Object.values(sizes).reduce((a,b)=>a+b,0);
 assert(total<102400,'Review the full package size');
-console.log('Garden bytecode screen passed. 23 guarded entries, 30 retired paths. Module bytes',total);
+console.log('Garden bytecode screen passed. 19 guarded entries, isolated queues and settlement, 30 retired paths. Module bytes',total);

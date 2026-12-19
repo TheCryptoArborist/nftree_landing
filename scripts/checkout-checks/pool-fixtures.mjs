@@ -36,7 +36,7 @@ async function purchase(buyer,id){
   checkpoint:{sequenceNumber:101,digest:'fixture'},timestamp:new Date(Date.now()+30000).toISOString(),
   events:page([event]),objectChanges:page(outputs)}}};
 }
-export async function poolChecks({db,client,buyer,secondary,ref,sign,key,id,count}){
+export async function poolChecks({db,client,buyer,secondary,ref,sign,key,id,count,pending}){
  await db.query(await readFile('marketplace/pool-ledger.sql','utf8'));
  const start=await count();
  for(const k of [buyer,secondary,key()]){
@@ -57,6 +57,7 @@ export async function poolChecks({db,client,buyer,secondary,ref,sign,key,id,coun
   e.timestamp=time;
   const proposals=await Promise.all([reconcilePool(ctx,digest),reconcilePool(ctx,digest)]);
   assert.equal(proposals.filter(x=>x.created).length,1);
+  await pending(digest);
   const sale=inspectSale(d,digest), {reserve,payments}=distribution(sale,recipient);
   assert.equal(reserve.amount,'1250000000');
   assert.deepEqual(payments.map(p=>p.amount),recipient

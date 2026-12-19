@@ -7,7 +7,7 @@ import {suiLinkSeed} from '../public/marketplace/protocol.js';
 
 const firstCheckpoint=null; // Set only in a reviewed launch release.
 function ensure(v){if(!v)throw Error('Hold pool purchase for review')}
-async function binding(db,client,buyer){
+export async function binding(db,client,buyer){
  const {rows}=await db.query(`SELECT t.code,t.permanent,w.address,a.wallet FROM nftree_effective_bindings t
  LEFT JOIN nftree_referral_wallets w USING(network,code) LEFT JOIN nftree_affiliates a USING(code)
  WHERE t.network='sui:mainnet' AND t.buyer=$1`,[buyer]);

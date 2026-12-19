@@ -1,0 +1,14 @@
+#poolReview{color:#f2fffd;background:linear-gradient(145deg,#123536,#09171f 67%);border:1px solid #377272;border-radius:24px;box-sizing:border-box;width:min(480px,94vw);max-height:92dvh;overflow:auto;text-align:left;padding:clamp(18px,4vw,30px);font:16px/1.5 system-ui;margin:auto}
+#poolReview::backdrop{background:#01090dda}
+#poolReview h2{margin:6px 0;font-size:1.75rem;letter-spacing:-.04em;color:#fff}
+#poolReview small,#poolReview a{color:#62ebca;font-weight:700}
+#poolReview code{display:block;overflow-wrap:anywhere;font:14px/1.45 monospace;color:#c6dada}
+#poolReview p{font-size:15px;color:#c5dada;margin:12px 0}
+#poolReview .pool-cost{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-block:1px solid #305056;margin:18px 0}
+#poolReview #poolTotal{font-size:22px;color:#fff}
+#poolReview #poolNotice{color:#ffe0a1;font-weight:650}
+#poolReview button{font:700 15px system-ui;padding:13px 12px;border-radius:12px;width:100%;border:1px solid #34615f;background:#132b32;color:#eafffa;margin-top:12px;cursor:pointer}
+#poolReview #poolContinue{color:#06251d;background:#60efcc}
+#poolReview button:disabled{opacity:.45;cursor:default}
+#poolReview #poolClose{float:right;margin:0;width:40px;padding:7px;font-size:19px}
+#poolReview a{display:inline-block;margin-top:14px;text-decoration:underline}

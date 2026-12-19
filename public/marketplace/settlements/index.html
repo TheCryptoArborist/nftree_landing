@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Pool settlements · NFTree</title>
+<link rel="stylesheet" href="../market.css"><link rel="stylesheet" href="ledger.css">
+</head>
+<body>
+<header><div class="wrap row"><a class="brand" href="/"><img alt="" src="/assets/thickquidity-token-logo.jpg">NFTree</a>
+<nav><a href="/">Home</a><a href="/marketplace/">Marketplace</a></nav>
+<button class="ghost" hidden id="lock">Lock</button></div></header>
+<div class="wrap">
+<div class="tabs"><a href="../admin/">Inventory</a><a href="../payouts/">Payout wallets</a><a aria-current="page" href="./">Settlements</a></div>
+<main>
+<small>ORIGINAL SALES POOLS &nbsp; / &nbsp; SUI MAINNET</small>
+<h1>Pool settlements<span>.</span></h1>
+<p>Review purchases and check where each 25 SUI goes. Payments are disabled.</p>
+<section class="sheet">
+<div class="controls">
+<label>Wallet app<select id="provider"></select></label>
+<button id="connect">Connect wallet</button>
+<label>Admin or Tree Fund account<select id="account" disabled></select></label>
+<button id="verify" disabled>Verify &amp; view</button>
+</div>
+<p id="status" role="status">Connect independently of your homepage wallet. Verification uses a free personal message.</p>
+</section>
+<div id="totals">
+<section><small>Awaiting review</small><strong id="pending">—</strong></section>
+<section><small>Pending referrals</small><strong id="owed">—</strong></section>
+<section><small>Verified referral payments</small><strong id="paid">—</strong></section>
+<section><small>On hold</small><strong id="holds">—</strong></section>
+</div>
+<div class="board">
+<section class="sheet" id="ledger">
+<h2>Receipts</h2>
+<div class="controls">
+<input id="search" disabled placeholder="Search #serial, wallet or digest" aria-label="Search receipts">
+<select id="filter" disabled aria-label="Payment status"><option value="">All statuses</option><option value="pending">Pending</option><option value="paid">Paid</option><option value="hold">On hold</option></select>
+<button class="ghost" id="export" disabled>Export JSON</button>
+</div>
+<p id="count">Verify your account to check the private ledger.</p>
+<div id="list"></div>
+<div class="controls" id="pager" hidden><button class="ghost" id="back">Previous</button><span id="page"></span><button class="ghost" id="next">Next</button></div>
+</section>
+<aside class="sheet" id="details" tabindex="-1"></aside>
+</div>
+</main>
+</div>
+<script src="/assets/nftree-admin-registry.js"></script><script type="module" src="ledger.js"></script>
+</body></html>

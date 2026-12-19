@@ -1,3 +1,5 @@
+import {canReadLedger,ledgerSnapshot} from '../../marketplace/pool-dashboard.mjs';
+import {binding as poolBinding} from '../../marketplace/pool-service.mjs';
 import { payoutMessage, projectAdmin, destinations } from '../../public/marketplace/payout-proof.js';
 import { catalog, review, saveReview, issueReviewedOrder } from '../../marketplace/checkout.mjs';
 import { createHash, randomBytes } from 'node:crypto';
@@ -140,7 +142,8 @@ export default async function partners(request, context) {
       return saved ? reply({network,nonce}) : fail('Expired or used wallet request.',409);
     }
     if (action === 'challenge') {
-      if (!['register','dashboard','bind','link','review'].includes(purpose)) return fail('Invalid purpose.');
+      if(purpose==='poolLedger'&&!canReadLedger(wallet))return fail('Select the project admin or Tree Fund account.',403);
+      if (!['poolPreview','poolLedger','register','dashboard','bind','link','review'].includes(purpose)) return fail('Invalid purpose.');
       let recipient = null;
       if (purpose === 'bind' || purpose === 'link') {
         if (!validCode(code)) return fail('Invalid referral link.');
@@ -177,6 +180,19 @@ export default async function partners(request, context) {
       WHERE network=${network} AND nonce=${nonce} AND wallet=${wallet} AND expires_at>now()
       RETURNING purpose,code,review,root_signature,expires_at`;
     if (!claim) return fail('Expired or used message. Please sign again.',409);
+    if (['poolPreview','poolLedger'].includes(claim.purpose)) {
+      const expires=new Date(claim.expires_at).toISOString();
+      if(network!==SUI_NETWORK||proof.message!==proofText({network,wallet,nonce,expires,purpose:claim.purpose}))
+        return fail('Invalid pool proof.',409);
+      if(claim.purpose==='poolLedger'){
+        if(!canReadLedger(wallet))return fail('Unauthorized.',403);
+        return reply(await ledgerSnapshot(pool,wallet));
+      }
+      try{
+        const binding=await poolBinding(pool,client,wallet);
+        return reply({network,wallet,binding,payments:false});
+      }catch{return fail('Referral could not be verified. Check your binding under Referrals.',409)}
+    }
     if (claim.purpose==='payoutProof' || claim.purpose==='payoutStatus') {
       const expires=new Date(claim.expires_at).toISOString();
       if (proof.message!==payoutMessage({wallet,network,nonce,expires,purpose:claim.purpose}))

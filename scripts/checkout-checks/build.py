@@ -11,7 +11,7 @@ import subprocess
 import tarfile
 import tempfile
 
-marker = 'Verify original NFTree pool referrals without activation'
+marker = 'Review homepage referrals and treasury dashboard without payments'
 site = '4d62f7a3-d5c0-4808-a01e-d00b6e232d88'
 url = 'https://registry.npmjs.org/@embedded-postgres/linux-x64/-/linux-x64-17.12.0-beta.19.tgz'
 integrity = '8N6O9R9fadbb8Fnab2DUwhjVr4zKck8+Z1kTuEKiMdPvlzySv1vVNZLCttsv3ErkIkDwvHq0eWBNi9kAmfrPcw=='
@@ -43,7 +43,7 @@ def run(work):
                        stdin=subprocess.DEVNULL, preexec_fn=guard if isolated else None)
 
     # Copy only committed source and selected migrations to scratch space.
-    for name in ['src/pool-referral.js','marketplace/pool-consent.mjs','marketplace/pool-service.mjs','marketplace/pool-sale.mjs','marketplace/pool-ledger.sql','src/primary-order.js','marketplace/checkout.mjs','public/marketplace/protocol.js',
+    for name in ['marketplace/pool-dashboard.mjs','src/pool-referral.js','marketplace/pool-consent.mjs','marketplace/pool-service.mjs','marketplace/pool-sale.mjs','marketplace/pool-ledger.sql','src/primary-order.js','marketplace/checkout.mjs','public/marketplace/protocol.js',
                  'marketplace/order-service.mjs','marketplace/settlement.mjs','public/marketplace/payout-proof.js',
                  'public/marketplace/allocation.js','netlify/functions/grove-core.mjs',
                  'netlify/functions/nftree-partners.mjs'] + [
@@ -52,7 +52,8 @@ def run(work):
                       '20261217020000_primary_reviews','20261217040000_permanent_referrals','20261217050000_order_guards','20261217060000_market_readiness']]:
         (work/name).parent.mkdir(exist_ok=True,parents=True)
         shutil.copyfile(root/name,work/name)
-    for name in ['public/marketplace/referral-panel.js','public/marketplace/market.js','public/marketplace/checkout.js',
+    for name in ['public/app.js','public/marketplace/pool-read.js','public/marketplace/pool-mint.js',
+                 'public/marketplace/settlements/ledger.js','public/marketplace/referral-panel.js','public/marketplace/market.js','public/marketplace/checkout.js',
                  'public/marketplace/payouts/payouts.js']:
         (work/name).parent.mkdir(exist_ok=True,parents=True)
         shutil.copyfile(root/name,work/name)

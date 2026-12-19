@@ -1,3 +1,4 @@
+import { reviewMint } from '/marketplace/pool-mint.js';
 import { tradeportLink } from "/grove-market.js";
 import { setGroveWallet } from "/grove.js";
 import { ALLOWED_REFERRAL_CODE, readStoredReferral } from "/referral-storage.js";
@@ -1192,7 +1193,7 @@ function updateMintButtons() {
     } else if (!readiness.ready) {
       trigger.textContent = readiness.message;
     } else if (signingState.displayConnected) {
-      trigger.textContent = `Buy next NFTree for ${priceLabel}`;
+      trigger.textContent = `Review mint · ${priceLabel}`;
     } else {
       trigger.textContent = "Connect wallet for sales pool";
     }
@@ -1292,7 +1293,7 @@ function applyRestoredWalletConnection(stored, restored, source) {
   updateMintButtons();
   renderCompactWalletOptions();
   renderWalletModalOptions();
-  setWalletStatus(`Restored ${state.connectedWallet}: ${shortenAddress(state.connectedAddress)}. Press Buy next NFTree to submit a transaction.`, "ready");
+  setWalletStatus(`Restored ${state.connectedWallet}: ${shortenAddress(state.connectedAddress)}. Select Review mint to check your purchase.`, "ready");
   elements.mintContractStatus.textContent = `Restored: ${shortenAddress(state.connectedAddress)}. Ready to buy. No transaction has been submitted.`;
   debugMint("Restored connected wallet from saved hint", {
     walletName: state.connectedWallet,
@@ -1573,8 +1574,8 @@ async function connectWallet(walletName) {
     subscribeToConnectedWallet();
     renderWalletState();
     refreshConnectedBalance();
-    setWalletStatus(`Connected to ${result.walletName}: ${shortenAddress(result.account)}. Press Buy next NFTree to submit a transaction.`, "ready");
-    setModalStatus(`Connected to ${shortenAddress(result.account)}. Close this picker and press Buy next NFTree when ready.`, "ready");
+    setWalletStatus(`Connected to ${result.walletName}: ${shortenAddress(result.account)}. Select Review mint to check your purchase.`, "ready");
+    setModalStatus(`Connected to ${shortenAddress(result.account)}. Close this picker and select Review mint when ready.`, "ready");
     elements.mintContractStatus.textContent = `Connected: ${shortenAddress(result.account)}. Ready to buy. No transaction has been submitted.`;
     closeWalletPicker();
     debugMint("Wallet connected", {
@@ -1711,6 +1712,18 @@ async function mintConnectedWallet() {
   }
 
   const priceLabel = formatMistAsSui(state.salePoolStatus.mintPriceMist || MINT_PRICE_MIST);
+  const buyer=signingState.signingAccountAddress;
+  const walletName=signingState.signingWalletName;
+  const current=()=>{
+    const now=getActiveSigningState();
+    return now.displayConnected && now.signingAccountAddress===buyer && now.signingWalletName===walletName &&
+      state.connectedAddress===buyer && activeSalePool()?.poolId===pool.poolId &&
+      formatMistAsSui(state.salePoolStatus?.mintPriceMist || MINT_PRICE_MIST)===priceLabel;
+  };
+  if(state.isMinting||!current())return;
+  const proceed=await reviewMint({wallet:buyer,price:priceLabel,current,
+    sign:message=>getWalletModule().signReferralClaim({walletName,accountAddress:buyer,message})});
+  if(!proceed||!current()||state.isMinting)return;
   const previewMessage = mintPreviewMessage(priceLabel);
   state.isMinting = true;
   renderWalletState();
@@ -1757,6 +1770,7 @@ async function mintConnectedWallet() {
       elements.mintContractStatus.textContent = notice;
     }
 
+    if (!current()) throw Error('Wallet or pool changed. Review the purchase again.');
     const result = await walletModule.mintWithConnectedWallet({
       walletName: signingState.signingWalletName || state.connectedWallet,
       accountAddress: signingState.signingAccountAddress || state.connectedAddress,

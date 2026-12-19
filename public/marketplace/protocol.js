@@ -11,6 +11,8 @@ export function proofText({network = SUI_NETWORK, wallet, purpose, code, recipie
   const actions = {
     register: 'Register this wallet for a free '+(REFERRAL_BPS/100)+'% referral link and view my dashboard.',
     review: 'Review an official NFTree sale. No purchase authorization.',
+    poolPreview: 'Check my sales pool referral only. Pool commissions are inactive.',
+    poolLedger: 'Read the private NFTree pool settlement ledger only. No payout approval.',
     dashboard: 'View my private referral dashboard.',
     bind: 'Permanently bind my buyer account to this referrer. This cannot be changed or undone.',
     link: 'Permanently link these verified wallets for referral attribution. This cannot be changed or undone.',

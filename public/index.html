@@ -14,6 +14,7 @@
     <script defer src="/holiday-lights.js"></script>
     <script>if (/^\/grove\/[^/]+\/?$/.test(location.pathname)) document.documentElement.classList.add("public-gallery-route"); if (/^\/holders\/?$/.test(location.pathname)) { document.documentElement.classList.add("holders-route"); document.title = "Top 10 NFTree Holders | NFTree"; } if (/^\/grove(?:\/[^/]+)?\/?$/.test(location.pathname)) { document.documentElement.classList.add("grove-route"); document.title = "My NFTrees | NFTree"; }</script>
   <link rel="stylesheet" href="/marketplace/referral-panel.css?v=4">
+<link rel="stylesheet" href="/marketplace/pool-mint.css">
 </head>
   <body>
     <a class="skip-link" href="#nfts">Skip to NFTree shop</a>
@@ -438,6 +439,20 @@
       </section>
     </div>
 
+    <dialog id="poolReview" aria-labelledby="poolHeading">
+      <button type="button" id="poolClose" aria-label="Cancel mint review">×</button>
+      <small>ORIGINAL SALES POOL</small>
+      <h2 id="poolHeading">Review your NFTree</h2>
+      <p>The next NFTree goes to this Sui wallet.</p>
+      <code id="poolBuyer"></code>
+      <div class="pool-cost"><strong id="poolTotal"></strong><span>+ network gas</span></div>
+      <p id="poolNotice">This purchase earns no referral commission. Pool payouts are not active yet.</p>
+      <p role="status" id="poolStatus"></p>
+      <code id="poolAddress"></code>
+      <button type="button" id="poolCheck">Check my referrer</button>
+      <a id="poolManage" href="/#referrals">Manage referrals</a>
+      <button type="button" id="poolContinue">Continue without commission</button>
+    </dialog>
     <script src="/assets/nftree-wallet-mint.js"></script>
     <script type="module" src="/marketplace/referral-panel.js?v=4"></script>
     <script type="module" src="/marketplace/example.js?v=3"></script>

@@ -389,6 +389,34 @@ try {
   }
   assert.equal(checks.length,44);
   const {poolChecks}=await import('./pool-fixtures.mjs');
-  await poolChecks({db:pool,client,buyer,secondary,ref,sign,key,id,count});
+  await api({action:'challenge',wallet:key().toSuiAddress(),purpose:'poolLedger'},403);
+  const preview=await signed(secondary,'poolPreview');
+  assert.equal(preview.data.binding.recipient,ref.toSuiAddress());
+  assert.equal(preview.data.payments,false);
+  await api(preview.verify,409);
+  assert.deepEqual((await signed(key(),'poolPreview')).data.binding,{code:null,recipient:null});
+  assert.equal((await signed(controllerAdmin,'poolLedger')).data.available,false);
+  console.log('POOL PASS restricted dashboard, unavailable ledger, linked and direct previews, replay rejection');
+  const checkPending=async digest=>{
+    const ledger=(await signed(controllerAdmin,'poolLedger')).data;
+    assert.equal(ledger.records.find(r=>r.digest===digest).status,'pending');
+    assert.equal(ledger.payments,false);
+  };
+  await poolChecks({db:pool,client,buyer,secondary,ref,sign,key,id,count,pending:checkPending});
+  const view=await signed(controllers[1],'poolLedger');
+  assert.equal(view.data.available,true);
+  assert.equal(view.data.records.length,3);
+  assert.ok(view.data.records.every(r=>r.status==='paid'&&r.payment&&r.settled));
+  assert.equal(view.data.records.filter(r=>r.recipient).length,2);
+  await api(view.verify,409);
+  const {ledgerSnapshot}=await import('./marketplace/pool-dashboard.mjs');
+  const mismatch={query:async q=>{
+    const result=await pool.query(q);
+    for(const row of result.rows)if(row.credited)row.amount='1';
+    return result;
+  }};
+  const held=await ledgerSnapshot(mismatch,controllerAdmin.toSuiAddress());
+  assert.equal(held.records.filter(r=>r.status==='hold').length,2);
+  console.log('POOL PASS admin pending, fund paid, mismatched credit held, ledger replay rejection');
   console.log('NFTree.net checkout suite complete',checks.length);
 } finally {await pool.end()}

@@ -1,3 +1,4 @@
+import {verifyAdmissions} from './admissions.mjs';
 import {verifyIsolation} from './isolation.mjs';
 import {readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
@@ -22,6 +23,8 @@ console.log('Compared against V16',check(before,after));
 const routes=Object.entries(json('routes.json'));
 assert.equal(routes.length,23);
 verifyIsolation(before,after,routes);
+verifyAdmissions(release);
+console.log('Arena switch reachable on all eight starts and independent of play and exits.');
 let closed=0;
 for(const m of release){
  for(const f of m.function_defs){

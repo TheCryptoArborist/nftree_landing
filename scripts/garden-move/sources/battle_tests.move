@@ -325,6 +325,7 @@ module battle_garden::battle_tests {
         {
             let mut c = test_scenario::take_shared<Config>(&s);
             config::whitelist_collection<TestNFT>(&mut c, test_scenario::ctx(&mut s));
+            config::open_arena_for_testing(&mut c, test_scenario::ctx(&mut s));
             test_scenario::return_shared(c);
             let mut tc = test_scenario::take_shared<TreeConfig>(&s);
             config::set_utility_coin<TREE>(&mut tc, test_scenario::ctx(&mut s));
@@ -397,6 +398,7 @@ module battle_garden::battle_tests {
         {
             let mut c = test_scenario::take_shared<Config>(&s);
             config::whitelist_collection<TestNFT>(&mut c, test_scenario::ctx(&mut s));
+            config::open_arena_for_testing(&mut c, test_scenario::ctx(&mut s));
             test_scenario::return_shared(c);
             let mut tc = test_scenario::take_shared<TreeConfig>(&s);
             config::set_utility_coin<TREE>(&mut tc, test_scenario::ctx(&mut s));

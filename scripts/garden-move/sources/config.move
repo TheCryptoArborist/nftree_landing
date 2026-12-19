@@ -274,4 +274,53 @@ module battle_garden::config {
         assert!(sui::dynamic_field::exists_(&config.id, key), 1711);
         assert!(*sui::dynamic_field::borrow<ArenaQueueKey, ID>(&config.id, key) == queue, 1711);
     }
+
+    // A new key preserves the shared V16 Config layout. Missing means closed.
+    public struct ArenaAdmissionKey has copy, drop, store { generation: u8 }
+    public struct ArenaAdmissionsChanged has copy, drop {
+        config_id: ID,
+        admin: address,
+        enabled: bool,
+    }
+
+    fun admission_key(): ArenaAdmissionKey { ArenaAdmissionKey { generation: 17 } }
+
+    public(package) fun assert_admissions(config: &Config) {
+        let key = admission_key();
+        assert!(sui::dynamic_field::exists_(&config.id, key), 1714);
+        assert!(*sui::dynamic_field::borrow<ArenaAdmissionKey, bool>(&config.id, key), 1714);
+    }
+
+    entry fun set_arena_admissions(config: &mut Config, enabled: bool, ctx: &TxContext) {
+        assert!(object::id_address(config) == @0x30addc978abe37f31d55cc60a395f30fd6cfdcbfb3cd4e319d2920b0e780a9bf, 1703);
+        update_admissions(config, enabled, ctx);
+    }
+
+    public(package) fun update_admissions(config: &mut Config, enabled: bool, ctx: &TxContext) {
+        assert!(tx_context::sender(ctx) == config.admin, errors::e_admin_only());
+        if (enabled) {
+            assert!(!config.paused, errors::e_paused());
+            assert!(sui::dynamic_field::exists_(&config.id, ArenaQueueKey { target: 50 }), 1715);
+            assert!(sui::dynamic_field::exists_(&config.id, ArenaQueueKey { target: 75 }), 1715);
+        };
+        let key = admission_key();
+        if (sui::dynamic_field::exists_(&config.id, key)) {
+            let flag = sui::dynamic_field::borrow_mut<ArenaAdmissionKey, bool>(&mut config.id, key);
+            if (*flag == enabled) return;
+            *flag = enabled;
+        } else {
+            if (!enabled) return;
+            sui::dynamic_field::add(&mut config.id, key, true);
+        };
+        event::emit(ArenaAdmissionsChanged {
+            config_id: object::id(config), admin: config.admin, enabled,
+        });
+    }
+
+    #[test_only]
+    public fun open_arena_for_testing(config: &mut Config, ctx: &TxContext) {
+        register_arena(config, 50, object::id_from_address(@0x50), ctx);
+        register_arena(config, 75, object::id_from_address(@0x75), ctx);
+        update_admissions(config, true, ctx);
+    }
 }

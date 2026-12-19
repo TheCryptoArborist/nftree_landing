@@ -6,7 +6,7 @@ export function verifyIsolation(before,after,routes){
  const battle=key('battle'),queue=key('matchmaking'),config=key('config');
  const additions=new Map([
   [battle,['ArenaPvp','ArenaBot','ArenaPvpUpdate','ArenaBotUpdate','ArenaBotMoveResolved']],
-  [queue,['ArenaQueue','ArenaPending']],[config,['ArenaQueueKey']]
+  [queue,['ArenaQueue','ArenaPending']],[config,['ArenaQueueKey','ArenaAdmissionKey','ArenaAdmissionsChanged']]
  ]);
  const remap=new Map([
   [queue+'::MatchmakingQueueV3',queue+'::ArenaQueue'],
@@ -39,6 +39,11 @@ export function verifyIsolation(before,after,routes){
   expected.get(battle)['arena_'+name]=sig;
  }
  expected.get(queue).cancel_arena_queue=mapType(before[queue].calls.cancel_queue_v3);
+ const toggle=structuredClone(before[config].calls.set_paused);
+ toggle[0]='Private';
+ toggle[1]=true;
+ toggle[3][2][0]='Reference';
+ expected.get(config).set_arena_admissions=toggle;
  const create=structuredClone(before[queue].calls.create_queue_v3);
  create[0]='Private';
  create[3][0]=['MutableReference',config+'::Config'];

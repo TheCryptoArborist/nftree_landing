@@ -325,6 +325,7 @@ module battle_garden::matchmaking {
         ctx: &mut TxContext,
     ) {
         assert!(!config::paused(config), errors::e_paused());
+        config::assert_admissions(config);
         assert!(config::is_collection_whitelisted<T>(config), errors::e_nft_not_whitelisted());
         let eligibility = fifth_move::at_entry(_nft, eligibility);
         assert!(battle::is_valid_pvp_v2_target(queue.target_growth), errors::e_invalid_target_growth());

@@ -9,7 +9,7 @@ import tempfile
 
 base = runpy.run_path(str(Path(__file__).with_name('nftree-move-build.py')))
 git, require = base['git'], base['require']
-marker = 'Verify Garden Battles consensus clock deadlines on NFTree.net'
+marker = 'Verify Garden Battles admission switch on NFTree.net'
 if git('log', '-1', '--format=%s') != marker:
     raise SystemExit(0)
 
@@ -19,7 +19,7 @@ require(all(os.environ.get(k) == v for k,v in expected.items()) and
         os.environ.get('URL', '').rstrip('/') == 'https://nftree.net',
         'Wrong production builder')
 # Move.toml, Move.lock and sources only from the isolated Garden Battles source tree.
-tree = '6fd9026d65dfd8ead9fc97c7873b38d4bd0443fb'
+tree = 'd9ad4410a37f7b6adce2cdddaeedf6cf52dff553'
 require(git('rev-parse', 'HEAD:scripts/garden-move') == tree, 'Game source mismatch')
 with tempfile.TemporaryDirectory(prefix='garden-move-') as scratch:
     tmp = Path(scratch)
@@ -50,6 +50,21 @@ with tempfile.TemporaryDirectory(prefix='garden-move-') as scratch:
     require(pinned((package/'Move.lock').read_bytes())==pinned(lock), 'Move dependency change')
     passed = re.findall(r'\[\s*PASS\s*\]\s+(?:\w+::)?(\w+::\w+)',log)
     required = {
+        'matchmaking_tests::gate_default_pvp_closed',
+        'matchmaking_tests::gate_default_bot_closed',
+        'matchmaking_tests::gate_proof_pvp_closed',
+        'matchmaking_tests::gate_proof_bot_closed',
+        'matchmaking_tests::gate_blocks_second_deposit',
+        'matchmaking_tests::gate_missing_queues',
+        'matchmaking_tests::gate_missing_standard',
+        'matchmaking_tests::gate_non_admin_open',
+        'matchmaking_tests::gate_non_admin_close',
+        'matchmaking_tests::gate_former_admin_rejected',
+        'matchmaking_tests::gate_global_pause_wins',
+        'matchmaking_tests::gate_reopen_preserves_terms',
+        'matchmaking_tests::gate_refund_after_close',
+        'matchmaking_tests::gate_surrender_after_close',
+
         *('matchmaking_tests::timing_'+mode+'_'+case for mode in ('bot','pvp') for case in
           ('one_ms_early','at_deadline','after_deadline','move_resets','reset_expires','outsider')),
         'matchmaking_tests::timing_pvp_epoch_early','matchmaking_tests::timing_pvp_own_turn',
@@ -78,21 +93,21 @@ with tempfile.TemporaryDirectory(prefix='garden-move-') as scratch:
     subprocess.run([node,'scripts/garden-abi/verify.mjs',release/'build'/'battle_garden'/'bytecode_modules'],
         env=env,stdin=subprocess.DEVNULL,check=True,timeout=60,preexec_fn=base['offline'],close_fds=True)
     require(result.returncode == 0, 'Move test failure')
-    require(len(set(passed)) == len(passed) == 134 and required.issubset(passed)
-            and 'Test result: OK. Total tests: 134; passed: 134; failed: 0' in log,
+    require(len(set(passed)) == len(passed) == 148 and required.issubset(passed)
+            and 'Test result: OK. Total tests: 148; passed: 148; failed: 0' in log,
             'Incomplete Garden Battles test run')
     require('WC10007' not in log, 'Weak expected failure annotation')
-    print('NFTree.net | Garden Battles 134/134 passed', flush=True)
+    print('NFTree.net | Garden Battles 148/148 passed', flush=True)
 
     # Export only the eight reviewed Move binaries. No environment, source
     # paths, wallet data or other build artifacts enter this allowlist.
     import base64, hashlib, zlib
     expected_hashes = {
-        "battle.mv": "659326a4289f76acde8e36233bc56041b9f818032b00441ee385d8e62ebb6ce8",
+        "battle.mv": "868e3655d8617943d7712002de27e8e65e34302e6d3f45775d4dc46a930a1011",
         "config.mv": "196cfde32db08ec897b1d83c29fcb1f2e2b568516e8f6586178fdcfbdb3b0447",
         "errors.mv": "f3b7a8b99cfb8360226b87afd41369eeb493bf9329d3e3ecf19678dfac3bda86",
         "fifth_move.mv": "ad69ec342daa296226d49ac7f4519b0ba17c0b9d8414cbc9418ae16ae7c6ec34",
-        "matchmaking.mv": "2aff3a339b598df7d4147d8f697d006b895c7f5e764f1d37f3ffeee372cc8565",
+        "matchmaking.mv": "b74c7c79e1028346b530664b379de6cbfa70b0d5963e3c4fc2900bfe0dd481bc",
         "nft.mv": "9bce6aa99ac216e3624fff5ce02d50fa493f35f29e2b0cbab5d5c0913152a2f4",
         "tree_lock.mv": "fe50ac0fb89021f73cbe84933948486be98b78913beadc277cc800a7de2538a8",
         "utils.mv": "0ebcd4d8025714b609576108040d75083602d5e44da74925783e957d33e76af9"
@@ -103,8 +118,8 @@ with tempfile.TemporaryDirectory(prefix='garden-move-') as scratch:
     modules = {name:(folder/name).read_bytes() for name in expected_hashes}
     changed = {name for name,data in modules.items()
                if hashlib.sha256(data).hexdigest()!=expected_hashes[name]}
-    require(changed == {'battle.mv','matchmaking.mv'}, 'Unexpected module changes')
-    print('Garden clock update verified. Six unchanged modules and two revised modules.',flush=True)
+    require(changed == {'battle.mv','config.mv','matchmaking.mv'}, 'Unexpected module changes')
+    print('Arena switch verified. Five unchanged modules and three revised modules.',flush=True)
     for name,data in modules.items():
         encoded = base64.b64encode(zlib.compress(data,9)).decode('ascii')
         for i in range(0,len(encoded),400):

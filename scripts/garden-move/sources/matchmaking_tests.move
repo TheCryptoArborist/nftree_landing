@@ -128,6 +128,10 @@ module battle_garden::matchmaking_tests {
     }
 
     fun setup_v3(target_growth: u64): test_scenario::Scenario {
+        setup_arena(target_growth, true)
+    }
+
+    fun setup_arena(target_growth: u64, enabled: bool): test_scenario::Scenario {
         let mut s = test_scenario::begin(ADMIN);
 
         test_scenario::next_tx(&mut s, ADMIN);
@@ -147,6 +151,7 @@ module battle_garden::matchmaking_tests {
             let mut c = test_scenario::take_shared<Config>(&s);
             config::whitelist_collection<TestNFT>(&mut c, test_scenario::ctx(&mut s));
             config::set_economics(&mut c, ENTRY_FEE, WINNER_PAYOUT, TREASURY_SHARE, test_scenario::ctx(&mut s));
+            if (enabled) config::open_arena_for_testing(&mut c, test_scenario::ctx(&mut s));
             test_scenario::return_shared(c);
 
             let mut fm = test_scenario::take_shared<FifthMoveConfig>(&s);
@@ -1343,7 +1348,7 @@ module battle_garden::matchmaking_tests {
     }
 
     fun registry_case(mode: u8, sender: address) {
-        let mut s = setup_v3(TARGET_50);
+        let mut s = setup_arena(TARGET_50, false);
         test_scenario::next_tx(&mut s, sender);
         let mut c = test_scenario::take_shared<Config>(&s);
         let q = test_scenario::take_shared<ArenaQueue>(&s);
@@ -1419,6 +1424,7 @@ module battle_garden::matchmaking_tests {
         let mut s = setup_v3(TARGET_50);
         join_as_v3(&mut s, PLAYER_A);
         join_as_v3(&mut s, PLAYER_B);
+        switch_gate(&mut s, ADMIN, false);
         test_scenario::next_tx(&mut s, PLAYER_A);
         {
             let mut b = test_scenario::take_shared<battle::ArenaPvp>(&s);
@@ -1458,6 +1464,7 @@ module battle_garden::matchmaking_tests {
     fun bot_deadline(now: u64, moved: bool, claimant: address) {
         let mut s = setup_v3(TARGET_50);
         create_ranked_bot_standard(&mut s, PLAYER_A);
+        switch_gate(&mut s, ADMIN, false);
         test_scenario::next_tx(&mut s, PLAYER_A);
         {
             let mut b = test_scenario::take_shared<battle::ArenaBot>(&s);
@@ -1535,4 +1542,167 @@ module battle_garden::matchmaking_tests {
     #[test]
     #[expected_failure(abort_code = 102, location = battle_garden::battle)]
     fun timing_bot_outsider() { bot_deadline(601_000, false, PLAYER_C); }
+
+    fun switch_gate(s: &mut test_scenario::Scenario, sender: address, enabled: bool) {
+        test_scenario::next_tx(s, sender);
+        let mut c = test_scenario::take_shared<Config>(s);
+        config::update_admissions(&mut c, enabled, test_scenario::ctx(s));
+        test_scenario::return_shared(c);
+    }
+
+    #[test]
+    #[expected_failure(abort_code = 1714, location = battle_garden::config)]
+    fun gate_default_pvp_closed() {
+        let mut s = setup_arena(TARGET_50, false);
+        join_as_v3(&mut s, PLAYER_A);
+        test_scenario::end(s);
+    }
+
+    #[test]
+    #[expected_failure(abort_code = 1714, location = battle_garden::config)]
+    fun gate_default_bot_closed() {
+        let mut s = setup_arena(TARGET_50, false);
+        create_ranked_bot_standard(&mut s, PLAYER_A);
+        test_scenario::end(s);
+    }
+
+    #[test]
+    #[expected_failure(abort_code = 1714, location = battle_garden::config)]
+    fun gate_proof_pvp_closed() {
+        let mut s = setup_v3(TARGET_75);
+        switch_gate(&mut s, ADMIN, false);
+        join_as_v3_with_fifth(&mut s, PLAYER_A);
+        test_scenario::end(s);
+    }
+
+    #[test]
+    #[expected_failure(abort_code = 1714, location = battle_garden::config)]
+    fun gate_proof_bot_closed() {
+        let mut s = setup_v3(TARGET_50);
+        switch_gate(&mut s, ADMIN, false);
+        create_ranked_bot_qualified(&mut s, PLAYER_A);
+        test_scenario::end(s);
+    }
+
+    #[test]
+    #[expected_failure(abort_code = 1714, location = battle_garden::config)]
+    fun gate_blocks_second_deposit() {
+        let mut s = setup_v3(TARGET_50);
+        join_as_v3(&mut s, PLAYER_A);
+        switch_gate(&mut s, ADMIN, false);
+        join_as_v3(&mut s, PLAYER_B);
+        test_scenario::end(s);
+    }
+
+    #[test]
+    #[expected_failure(abort_code = 1715, location = battle_garden::config)]
+    fun gate_missing_queues() {
+        let mut s = setup_arena(TARGET_50, false);
+        switch_gate(&mut s, ADMIN, true);
+        test_scenario::end(s);
+    }
+
+    #[test]
+    #[expected_failure(abort_code = 1715, location = battle_garden::config)]
+    fun gate_missing_standard() {
+        let mut s = setup_arena(TARGET_50, false);
+        test_scenario::next_tx(&mut s, ADMIN);
+        let mut c = test_scenario::take_shared<Config>(&s);
+        let q = test_scenario::take_shared<ArenaQueue>(&s);
+        config::register_arena(&mut c, TARGET_50, object::id(&q), test_scenario::ctx(&mut s));
+        config::update_admissions(&mut c, true, test_scenario::ctx(&mut s));
+        test_scenario::return_shared(q);
+        test_scenario::return_shared(c);
+        test_scenario::end(s);
+    }
+
+    #[test]
+    #[expected_failure(abort_code = 100, location = battle_garden::config)]
+    fun gate_non_admin_open() {
+        let mut s = setup_arena(TARGET_50, false);
+        switch_gate(&mut s, PLAYER_A, true);
+        test_scenario::end(s);
+    }
+
+    #[test]
+    #[expected_failure(abort_code = 100, location = battle_garden::config)]
+    fun gate_non_admin_close() {
+        let mut s = setup_v3(TARGET_50);
+        switch_gate(&mut s, PLAYER_A, false);
+        test_scenario::end(s);
+    }
+
+    #[test]
+    #[expected_failure(abort_code = 100, location = battle_garden::config)]
+    fun gate_former_admin_rejected() {
+        let mut s = setup_v3(TARGET_50);
+        test_scenario::next_tx(&mut s, ADMIN);
+        let mut c = test_scenario::take_shared<Config>(&s);
+        config::transfer_admin(&mut c, PLAYER_B, test_scenario::ctx(&mut s));
+        test_scenario::return_shared(c);
+        switch_gate(&mut s, PLAYER_B, false);
+        switch_gate(&mut s, ADMIN, true);
+        test_scenario::end(s);
+    }
+
+    #[test]
+    #[expected_failure(abort_code = 107, location = battle_garden::config)]
+    fun gate_global_pause_wins() {
+        let mut s = setup_v3(TARGET_50);
+        test_scenario::next_tx(&mut s, ADMIN);
+        let mut c = test_scenario::take_shared<Config>(&s);
+        config::set_paused(&mut c, true, test_scenario::ctx(&mut s));
+        test_scenario::return_shared(c);
+        switch_gate(&mut s, ADMIN, false);
+        switch_gate(&mut s, ADMIN, true);
+        test_scenario::end(s);
+    }
+
+    #[test]
+    fun gate_reopen_preserves_terms() {
+        let mut s = setup_v3(TARGET_75);
+        switch_gate(&mut s, ADMIN, false);
+        switch_gate(&mut s, ADMIN, false);
+        switch_gate(&mut s, ADMIN, true);
+        switch_gate(&mut s, ADMIN, true);
+        join_as_v3(&mut s, PLAYER_A);
+        test_scenario::next_tx(&mut s, PLAYER_A);
+        let c = test_scenario::take_shared<Config>(&s);
+        let q = test_scenario::take_shared<ArenaQueue>(&s);
+        assert!(!config::paused(&c) && config::entry_fee(&c) == ENTRY_FEE, 1);
+        assert!(matchmaking::bank_value_v3(&q) == ENTRY_FEE, 2);
+        test_scenario::return_shared(q);
+        test_scenario::return_shared(c);
+        test_scenario::end(s);
+    }
+
+    #[test]
+    fun gate_refund_after_close() {
+        let mut s = setup_v3(TARGET_50);
+        join_as_v3(&mut s, PLAYER_A);
+        switch_gate(&mut s, ADMIN, false);
+        test_scenario::next_tx(&mut s, PLAYER_A);
+        let mut q = test_scenario::take_shared<ArenaQueue>(&s);
+        matchmaking::cancel_arena_queue(&mut q, test_scenario::ctx(&mut s));
+        assert!(!matchmaking::has_waiting_v3(&q) && matchmaking::bank_value_v3(&q) == 0, 1);
+        test_scenario::return_shared(q);
+        test_scenario::next_tx(&mut s, PLAYER_A);
+        let refund = test_scenario::take_from_sender<coin::Coin<SUI>>(&s);
+        assert!(coin::value(&refund) == ENTRY_FEE, 2);
+        coin::burn_for_testing(refund);
+        test_scenario::end(s);
+    }
+
+    #[test]
+    fun gate_surrender_after_close() {
+        let mut s = setup_v3(TARGET_50);
+        create_ranked_bot_standard(&mut s, PLAYER_A);
+        switch_gate(&mut s, ADMIN, false);
+        test_scenario::next_tx(&mut s, PLAYER_A);
+        let mut b = test_scenario::take_shared<battle::ArenaBot>(&s);
+        battle::arena_surrender_ranked_bot_v2(&mut b, test_scenario::ctx(&mut s));
+        assert!(battle::ranked_bot_v2_is_finished(&b), 1);
+        test_scenario::return_shared(b);
+        test_scenario::end(s);
+    }
 }

@@ -1019,6 +1019,7 @@ module battle_garden::battle {
         ctx: &mut TxContext
     ) {
         assert!(!config::paused(config), errors::e_paused());
+        config::assert_admissions(config);
         assert!(config::is_collection_whitelisted<T>(config), errors::e_nft_not_whitelisted());
         let eligibility = fifth_move::at_entry(_nft, eligibility);
 

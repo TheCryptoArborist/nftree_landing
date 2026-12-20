@@ -20,8 +20,17 @@
 <div class="controls">
 <label>Wallet app<select id="provider"></select></label>
 <button id="connect">Connect wallet</button>
+<button class="ghost" id="switchWallet" aria-controls="chooser" aria-expanded="false" disabled>Switch Wallet</button>
 <label>Admin or Tree Fund account<select id="account" disabled></select></label>
 <button id="verify" disabled>Verify &amp; view</button>
+</div>
+<div id="chooser" hidden>
+<p>Choose an account for Settlements. Switching clears private receipts and leaves your homepage session open.</p>
+<div class="controls">
+<button id="chooseAdmin"></button>
+<button id="chooseFund"></button>
+<button id="cancelSwitch" class="ghost">Cancel</button>
+</div>
 </div>
 <p id="status" role="status">Connect independently of your homepage wallet. Verification uses a free personal message.</p>
 </section>
@@ -47,5 +56,5 @@
 </div>
 </main>
 </div>
-<script src="/assets/nftree-admin-registry.js"></script><script type="module" src="ledger.js?v=2"></script>
+<script src="/assets/nftree-admin-registry.js"></script><script type="module" src="ledger.js?v=3"></script>
 </body></html>

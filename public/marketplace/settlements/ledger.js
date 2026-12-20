@@ -45,8 +45,23 @@ function clear(){
  $('count').textContent='Verify your account to check the private ledger.';
  $('list').replaceChildren();$('pager').hidden=true;details();
 }
+let requested=null;
+const roleLabel=address=>(address===projectAdmin?'Admin':'Tree Fund')+' · '+short(address);
+function chooser(open){
+ $('chooser').hidden=!open;
+ $('switchWallet').setAttribute('aria-expanded',String(open));
+ $('switchWallet').disabled=open||!wallets.length;
+ $('connect').disabled=open||!wallets.length;
+ if(!open)return;
+ const list=eligible(wallets[$('provider').selectedIndex]);
+ for(const [i,id] of ['chooseAdmin','chooseFund'].entries()){
+  const address=allowed[i];
+  $(id).textContent=(list.some(a=>a.address===address)?'Use ':'Request ')+roleLabel(address);
+ }
+}
 function lock(){
  clear();stop?.();stop=null;wallet=null;
+ requested=null;chooser(false);
  $('connect').textContent='Connect wallet';
  $('account').replaceChildren();$('account').disabled=true;$('verify').disabled=true;
  $('lock').hidden=true;$('connect').disabled=!wallets.length;status('Locked. Reconnect to view receipts.');
@@ -57,22 +72,31 @@ function find(){
  wallets=providers(registry);
  $('provider').replaceChildren(...wallets.map((w,i)=>new Option(w.name,String(i))));
  if(wallets.includes(selected))$('provider').selectedIndex=wallets.indexOf(selected);
- $('connect').disabled=!wallets.length;
+ chooser(false);
  status(wallets.length?'Connect independently of your homepage wallet. Verification uses a free personal message.':'No compatible wallet found. Open your Sui wallet and refresh.');
 }
 const eligible=w=>accounts(w).filter(a=>allowed.includes(a.address));
 function shared(){
  clear();
  const list=eligible(wallet);
+ if(requested&&!list.some(a=>a.address===requested)){
+  chooser(true);
+  status('Still waiting for '+roleLabel(requested)+'. If no prompt opens, open '+wallet.name+
+   ' and allow this account in the connected apps settings for NFTree.net. Keep the homepage account shared. This page checks automatically.');
+  return;
+ }
+ const target=requested||$('account').value;
+ requested=null;chooser(false);
  $('connect').disabled=false;
  $('connect').textContent=list.length?'Reconnect':'Retry connection';
- $('account').replaceChildren(...list.map(a=>new Option((a.address===projectAdmin?'Admin':'Tree Fund')+' · '+short(a.address),a.address)));
+ $('account').replaceChildren(...list.map(a=>new Option(roleLabel(a.address),a.address)));
+ if(list.some(a=>a.address===target))$('account').value=target;
  $('account').disabled=!list.length;$('verify').disabled=!list.length;
  if(list.length)return status('Choose Verify & view to sign a free personal message. No gas is required.');
  $('account').add(new Option('No eligible account shared',''));
  const shown=accounts(wallet).map(a=>short(a.address));
  const reason=shown.length?'Shared Sui accounts include '+shown.slice(0,3).join(', ')+'.':'No Sui mainnet account shared.';
- status(reason+' Unlock '+wallet.name+' and allow NFTree.net to access Admin '+short(projectAdmin)+' or Tree Fund '+short(destinations[1])+'. Then select Retry connection. Your homepage login can stay open.');
+ status(reason+' Select Switch Wallet to choose Admin or Tree Fund. Your homepage login can stay open.');
 }
 function draw(){
  const q=$('search').value.trim().toLowerCase().replace(/^#/,'');
@@ -118,20 +142,29 @@ function render(result){
  status('Read-only · '+new Date(result.asOf).toLocaleString()+' · Locks in 10 minutes. Verify again to refresh.');
  draw();
 }
-$('connect').onclick=async()=>{
+async function connect(target=null){
  lock();
  const w=wallets[$('provider').selectedIndex],attempt=revision;
  if(!w)return find();
- wallet=w;
+ wallet=w;requested=target;
  try{
-  $('connect').disabled=true;$('lock').hidden=false;
+  $('connect').disabled=$('switchWallet').disabled=true;$('lock').hidden=false;
   status('Checking '+w.name+'. Approve account access if prompted.');
-  if(!eligible(w).length)await w.features['standard:connect'].connect({silent:false});
+  if(!eligible(w).some(a=>!target||a.address===target))await w.features['standard:connect'].connect({silent:false});
   if(wallet!==w||revision!==attempt)return;
   stop=w.features['standard:events']?.on('change',e=>{if(e.accounts&&wallet===w)shared()});
   $('lock').hidden=false;shared();
  }catch{if(wallet===w&&revision===attempt){lock();status('Unable to connect. Unlock your wallet and try again.')}}
+}
+$('connect').onclick=()=>connect();
+$('switchWallet').onclick=()=>{
+ lock();chooser(true);
+ status('Use a shared account or request access in your wallet. No signature is needed to switch.');
+ $('chooseAdmin').focus();
 };
+$('chooseAdmin').onclick=()=>connect(projectAdmin);
+$('chooseFund').onclick=()=>connect(destinations[1]);
+$('cancelSwitch').onclick=()=>{lock();$('switchWallet').focus()};
 $('verify').onclick=async()=>{
  clear();const v=revision,w=wallet,a=accounts(w).find(x=>x.address===$('account').value);
  if(!a||!allowed.includes(a.address))return lock();
@@ -159,8 +192,13 @@ $('export').onclick=()=>{
 };
 window.addEventListener('pagehide',lock);
 setInterval(()=>{
- if(!wallet||$('connect').disabled)return;
+ if(!wallet)return;
  const list=eligible(wallet);
+ if(requested){
+  if(!$('chooser').hidden&&list.some(a=>a.address===requested))shared();
+  return;
+ }
+ if($('connect').disabled)return;
  const options=$('account').options;
  if(list.length ? list.length!==options.length||list.some((a,i)=>a.address!==options[i].value) : $('account').value)shared();
 },1000);

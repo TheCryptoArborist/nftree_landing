@@ -34,3 +34,15 @@
 #quickReferral button {background:#57efc7;color:#032b24;cursor:pointer;font-weight:750}
 #quickReferral #quickShare {background:#14373b;color:white}
 @media(max-width:600px){#quickReferral :is(span,input){flex-basis:100%}#quickReferral button{flex:1}}
+#customReferral {box-sizing:border-box;width:min(94vw,460px);padding:1.6rem;background:#091b24;color:#effffc;border:1px solid #26655e;border-radius:18px;line-height:1.5;overflow-wrap:anywhere}
+#customReferral::backdrop {background:#020b10d9}
+#customReferral h2 {margin:0 0 .5rem;font-size:1.4rem}
+#customReferral small,#customReferral p {color:#c1d5df}
+#customReferral label {font-weight:700;color:#64efd4}
+#customReferral input,#customReferral button {min-height:44px;box-sizing:border-box;border:1px solid #39706a;border-radius:10px;padding:.6rem .85rem;font:inherit}
+#customReferral input {display:block;width:100%;background:#051218;color:white;margin:.4rem 0}
+#customReferral button {background:#57efc7;color:#062621;cursor:pointer;font-weight:bold}
+#customReferral #nameClose {float:right;background:transparent;color:white}
+#customReferral button:disabled {opacity:.55}
+#customReferral #nameSubmit {width:100%}
+#quickReferral button[hidden]{display:none!important}

@@ -1,3 +1,4 @@
+import {linkTools} from './link-tools.js';
 import {firstInvite,preserved,rememberBinding} from './first-click.js';
 import { allocation, poolPrice } from './allocation.js';
 import { suiPrice } from '../grove-market.js';
@@ -204,6 +205,7 @@ function mount() {
       : recipient?(incoming&&incoming!==code?'Earlier invite kept. ':'')+'First invite in this browser · '+recipient+' · Pending signature. Existing permanent referrals always apply.':'';
     $('affiliateDashboard').hidden = !own;
     $('affiliateLink').value = own ? origin+'/marketplace/?via='+own.code+'#referrals' : '';
+    if(own)names.use(own.code);
     $('affiliateOpens').textContent = own?.opens ?? '';
     $('affiliateConfirmed').textContent = own?.confirmed ?? '';
     const networks = $('affiliateNetworks');
@@ -222,6 +224,10 @@ function mount() {
 
   const bar=document.getElementById('quickReferral');
   const quick=id=>document.getElementById('quick'+id);
+  const names=linkTools(api,()=>account,url=>{
+    if(bar&&mode==='ready')quick('Url').value=url;
+    if(snapshot?.affiliate)$('affiliateLink').value=url;
+  });
   let mode,lookupId=0;
   function displayQuick(state,note='',value=''){
     mode=state;
@@ -247,6 +253,7 @@ function mount() {
       if(id!==lookupId)return;
       if(data.recipient!==wallet)throw Error();
       displayQuick('ready','',origin+'/marketplace/?via='+value+'#referrals');
+      names.use(value);
     }catch(e){
       if(id!==lookupId)return;
       if(e.invalidInvite)displayQuick('new','One free signature registers your public wallet. No gas.');
@@ -277,6 +284,7 @@ function mount() {
   window.addEventListener('nftree:account', event => {
     const next = event.detail;
     if (account?.accountAddress === next?.accountAddress && account?.walletName === next?.walletName) return;
+    names.clear();
     revision++;
     $('linkAddress').value = '';
     const selected=attempt?.code;
@@ -370,6 +378,7 @@ function mount() {
     title:'NFTree',text:'My NFTree referral link. I may earn 4% on eligible future official sales.',url:$('affiliateLink').value,
   }).catch(()=>{});
   window.addEventListener('pagehide', () => {
+    names.clear();
     revision++;generation++;attempt=null;
     if(bar){lookupId++;bar.hidden=true;quick('Url').value=''}
     busy = false;

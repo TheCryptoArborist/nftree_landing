@@ -1,3 +1,4 @@
+import {nameMessage,nameIssue} from '../../public/marketplace/referral-name.js';
 import {poolReaders,capturePool} from '../../marketplace/pool-capture.mjs';
 import {canReadLedger,ledgerSnapshot} from '../../marketplace/pool-dashboard.mjs';
 import {binding as poolBinding} from '../../marketplace/pool-service.mjs';
@@ -98,6 +99,31 @@ export default async function partners(request, context) {
     if(capture&&(!readers||network!==SUI_NETWORK))return fail('Pool tracking disabled.',403);
     const {sql,pool} = getDatabase();
     if (!await rateLimit(sql,context.ip || 'unknown')) return fail('Please wait a minute before trying again.',429);
+    if (action==='nameInfo') {
+      if(!validCode(code))return fail('Invalid code.');
+      const [row]=await sql`SELECT name FROM nftree_referral_names WHERE code=${code}`;
+      return reply({network,name:row?.name??null,code});
+    }
+    if (action==='resolveName'||action==='checkName'||action==='claimName') {
+      const name=input.name;
+      if(network!==SUI_NETWORK||nameIssue(name))return fail(nameIssue(name)||'Sui only.');
+      const [taken]=await sql`SELECT name,code FROM nftree_referral_names WHERE name_key=${name.toLowerCase()}`;
+      if(action==='resolveName') {
+        if(!taken||!await resolveLink(sql,network,taken.code))return fail('Unknown referral name.',404);
+        return reply({network,...taken});
+      }
+      if(action==='checkName')return reply({network,name,available:!taken});
+      if(taken)return fail('Name taken. Try another.',409);
+      if(!validWallet(wallet)||code!==adapter.codeFor(wallet)||await resolveLink(sql,network,code)!==wallet)
+        return fail('Register your referral link first.',403);
+      const [existing]=await sql`SELECT name FROM nftree_referral_names WHERE code=${code}`;
+      if(existing)return fail('This wallet already has a name. Refresh to see it.',409);
+      const ticket={name,network,wallet,code,nonce:randomBytes(32).toString('hex'),
+        expires:new Date(Date.now()+300000).toISOString()};
+      await sql`INSERT INTO nftree_affiliate_challenges(network,nonce,wallet,purpose,code,message,expires_at,review)
+        VALUES(${network},${ticket.nonce},${wallet},'claimName',${code},${nameMessage(ticket)},${ticket.expires},${JSON.stringify(ticket)}::jsonb)`;
+      return reply(ticket);
+    }
     if (action === 'open' || action === 'resolve') {
       if (!validCode(code)) return fail('Invalid referral link.');
       const recipient = await resolveLink(sql,network,code,action === 'open');
@@ -190,6 +216,16 @@ export default async function partners(request, context) {
       WHERE network=${network} AND nonce=${nonce} AND wallet=${wallet} AND expires_at>now()
       RETURNING purpose,code,review,root_signature,expires_at`;
     if (!claim) return fail('Expired or used message. Please sign again.',409);
+    if(claim.purpose==='claimName'){
+      const ticket=claim.review;
+      if(!ticket||ticket.wallet!==wallet||ticket.network!==network||ticket.nonce!==nonce||
+         ticket.expires!==new Date(claim.expires_at).toISOString()||ticket.code!==claim.code||
+         ticket.code!==adapter.codeFor(wallet)||proof.message!==nameMessage(ticket)||
+         await resolveLink(sql,network,ticket.code)!==wallet)return fail('Invalid name request.',403);
+      const [saved]=await sql`INSERT INTO nftree_referral_names(name,code)
+        VALUES(${ticket.name},${ticket.code}) ON CONFLICT DO NOTHING RETURNING name,code`;
+      return saved?reply({network,...saved}):fail('Name or wallet already claimed. Refresh to check.',409);
+    }
     if (['poolPreview','poolLedger'].includes(claim.purpose)) {
       const expires=new Date(claim.expires_at).toISOString();
       if(network!==SUI_NETWORK||proof.message!==proofText({network,wallet,nonce,expires,purpose:claim.purpose}))

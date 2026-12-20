@@ -165,6 +165,16 @@
   status = 200
 
 [[redirects]]
+  from = "/r/:name"
+  to = "/marketplace/referral-entry.html"
+  status = 200
+
+[[redirects]]
+  from = "/r/:name/"
+  to = "/marketplace/referral-entry.html"
+  status = 200
+
+[[redirects]]
   from = "/battle"
   to = "/battle/index.html"
   status = 200

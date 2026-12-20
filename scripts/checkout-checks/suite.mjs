@@ -419,7 +419,21 @@ try {
   assert.equal(held.records.filter(r=>r.status==='hold').length,2);
   console.log('POOL PASS admin pending, fund paid, mismatched credit held, ledger replay rejection');
   // Test on the isolated PostgreSQL socket only, after the direct sale has settled.
-  await pool.query(await readFile('referral-names.sql','utf8'));
+  const creatorSql=await readFile('referral-names.sql','utf8');
+  const rehearsal=await pool.connect();
+  try {
+    await rehearsal.query('BEGIN');
+    await rehearsal.query(creatorSql);
+    assert.equal((await rehearsal.query('SELECT * FROM public.nftree_referral_names')).rowCount,0);
+    await rehearsal.query('ROLLBACK');
+    const objects=await rehearsal.query(`SELECT
+      to_regclass('public.nftree_referral_names') AS names,
+      to_regprocedure('public.nftree_keep_referral_names()') AS guard`);
+    assert.deepEqual(objects.rows,[{names:null,guard:null}]);
+    await rehearsal.query(creatorSql);
+    await assert.rejects(rehearsal.query(creatorSql),{code:'42P07'});
+  } finally {rehearsal.release(true)}
+  console.log('NAMES PASS transactional install, rollback and reinstall');
   const {nameMessage}=await import('./public/marketplace/referral-name.js');
   const beforeNames=await count();
   for(const name of ['admin','NFTreeSupport','mischief-finance','MischiefFinance','a/b','ab','écho'])
@@ -443,6 +457,9 @@ try {
   assert.equal(resolved.code,code);
   assert.equal((await api({action:'resolve',code})).recipient,ref.toSuiAddress());
   await assert.rejects(pool.query("UPDATE nftree_referral_names SET name='SwitchName'"));
+  await assert.rejects(pool.query('DELETE FROM nftree_referral_names'));
+  await assert.rejects(pool.query('TRUNCATE nftree_referral_names'));
+  assert.equal((await api({action:'nameInfo',code})).name,'MyChannel');
   const returningAddress=previous.key.toSuiAddress();
   const priorReceipt=async()=> (await pool.query(
     'SELECT r.code,r.recipient,t.payment_digest FROM nftree_pool_reviews r JOIN nftree_pool_receipts t USING(digest) WHERE r.buyer=$1 AND t.digest=$2',

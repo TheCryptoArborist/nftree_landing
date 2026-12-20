@@ -76,6 +76,8 @@ def run(work,recovery=False):
         subprocess.run(args, cwd=work, env=safe, check=True, timeout=timeout,
                        stdin=subprocess.DEVNULL, preexec_fn=guard if isolated else None)
 
+    # Rehearse the exact release SQL in the disposable database.
+    release=root/'netlify/database/migrations/20261220010000_pool_settlement_ledger.sql'
     # Copy only committed source and selected migrations to scratch space.
     for name in ['marketplace/pool-dashboard.mjs','src/pool-referral.js','marketplace/pool-consent.mjs','marketplace/pool-service.mjs','marketplace/pool-sale.mjs','marketplace/pool-ledger.sql',
                  'marketplace/pool-preflight.sql','marketplace/pool-postflight.sql','marketplace/pool-rollback.sql','src/primary-order.js','marketplace/checkout.mjs','public/marketplace/protocol.js',
@@ -87,6 +89,8 @@ def run(work,recovery=False):
                       '20261217020000_primary_reviews','20261217040000_permanent_referrals','20261217050000_order_guards','20261217060000_market_readiness']]:
         (work/name).parent.mkdir(exist_ok=True,parents=True)
         shutil.copyfile(root/name,work/name)
+    if release.exists():
+        shutil.copyfile(release,work/'marketplace/pool-ledger.sql')
     for name in ['public/app.js','public/marketplace/pool-read.js','public/marketplace/pool-mint.js',
                  'public/marketplace/settlements/ledger.js','public/marketplace/referral-panel.js','public/marketplace/market.js','public/marketplace/checkout.js',
                  'public/marketplace/payouts/payouts.js']:
@@ -175,7 +179,9 @@ def run(work,recovery=False):
 if __name__=='__main__':
     def git(*args):
         return subprocess.check_output(['git',*args],text=True).strip()
-    if git('log','-1','--format=%s')=='Read NFTree settlement prerequisites without migration':
+    if git('log','-1','--format=%s')=='Install NFTree settlement ledger with payments disabled':
+        with tempfile.TemporaryDirectory(prefix='nftree-orders-',dir='/tmp') as tmp:
+            run(Path(tmp))
         result=subprocess.run(['node',here/'production-read.mjs'],cwd=root,check=True,
                               stdout=subprocess.PIPE,text=True,timeout=35)
         if 'NFTree read-only production checks passed and transaction rolled back' not in result.stdout.splitlines():

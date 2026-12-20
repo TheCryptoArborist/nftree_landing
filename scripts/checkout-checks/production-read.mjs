@@ -5,11 +5,11 @@ import {getDatabase} from '@netlify/database';
 
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
 const env=process.env;
-if(git('log','-1','--format=%s')!=='Read NFTree settlement prerequisites without migration' ||
+if(git('log','-1','--format=%s')!=='Install NFTree settlement ledger with payments disabled' ||
    env.NETLIFY!=='true'||env.CONTEXT!=='production'||env.BRANCH!=='main'||
    env.SITE_ID!=='4d62f7a3-d5c0-4808-a01e-d00b6e232d88'||
    env.URL?.replace(/\/$/,'')!=='https://nftree.net'||env.COMMIT_REF!==git('rev-parse','HEAD')||
-   git('rev-parse','HEAD:netlify/database/migrations')!=='257bb046e053dbfcc60556f4e10cff8b8f79595b'||
+   git('rev-parse','HEAD:netlify/database/migrations')!=='c8136e2f2caa7bef3386c158e141d52ac909505c'||
    git('rev-parse','HEAD:marketplace/pool-preflight.sql')!=='72f626ca5306aab46ef581b137db6083e669631d')
   throw Error('Wrong deployment or changed preflight inputs');
 

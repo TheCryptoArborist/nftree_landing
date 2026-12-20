@@ -5,6 +5,7 @@ import {readPool} from '../pool-read.js';
 import {validWallet} from '../protocol.js?v=5';
 
 import {adminOrigin,readReport} from '../admin-report.js';
+import {manualReview} from './manual-review.js';
 import {report} from './distributions.js';
 const isolated=location.origin===adminOrigin;
 if(window.top!==window || (!isolated && location.origin!=='https://nftree.net'))throw Error('Open directly on NFTree.net');
@@ -42,6 +43,7 @@ function details(row){
   'The fund retains 1.25 SUI. Pending amounts are projections until settlement is verified.'));
 }
 function clear(){
+ $('manualReview')?.remove();
  document.querySelector('.distributions')?.remove();
  revision++;clearTimeout(timer);data=null;filtered=[];page=0;
  $('search').value='';$('filter').value='';if($('channel')){$('channel').value='';$('channel').disabled=true;}
@@ -135,7 +137,10 @@ function render(result){
   const actual=[r.reserve,...r.payments];
   if(actual.length!==legs.length||legs.some(l=>!actual.some(a=>a.address===l.address&&a.amount===l.amount&&a.leg===l.leg)))throw Error();
  }
- if(isolated){$('totals').after(report(result.records));$('channel').disabled=false;}
+ if(isolated){
+  const panel=manualReview(result);
+  $('totals').after(panel,report(result.records));$('channel').disabled=false;
+ }
  data=result;
  const total=(state,ref=false)=>data.records.filter(r=>r.status===state&&(!ref||r.recipient)).length;
  $('pending').textContent=total('pending');$('holds').textContent=total('hold');
@@ -187,7 +192,7 @@ $('next').onclick=()=>{page++;draw()};
 $('export').onclick=()=>{
  if(!data||!filtered.length)return;
  const a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob([JSON.stringify({...data,records:filtered},null,2)],{type:'application/json'}));
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({...data,unresolved:undefined,records:filtered},null,2)],{type:'application/json'}));
  a.download='NFTree-pool-review.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 window.addEventListener('pagehide',lock);

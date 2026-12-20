@@ -5,7 +5,7 @@ import {adminOrigin,reportMessage} from '../public/marketplace/admin-report.js';
 import {projectAdmin,destinations} from '../public/marketplace/payout-proof.js';
 import {summarize} from '../public/marketplace/settlements/distributions.js';
 
-for(const path of ['payouts/payouts','settlements/ledger','admin-report','settlements/distributions'])
+for(const path of ['payouts/payouts','settlements/ledger','admin-report','settlements/distributions','settlements/manual-review'])
  execFileSync(process.execPath,['--check','public/marketplace/isolated/marketplace/'+path+'.js']);
 const seen=new Set(),queries=[];
 const db={query:async sql=>{
@@ -45,7 +45,7 @@ assert.equal((await request()).status,409);
 assert.equal((await request({purpose:'payoutStatus'})).status,200);
 assert.equal(queries.length,10);
 for(const i of [0,5]){
- assert.equal(queries[i],'BEGIN READ ONLY');
+ assert.equal(queries[i],'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
  assert.match(queries[i+1],/^SET LOCAL statement_timeout/);
  assert.match(queries[i+2],/^SELECT /);
  assert.deepEqual(queries.slice(i+3,i+5),['ROLLBACK','release']);

@@ -1,13 +1,17 @@
 import {createHash} from 'node:crypto';
 import {adminOrigin,reportMessage} from '../public/marketplace/admin-report.js';
-import {ledgerSnapshot} from './pool-dashboard.mjs';
+import {ledgerSnapshot,unresolvedReviews} from './pool-dashboard.mjs';
 
 async function snapshot(getDatabase,wallet,purpose){
  const client=await getDatabase().pool.connect();
  try{
-  await client.query('BEGIN READ ONLY');
+  await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   await client.query("SET LOCAL statement_timeout = '8s'");
-  if(purpose==='poolLedger')return await ledgerSnapshot(client,wallet);
+  if(purpose==='poolLedger'){
+   const snapshot=await ledgerSnapshot(client,wallet);
+   if(snapshot.available)snapshot.unresolved=await unresolvedReviews(client,wallet);
+   return snapshot;
+  }
   const {rows}=await client.query('SELECT role_id,wallet,max(verified_at) AS verified_at FROM public.nftree_payout_evidence GROUP BY role_id,wallet');
   return {records:rows};
  }finally{

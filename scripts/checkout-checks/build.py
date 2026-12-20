@@ -170,7 +170,8 @@ def run(work,recovery=False):
             log.seek(0)
             output=log.read()
         print(output,flush=True)
-        for evidence in ('POOL PASS signed review recovered after outage without wallet, resubmission or payment',
+        for evidence in ('POOL PASS manual review excludes active consent, redacts proofs and removes recovered cases',
+                         'POOL PASS signed review recovered after outage without wallet, resubmission or payment',
                          'POOL PASS reviewed checkout, rollback, lost response and idempotent receipt',
                          'POOL PASS busy ledger, atomic failure, historical backfill, duplicate install, empty rollback and reinstall',
                          'POOL PASS historical original and concurrent cross-channel claim blocked',
@@ -196,7 +197,8 @@ if __name__=='__main__':
             raise RuntimeError('No confirmed read-only preflight result')
         print('NFTree read-only production checks passed and transaction rolled back',flush=True)
     elif git('log','-1','--format=%s') in (marker,recovery_marker,'Rehearse pool receipt capture with live tracking disabled',
-            'Rehearse signed pool recovery with tracking and payments disabled'):
+            'Rehearse signed pool recovery with tracking and payments disabled',
+            'Publish read-only referral review and rehearse recovery with payments disabled'):
         recovery=git('log','-1','--format=%s')==recovery_marker
         expected={'NETLIFY':'true','CONTEXT':'production','BRANCH':'main','SITE_ID':site,
                   'COMMIT_REF':git('rev-parse','HEAD')}

@@ -4,7 +4,7 @@ export const adminOrigin='https://admin.nftree.net';
 export function reportMessage({wallet,purpose,time,nonce}) {
  const role=destinations.indexOf(wallet);
  const action=purpose==='poolLedger' && (wallet===projectAdmin || role===1)
-   ? 'Read pool receipts, referral commissions and treasury distributions.'
+   ? 'Read signed referral review details, pool receipts, commissions and treasury distributions.'
    : purpose==='payoutStatus' && wallet===projectAdmin ? 'Read recorded payout verification dates.'
    : purpose==='payoutProof' && role>=0 ? 'Verify '+roles[role]+' control for this session only.' : null;
  if(!action || typeof nonce!=='string' || !/^[a-f0-9]{64}$/.test(nonce) || !Number.isSafeInteger(time)) throw Error('Invalid report');

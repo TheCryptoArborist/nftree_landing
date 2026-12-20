@@ -41,3 +41,15 @@ label select{display:block;width:100%;margin-top:5px}
 .distributions :is(th,td):first-child{text-align:left}
 .distributions td:last-child{color:var(--mint)}
 @media(max-width:540px){.distributions table{font-size:.83rem}}
+
+#manualReview{margin:16px 0}
+#manualReview summary{color:var(--mint);font-weight:750;cursor:pointer}
+#manualReview .controls>*{flex:1 1 180px;min-width:0;max-width:100%}
+#manualReview>select{margin-top:12px;width:100%;min-width:0}
+#manualReview .caseFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px;background:#071219;padding:16px;border-radius:12px;font-size:.9rem}
+#manualReview code{display:block;color:var(--muted);overflow-wrap:anywhere;margin-top:4px}
+#manualReview label{display:flex;align-items:start;gap:10px;padding:6px 0}
+#manualReview input[type=checkbox]{width:18px;min-height:0;height:18px;flex:none;accent-color:var(--mint)}
+#manualReview h3{margin:18px 0 8px}
+#manualReview p:last-child{margin-bottom:0;font-size:.88rem}
+#manualReview textarea{display:block;width:100%;resize:vertical;margin-bottom:12px;padding:12px;border-radius:10px;background:#071219;color:var(--ink);border:1px solid #325361;font:inherit;font-size:.9rem}

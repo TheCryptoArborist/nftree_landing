@@ -70,7 +70,7 @@ for (const file of [
   'assets/nftree-admin-registry.js','assets/thickquidity-token-logo.jpg',
   'marketplace/admin-report.js','marketplace/payout-proof.js','marketplace/pool-read.js',
   'marketplace/payouts/payouts.css','marketplace/payouts/payouts.js','marketplace/payouts/shared-accounts.js',
-  'marketplace/settlements/distributions.js','marketplace/settlements/ledger.css','marketplace/settlements/ledger.js',
+  'marketplace/settlements/manual-review.js','marketplace/settlements/distributions.js','marketplace/settlements/ledger.css','marketplace/settlements/ledger.js',
   'marketplace/protocol.js','marketplace/allocation.js','marketplace/market.css',
   ...['admin.css','admin.js','session.js','model.js','pilot.js','draft-import.js'].map(f=>'marketplace/admin/'+f)
 ]) await copyFile('public/'+file,root+file);

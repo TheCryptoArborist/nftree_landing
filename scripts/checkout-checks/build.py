@@ -214,7 +214,9 @@ if __name__=='__main__':
         if 'NFTree read-only production checks passed and transaction rolled back' not in result.stdout.splitlines():
             raise RuntimeError('No confirmed read-only preflight result')
         print('NFTree read-only production checks passed and transaction rolled back',flush=True)
-    elif git('log','-1','--format=%s') in (marker,recovery_marker,'Release NFTree creator names with payments disabled','Rehearse creator names and future referrals in isolation','Rehearse pool receipt capture with live tracking disabled',
+    elif git('log','-1','--format=%s') in (marker,recovery_marker,
+            'Simplify NFTree homepage and referral panels',
+            'Release NFTree creator names with payments disabled','Rehearse creator names and future referrals in isolation','Rehearse pool receipt capture with live tracking disabled',
             'Rehearse signed pool recovery with tracking and payments disabled',
             'Publish read-only referral review and rehearse recovery with payments disabled',
             'Rehearse one-buyer tracking pilot with live capture disabled',

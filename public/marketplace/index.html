@@ -6,7 +6,7 @@
   <meta name="referrer" content="same-origin">
   <title>Marketplace · NFTree</title>
   <link rel="stylesheet" href="/marketplace/market.css?v=5">
-<link rel="stylesheet" href="/marketplace/referral-panel.css?v=7">
+<link rel="stylesheet" href="/marketplace/referral-panel.css?v=8">
 </head>
 <body>
 <header><div class="wrap row">
@@ -45,11 +45,10 @@
   <p id="source"></p>
   <div id="grid"></div><button id="more" class="ghost" hidden>Show more</button>
   <section id="referrals" class="panel">
-    <small>Referral program</small><h2>Grow the Grove. Earn SUI.</h2>
-<div id="affiliate" hidden>
-    <p class="refMode">Registration open · Pool tracking and payouts off</p>
-    <p>Earn 4% on future eligible official sales. No NFT required. Past purchases, TradePort sales and resales are excluded.</p>
-    <p><strong>Already own NFTrees?</strong> You can still follow a creator’s link and choose them for future purchases. Permanent referrals stay in place. If you have a different temporary referrer, wait for it to expire.</p>
+    <h2 class="commissionTitle"><strong>4%</strong> referral commission</h2>
+    <p class="commissionExample">25 SUI purchase <span>=</span> <strong>1 SUI commission</strong></p>
+    <div id="affiliate" hidden>
+    <p class="refMode">Registration is open. Tracking and payouts are off.</p>
     <p id="affiliateAccount"></p>
     <p id="affiliateInvite" hidden></p>
     <p id="inviteTerms" hidden>Check the address above. Signing makes this referrer permanent across your linked wallets. You cannot change or remove it. No payment or gas.</p>
@@ -90,17 +89,11 @@
         <span><b id="affiliateConfirmed"></b>Active confirmed wallets</span>
       </div>
       <div id="affiliateNetworks"></div>
-      <p>Opens are estimates. Only confirmed wallets count toward attribution. Sales and payouts are inactive. No commissions have accrued.</p>
+      <p>Link opens are estimates. Only confirmed wallets count.</p>
     </div>
+    <p class="refRules">Only future eligible official NFTree purchases qualify. Past purchases, TradePort sales and resales are excluded.</p>
+    <p class="refRules"><strong>Already own NFTrees?</strong> You can still choose a referrer. Permanent choices stay in place. If you have a different temporary referrer, wait for it to expire.</p>
   </div>
-    <h3>Example · 25 SUI official sale</h3>
-    <label><input type="checkbox" id="example" checked> With a referral</label>
-    <dl id="allocation" aria-live="polite" aria-atomic="true">
-      <dt>Tree Treasury</dt><dd>20 SUI</dd>
-      <dt>Tree Fund donation</dt><dd>1.25 SUI</dd>
-      <dt>Project dev fee</dt><dd id="projectFee">2.75 SUI</dd>
-      <dt>Referral commission</dt><dd id="commission">1 SUI</dd>
-    </dl>
   </section>
   <footer>Purchase review only · Transactions are disabled. No funds can be sent from this page.</footer>
 </main>
@@ -111,7 +104,6 @@
   <div id="preview"></div><small id="channel"></small><h2 id="title"></h2>
   <dl id="summary"></dl><p id="terms"></p><div id="actions"></div><p id="result" role="status"></p>
 </dialog>
-<script type="module" src="/marketplace/referral-panel.js?v=7"></script>
-<script type="module" src="/marketplace/example.js?v=3"></script>
+<script type="module" src="/marketplace/referral-panel.js?v=8"></script>
 <script type="module" src="/marketplace/market.js?v=7"></script>
 </body></html>

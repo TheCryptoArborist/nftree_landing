@@ -46,3 +46,13 @@
 #customReferral button:disabled {opacity:.55}
 #customReferral #nameSubmit {width:100%}
 #quickReferral button[hidden]{display:none!important}
+
+#referrals .commissionTitle {margin:0 0 .4rem;color:#effffc;font-size:clamp(1.25rem,2.2vw,1.75rem);line-height:1.2;letter-spacing:-.025em}
+#referrals .commissionTitle strong,#referrals .commissionExample strong {color:#57efc7}
+#referrals .commissionExample {margin:0;color:#effffc;font-size:1.05rem;line-height:1.55}
+#referrals .commissionExample span {color:#adcaca;padding:0 .15em}
+#referrals .commissionExample strong {white-space:nowrap}
+#affiliate .refMode,#affiliate .refRules {font-size:.86rem;color:#b9cdd4;line-height:1.45}
+#affiliate .refRules {margin:.35rem 0;max-width:76ch}
+#affiliate #affiliateStatus:empty,#affiliate #affiliateAccount:empty {display:none}
+#quickReferral .quickRate {display:block;font-size:.8rem;margin-top:.2rem}

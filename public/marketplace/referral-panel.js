@@ -1,7 +1,5 @@
 import {linkTools} from './link-tools.js';
 import {firstInvite,preserved,rememberBinding} from './first-click.js';
-import { allocation, poolPrice } from './allocation.js';
-import { suiPrice } from '../grove-market.js';
 import { SUI_NETWORK, suiLinkSeed, proofText, validCode, validWallet } from './protocol.js?v=4';
 
 const origin = 'https://nftree.net';
@@ -143,8 +141,6 @@ function mount() {
     render();
   };
   let expiryTimer, pendingTimer;
-  const estimate = document.createElement('p');
-  $('affiliateInvite').after(estimate);
   let tools=false;
   const toggle=document.createElement('button');
   toggle.type='button';
@@ -158,14 +154,9 @@ function mount() {
   };
   function render() {
     clearTimeout(expiryTimer);
-    estimate.hidden = !snapshot;
-    estimate.textContent = '';
     if (snapshot) {
       const expiry = Date.parse(snapshot.binding?.expires_at);
       const active = snapshot.binding?.permanent === true || expiry > Date.now();
-      const split = allocation(poolPrice,active);
-      estimate.textContent = 'Your 25 SUI official purchase example · Referral '+suiPrice(split.referral)+
-        ' · Project dev fee '+suiPrice(split.project)+'. Your total stays 25 SUI before gas. Example only. Payouts are disabled.';
       if (active && !snapshot.binding.permanent) expiryTimer = setTimeout(render,Math.min(2147483647,expiry-Date.now()+10));
       else if (!active && snapshot.binding) snapshot = {...snapshot,binding:null};
     }

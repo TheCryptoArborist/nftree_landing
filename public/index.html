@@ -13,29 +13,36 @@
     <link rel="stylesheet" href="/holiday-lights.css" />
     <script defer src="/holiday-lights.js"></script>
     <script>if (/^\/grove\/[^/]+\/?$/.test(location.pathname)) document.documentElement.classList.add("public-gallery-route"); if (/^\/holders\/?$/.test(location.pathname)) { document.documentElement.classList.add("holders-route"); document.title = "Top 10 NFTree Holders | NFTree"; } if (/^\/grove(?:\/[^/]+)?\/?$/.test(location.pathname)) { document.documentElement.classList.add("grove-route"); document.title = "My NFTrees | NFTree"; }</script>
-  <link rel="stylesheet" href="/marketplace/referral-panel.css?v=7">
+  <link rel="stylesheet" href="/marketplace/referral-panel.css?v=8">
 <link rel="stylesheet" href="/marketplace/pool-mint.css">
-</head>
+  <link rel="stylesheet" href="/home-nav.css">
+    <script defer src="/home-nav.js"></script>
+  </head>
   <body>
     <a class="skip-link" href="#nfts">Skip to NFTree shop</a>
     <header class="site-header" aria-label="NFTree header">
-      <a class="brand" href="https://www.tree-token.xyz" aria-label="TREE token home">
+      <a class="brand" href="/" aria-label="NFTree home">
         <span class="brand-mark" aria-hidden="true">
           <img src="/assets/thickquidity-token-logo.jpg" alt="" />
         </span>
         <span>
           <strong>NFTree</strong>
-          <small>Home: TREE token</small>
+          <small>Original collection on Sui</small>
         </span>
       </a>
-      <nav class="site-nav" aria-label="Primary">
+      <nav class="site-nav" id="primaryNav" aria-label="Primary">
         <a href="/#nfts">Marketplace</a>
         <a href="/#referrals">Referrals</a>
         <a href="/grove" class="grove-nav-link">My NFTrees</a>
-        <a href="/holders" class="holders-nav-link">Top 10 holders</a>
-        <a href="https://tree-token.xyz/play/" rel="noreferrer" target="_blank">TREE Arcade</a>
-        <a href="https://treedrop.xyz" rel="noreferrer" target="_blank">Rewards</a>
-        <a href="https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items" rel="noreferrer" target="_blank">TradePort</a>
+        <details id="homeMore">
+          <summary>More</summary>
+          <div class="home-menu">
+            <a href="/holders" class="holders-nav-link">Top 10 holders</a>
+            <a href="https://tree-token.xyz/play/" rel="noreferrer" target="_blank">TREE Arcade</a>
+            <a href="https://treedrop.xyz" rel="noreferrer" target="_blank">Rewards</a>
+            <a href="https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items" rel="noreferrer" target="_blank">TradePort</a>
+          </div>
+        </details>
       </nav>
       <div class="header-tools">
         <div class="wallet-picker top-wallet-strip" id="walletPicker" aria-label="Wallet connection status">
@@ -61,7 +68,7 @@
     </header>
 
     <aside id="quickReferral" hidden aria-label="Your referral link">
-      <span><strong>My referral link</strong> <small id="quickWallet"></small></span>
+      <span><strong>My referral link</strong> <small id="quickWallet"></small><small class="quickRate">4% · 1 SUI per 25 SUI · Payouts off</small></span>
       <input id="quickUrl" readonly hidden aria-label="Personal referral link">
       <span id="quickNote" role="status"></span>
       <button type="button" id="quickAction"></button>
@@ -133,56 +140,83 @@
       </section>
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
-          <div class="hero-panel-logo">
-            <img src="/assets/thickquidity-token-logo.jpg" alt="Thickquidity token logo" />
-          </div>
-          <h1 id="hero-title">Welcome to NFTree.net</h1>
-          <p class="hero-pillars">COLLECT | GROW | BATTLE | PREDICT</p>
-          <p class="hero-text">
-            Collect original NFTree artwork on Sui and play in the TREE Arcade. Buy a surprise NFTree from the sales pool or choose the artwork you want on TradePort.
-          </p>
+          <h1 id="hero-title">Choose your NFTree</h1>
+          <p class="hero-text">Browse the artwork or get a surprise NFTree from the original sales pool.</p>
           <div class="hero-actions" aria-label="Primary actions">
-            <a class="button button-secondary" href="/grove">My NFTrees — view your NFTs</a>
-            <a class="button button-primary" id="heroMintNowButton" href="/mint#mint" data-mint-route-link>
-              <span aria-hidden="true">
-                <svg viewBox="0 0 20 20">
-                  <path d="M4 5h12l-1 10H5L4 5Z" />
-                  <path d="M7 5a3 3 0 0 1 6 0" />
-                </svg>
-              </span>
-              Buy a surprise NFTree
-            </a>
-            <a class="button button-secondary" href="#marketBrowse">
-              <span aria-hidden="true">
-                <svg viewBox="0 0 20 20">
-                  <circle cx="9" cy="9" r="5" />
-                  <path d="m13 13 4 4" />
-                </svg>
-              </span>
-              Browse the marketplace
-            </a>
-            <a class="button button-primary mint-now-button" id="saleMintNowButton" href="#walletPicker" data-mint-trigger>
-              Connect wallet for sales pool
-            </a>
+            <a class="button button-primary" href="/marketplace/">Browse NFTrees</a>
+            <a class="button button-secondary" id="heroMintNowButton" href="/mint#mint" data-mint-route-link>Surprise mint · 25 SUI</a>
+          </div>
+          <div class="game-links">
+            <a href="/battle">Garden Battles</a>
+            <a href="https://tree-token.xyz/play/" target="_blank" rel="noreferrer">TREE Arcade</a>
           </div>
         </div>
 
         <div class="hero-media-stack">
           <div class="hero-video-frame" aria-label="NFTree animated brand preview">
             <video
-              src="/assets/hero-walking-to-ring.mp4"
               autoplay
               muted
               loop
               playsinline
               poster="https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafybeibcs6wmqckyw2xmsl3u2m6si2uww5orz4l6ewbmio5scmllvux7le/333.jpg"
-            ></video>
-            <div class="hero-video-label">
-              <strong>Welcome to NFTree.net!!!</strong>
-            </div>
+            ><source media="(min-width: 761px)" src="/assets/hero-walking-to-ring.mp4" type="video/mp4"></video>
+
           </div>
         </div>
       </section>
+
+      <section id="referrals" class="market-example" aria-label="Referral program">
+    <h3 class="commissionTitle"><strong>4%</strong> referral commission</h3>
+    <p class="commissionExample">25 SUI purchase <span>=</span> <strong>1 SUI commission</strong></p>
+    <div id="affiliate" hidden>
+    <p class="refMode">Registration is open. Tracking and payouts are off.</p>
+    <p id="affiliateAccount"></p>
+    <p id="affiliateInvite" hidden></p>
+    <p id="inviteTerms" hidden>Check the address above. Signing makes this referrer permanent across your linked wallets. You cannot change or remove it. No payment or gas.</p>
+    <p role="status" id="affiliateStatus"></p>
+    <div class="affiliateButtons">
+      <button type="button" id="affiliateConnect">Connect wallet</button>
+      <button type="button" id="affiliateSign" hidden>Sign permanent referral</button>
+      <button type="button" id="affiliateRegister" hidden>Register my referral link</button>
+      <button type="button" id="affiliateView" hidden>View dashboard</button>
+    </div>
+    <p id="registerHint">Your link identifies your public wallet. Sign a free personal message to register.</p>
+    <section id="buyerWallets" hidden>
+      <h3>Linked buyer wallets</h3>
+      <p id="linkedMembers"></p>
+      <p>Only link wallets you own. Both wallets must sign. The same 4% referral will apply permanently.</p>
+      <label for="linkAddress">Additional Sui wallet address</label>
+      <div class="affiliateButtons">
+        <input id="linkAddress" placeholder="0x…" autocomplete="off" spellcheck="false" maxlength="66">
+        <button type="button" id="linkStart">Verify original wallet</button>
+      </div>
+    </section>
+    <div id="linkPending" hidden>
+      <p id="linkInstructions"></p>
+      <div class="affiliateButtons">
+        <button type="button" id="linkFinish">Sign with second wallet</button>
+        <button type="button" id="linkCancel">Dismiss request</button>
+      </div>
+    </div>
+    <div id="affiliateDashboard" hidden>
+      <label for="affiliateLink">Your referral link</label>
+      <input id="affiliateLink" readonly>
+      <div class="affiliateButtons">
+        <button type="button" id="affiliateCopy">Copy link</button>
+        <button type="button" id="affiliateShare" hidden>Share</button>
+      </div>
+      <div class="affiliateStats">
+        <span><b id="affiliateOpens"></b>Link opens</span>
+        <span><b id="affiliateConfirmed"></b>Active confirmed wallets</span>
+      </div>
+      <div id="affiliateNetworks"></div>
+      <p>Link opens are estimates. Only confirmed wallets count.</p>
+    </div>
+    <p class="refRules">Only future eligible official NFTree purchases qualify. Past purchases, TradePort sales and resales are excluded.</p>
+    <p class="refRules"><strong>Already own NFTrees?</strong> You can still choose a referrer. Permanent choices stay in place. If you have a different temporary referrer, wait for it to expire.</p>
+  </div>
+  </section>
 
       <section class="shop-section" id="nfts" aria-labelledby="shop-title">
         <div class="section-heading">
@@ -246,66 +280,6 @@
           </aside>
         </div>
 
-        <section id="referrals" class="market-example" aria-label="Referral program">
-          <h3>Grow the Grove. Earn SUI.</h3>
-          <div id="affiliate" hidden>
-    <p class="refMode">Registration open · Pool tracking and payouts off</p>
-    <p>Earn 4% on future eligible official sales. No NFT required. Past purchases, TradePort sales and resales are excluded.</p>
-    <p><strong>Already own NFTrees?</strong> You can still follow a creator’s link and choose them for future purchases. Permanent referrals stay in place. If you have a different temporary referrer, wait for it to expire.</p>
-    <p id="affiliateAccount"></p>
-    <p id="affiliateInvite" hidden></p>
-    <p id="inviteTerms" hidden>Check the address above. Signing makes this referrer permanent across your linked wallets. You cannot change or remove it. No payment or gas.</p>
-    <p role="status" id="affiliateStatus"></p>
-    <div class="affiliateButtons">
-      <button type="button" id="affiliateConnect">Connect wallet</button>
-      <button type="button" id="affiliateSign" hidden>Sign permanent referral</button>
-      <button type="button" id="affiliateRegister" hidden>Register my referral link</button>
-      <button type="button" id="affiliateView" hidden>View dashboard</button>
-    </div>
-    <p id="registerHint">Your link identifies your public wallet. Sign a free personal message to register.</p>
-    <section id="buyerWallets" hidden>
-      <h3>Linked buyer wallets</h3>
-      <p id="linkedMembers"></p>
-      <p>Only link wallets you own. Both wallets must sign. The same 4% referral will apply permanently.</p>
-      <label for="linkAddress">Additional Sui wallet address</label>
-      <div class="affiliateButtons">
-        <input id="linkAddress" placeholder="0x…" autocomplete="off" spellcheck="false" maxlength="66">
-        <button type="button" id="linkStart">Verify original wallet</button>
-      </div>
-    </section>
-    <div id="linkPending" hidden>
-      <p id="linkInstructions"></p>
-      <div class="affiliateButtons">
-        <button type="button" id="linkFinish">Sign with second wallet</button>
-        <button type="button" id="linkCancel">Dismiss request</button>
-      </div>
-    </div>
-    <div id="affiliateDashboard" hidden>
-      <label for="affiliateLink">Your referral link</label>
-      <input id="affiliateLink" readonly>
-      <div class="affiliateButtons">
-        <button type="button" id="affiliateCopy">Copy link</button>
-        <button type="button" id="affiliateShare" hidden>Share</button>
-      </div>
-      <div class="affiliateStats">
-        <span><b id="affiliateOpens"></b>Link opens</span>
-        <span><b id="affiliateConfirmed"></b>Active confirmed wallets</span>
-      </div>
-      <div id="affiliateNetworks"></div>
-      <p>Opens are estimates. Only confirmed wallets count toward attribution. Only purchases explicitly marked for referral tracking qualify. Pending amounts require verification. Payouts are disabled.</p>
-    </div>
-  </div>
-          <details>
-          <summary>How a 25 SUI official sale will be split</summary>
-          <label><input type="checkbox" id="example" checked> With a referral</label>
-          <dl id="allocation" aria-live="polite" aria-atomic="true">
-            <dt>Tree Treasury</dt><dd>20 SUI</dd>
-            <dt>Tree Fund donation reserve</dt><dd>1.25 SUI</dd>
-            <dt>Project dev fee</dt><dd id="projectFee">2.75 SUI</dd>
-            <dt>Referral commission</dt><dd id="commission">1 SUI</dd>
-          </dl>
-        </details>
-        </section>
         <div id="marketBrowse" class="market-sources" role="group" aria-label="Listing source">
           <button type="button" data-source="external" aria-pressed="true">TradePort listings</button>
           <button type="button" data-source="official" aria-pressed="false">Official collection</button>
@@ -413,6 +387,8 @@
       <div class="footer-bottom">
         <span>NFTree</span>
         <nav class="footer-links" aria-label="Footer links">
+          <a href="https://www.tree-token.xyz">TREE Home</a>
+          <a href="#tree-fund">Tree Fund</a>
           <a href="https://tree-token.xyz/play/" rel="noreferrer" target="_blank">TREE Arcade</a>
           <a href="https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items" rel="noreferrer" target="_blank">
             TradePort collection
@@ -464,8 +440,7 @@
       <button type="button" id="poolContinue">Continue without commission</button>
     </dialog>
     <script src="/assets/nftree-wallet-mint.js"></script>
-    <script type="module" src="/marketplace/referral-panel.js?v=7"></script>
-    <script type="module" src="/marketplace/example.js?v=3"></script>
+    <script type="module" src="/marketplace/referral-panel.js?v=8"></script>
     <script type="module" src="/app.js"></script>
   <script type="module" src="/holders.js"></script>
   </body>

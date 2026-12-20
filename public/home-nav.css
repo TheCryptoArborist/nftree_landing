@@ -1,0 +1,44 @@
+.site-header .site-nav {
+  display:flex; align-items:center; justify-content:center; gap:clamp(12px,2vw,26px);
+  text-transform:none; white-space:nowrap; font-size:.9rem;
+}
+#primaryNav a { display:flex; align-items:center; min-height:44px }
+#homeMore { position:relative; color:var(--gold) }
+#homeMore summary { cursor:pointer; line-height:44px; list-style:none }
+#homeMore summary::-webkit-details-marker { display:none }
+#homeMore summary::after { content:""; display:inline-block; width:6px; height:6px; margin:0 3px 3px 7px; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg) }
+#homeMore[open] summary::after { transform:rotate(225deg); margin-bottom:0 }
+.home-menu { position:absolute; right:0; top:100%; width:190px; padding:8px 16px; border:1px solid #285054; border-radius:12px; background:#07151e; box-shadow:var(--shadow); z-index:12; color:#dcfff6 }
+
+.site-header .top-wallet-strip:has(#walletDisconnectButton[hidden]) .wallet-picker-head,
+.site-header .wallet-picker-head span { display:none }
+.site-header .wallet-picker-head strong { overflow-wrap:anywhere; white-space:normal }
+.hero { min-height:0; align-items:center; grid-template-columns:1.45fr 1fr }
+.hero #hero-title { font-size:clamp(2.2rem,5vw,4.4rem); line-height:1.04; letter-spacing:-.035em; margin:0 0 16px; max-width:12ch }
+.hero .hero-text { max-width:45ch; margin:0 }
+.hero-actions,.game-links { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:20px }
+.game-links { padding-top:18px; border-top:1px solid #25434b }
+.game-links a { display:grid; place-items:center; min-height:48px; padding:8px; text-align:center; color:#63eccb; background:#0b1c23; border:1px solid #23404b; border-radius:10px; font-size:.95rem; font-weight:750 }
+.game-links a:hover { border-color:currentColor }
+#referrals,#mint,#nfts,#tree-fund { scroll-margin-top:110px }
+@media(max-width:1060px) {
+  .site-header { grid-template-columns:1fr auto; row-gap:0; padding-top:16px }
+  .site-header .site-nav { grid-area:2/1/3/-1; justify-content:space-between; flex-wrap:nowrap }
+  .site-header .header-tools { grid-area:1/2; max-width:48vw }
+  .site-header .top-wallet-strip { min-width:0; flex-wrap:wrap; justify-content:center }
+  .hero { grid-template-columns:1fr 1fr; padding:24px }
+  .hero-actions { grid-template-columns:1fr }
+  #referrals,#mint,#nfts,#tree-fund { scroll-margin-top:170px }
+}
+@media(max-width:760px) {
+  .site-header { top:0; gap:4px; padding:14px 10px 2px }
+  .site-header .brand small { display:none }
+  .site-header .brand { gap:6px }
+  .site-header .site-nav { font-size:clamp(.73rem,3.4vw,.91rem); gap:4px }
+  .site-header .top-wallet-strip .wallet-connect-button { min-height:44px; padding:6px 10px; font-size:.75rem }
+  .hero { grid-template-columns:1fr; padding:26px 18px 18px }
+  .hero .hero-media-stack { display:none }
+  .hero-actions .button { min-height:48px }
+  .game-links a { font-size:.86rem }
+  .site-footer .footer-links { flex-wrap:wrap }
+}

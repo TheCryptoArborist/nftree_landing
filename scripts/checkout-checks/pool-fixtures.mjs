@@ -46,7 +46,8 @@ export async function poolChecks({db,client,buyer,secondary,ref,sign,key,id,coun
   await assert.rejects(prepare(db,client,bytes,id()));
   if(k===secondary){
    const {captureFlow}=await import('./capture-flow.mjs');
-   await captureFlow({k,ctx,bytes,digest,poolId,recipient});
+   const second=(await purchase(wallet,id)).transaction;
+   await captureFlow({k,ctx,bytes,digest,poolId,recipient,second});
   }else{
   const review=await prepare(db,client,bytes,wallet);
   assert.equal(review.recipient,recipient);

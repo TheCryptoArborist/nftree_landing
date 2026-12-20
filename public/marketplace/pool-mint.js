@@ -1,9 +1,10 @@
-import {trackPoolSales,pendingSale,checkReceipt} from './pool-capture.js';
+import {accepting} from './pool-pilot.js';
+import {pendingSale,checkReceipt} from './pool-capture.js';
 import {readPool} from './pool-read.js';
 import {poolPrice,allocation} from './allocation.js';
 import {validCode} from './protocol.js?v=5';
 
-export function reviewMint({wallet,sign,current,price}){
+export function reviewMint({wallet,sign,current,price,pilot=false}){
  const dialog=document.getElementById('poolReview');
  if(dialog.open||!current())return Promise.resolve(false);
  const $=id=>dialog.querySelector('#'+id);
@@ -15,9 +16,12 @@ export function reviewMint({wallet,sign,current,price}){
  status.textContent='Check your permanent referrer with a free personal signature. This won’t register or change a referrer.';
  $('poolAddress').textContent='';
  let reviewed=null;
- buy.disabled=trackPoolSales;check.disabled=false;
- if(trackPoolSales){
-  $('poolNotice').textContent='Check your permanent referral before purchase. A qualifying referral earns 1 SUI from the 25 SUI price after treasury settlement.';
+ $('poolNotice').textContent='This purchase earns no referral commission. Pool payouts are not active yet.';
+ buy.textContent='Continue without commission';
+ check.textContent='Check my referrer';
+ buy.disabled=pilot;check.disabled=false;
+ if(pilot){
+  $('poolNotice').textContent='Tracking pilot · 25 SUI plus gas. A verified purchase records 1 SUI pending for your permanent referrer. Payouts are disabled. Signing the review uses your one pilot slot even if you cancel the purchase.';
   buy.textContent='Review purchase';
   check.textContent='Check my referrer';
  }
@@ -29,14 +33,14 @@ export function reviewMint({wallet,sign,current,price}){
     live=false;clearInterval(timer);
     dialog.oncancel=null;
     dialog.close();
-    resolve(go===true&&current()?(trackPoolSales?reviewed:true):false);
+    resolve(go===true&&current()?(pilot?reviewed:true):false);
    }
    const timer=setInterval(()=>{if(!current())finish()},300);
    dialog.oncancel=e=>{e.preventDefault();finish()};
    $('poolClose').onclick=()=>finish();
    link.onclick=()=>finish();
    buy.onclick=()=>finish(true);
-   const pending=trackPoolSales&&pendingSale(wallet);
+   const pending=pilot&&pendingSale(wallet);
    if(pending){
     status.textContent='Previous purchase awaiting confirmation. Do not purchase again.';
     $('poolAddress').textContent=pending;
@@ -51,6 +55,11 @@ export function reviewMint({wallet,sign,current,price}){
     dialog.showModal();
     return;
    }
+   if(pilot&&!accepting()){
+    check.disabled=true;
+    status.textContent='The pilot is closed. No new purchase was started.';
+    dialog.showModal();return;
+   }
    check.onclick=async()=>{
     if(!ready())return finish();
     check.disabled=true;buy.disabled=true;
@@ -59,12 +68,14 @@ export function reviewMint({wallet,sign,current,price}){
     try{
      const b=await readPool(wallet,'poolPreview',sign,ready);
      if(!ready())return finish();
-     if(trackPoolSales){
-      reviewed={buyer:wallet,recipient:b?.recipient??null};
-      $('poolAddress').textContent=reviewed.recipient||'';
-      status.textContent=b?'Permanent referrer confirmed. Sign the review, then approve the 25 SUI purchase.':
-        validCode(via)?'Confirm the referral in Manage referrals before continuing.':'Direct purchase. No referral commission.';
-      buy.disabled=!b&&validCode(via);
+     if(pilot){
+      reviewed=null;
+      if(!b){status.textContent='A permanent referrer is required for this pilot. Open Manage referrals.';return}
+      if(!accepting()){status.textContent='Pilot closed. Nothing was submitted.';return}
+      reviewed={buyer:wallet,recipient:b.recipient};
+      $('poolAddress').textContent=b.recipient;
+      status.textContent='Your permanent referrer is shown below. Check the address before signing.';
+      buy.disabled=false;
       return;
      }
      const example=Number(allocation(poolPrice,true).referral)/1e9;

@@ -1,4 +1,5 @@
 import {trackedPurchase} from './pool-referral.js';
+import {pilotBuyer,accepting} from '../public/marketplace/pool-pilot.js';
 import {trackPoolSales} from '../public/marketplace/pool-capture.js';
 import { canReviewOrder, preparePrimaryOrder } from './primary-order.js';
 import {reviewTransfer,buildReviewedTransfer} from './nftree-transfer.js';
@@ -541,8 +542,9 @@ async function mintWithWalletAccount({ wallet, account, salePoolStatus, review }
   await assertMintBalance(account, mintPriceMist);
 
   const transaction = buildPurchaseTransaction({ account, pool, salePoolStatus });
-  if (trackPoolSales || review) {
-    if (!trackPoolSales || !review || pool.poolId!==review.pool) throw Error('Please refresh NFTree.net and review the sale again.');
+  const pilot=trackPoolSales && await pilotBuyer(account.address);
+  if (pilot || review) {
+    if (!pilot || !accepting() || !review?.recipient || pool.poolId!==review.pool) throw Error('Please refresh NFTree.net and review the sale again.');
     if(!navigator.locks)throw Error('Use a browser that can protect against simultaneous purchases.');
     const tracked=await navigator.locks.request('nftree:pool:'+account.address,{ifAvailable:true},lock=>{
       if(!lock)throw Error('A pool purchase is already open in another tab.');

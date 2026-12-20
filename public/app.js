@@ -1,3 +1,4 @@
+import {pilotBuyer} from '/marketplace/pool-pilot.js';
 import {trackPoolSales,receiptControl,pendingSale} from '/marketplace/pool-capture.js';
 import { reviewMint } from '/marketplace/pool-mint.js';
 import { tradeportLink } from "/grove-market.js";
@@ -1723,13 +1724,18 @@ async function mintConnectedWallet() {
       formatMistAsSui(state.salePoolStatus?.mintPriceMist || MINT_PRICE_MIST)===priceLabel;
   };
   if(state.isMinting||!current())return;
-  if(trackPoolSales){
+  let pilot=false;
+  try{pilot=trackPoolSales&&await pilotBuyer(buyer)}catch{
+    elements.mintContractStatus.textContent='Pilot unavailable. No purchase was started.';return;
+  }
+  if(!current()||state.isMinting)return;
+  if(pilot){
     try{pendingSale(buyer)}catch{
       elements.mintContractStatus.textContent='Browser storage is required to recover purchase receipts. No purchase was started.';
       return;
     }
   }
-  const proceed=await reviewMint({wallet:buyer,price:priceLabel,current,
+  const proceed=await reviewMint({wallet:buyer,price:priceLabel,current,pilot,
     sign:message=>getWalletModule().signReferralClaim({walletName,accountAddress:buyer,message})});
   if(!proceed||!current()||state.isMinting)return;
   const previewMessage = mintPreviewMessage(priceLabel);
@@ -1762,8 +1768,8 @@ async function mintConnectedWallet() {
     }
 
     const walletAddress = signingState.signingAccountAddress || state.connectedAddress;
-    if (trackPoolSales && (!walletModule.trackPoolSales || proceed.buyer!==buyer))throw Error('Refresh NFTree.net before purchasing.');
-    const referralPreflight = trackPoolSales ? {} : await prepareReferralClaim({
+    if (trackPoolSales!==walletModule.trackPoolSales || (pilot && (proceed.buyer!==buyer || !proceed.recipient)))throw Error('Refresh NFTree.net before purchasing.');
+    const referralPreflight = pilot ? {} : await prepareReferralClaim({
       referralCode: state.referralCode,
       walletAddress,
       requestChallenge: referralRequest,
@@ -1781,7 +1787,7 @@ async function mintConnectedWallet() {
 
     if (!current()) throw Error('Wallet or pool changed. Review the purchase again.');
     const result = await walletModule.mintWithConnectedWallet({
-      review:trackPoolSales ? {...proceed,current,pool:pool.poolId} : null,
+      review:pilot ? {...proceed,current,pool:pool.poolId} : null,
       walletName: signingState.signingWalletName || state.connectedWallet,
       accountAddress: signingState.signingAccountAddress || state.connectedAddress,
       salePoolStatus: state.salePoolStatus,
@@ -1791,7 +1797,7 @@ async function mintConnectedWallet() {
     const explorerUrl = suiExplorerTxUrl(digest);
     let referralMessage = "";
     if (result.tracked) {
-      referralMessage=proceed.recipient?' Referral of 1 SUI pending treasury review.':' Direct purchase recorded.';
+      referralMessage=proceed.recipient?' Referral of 1 SUI pending treasury review. Payouts are disabled.':' Direct purchase recorded.';
     } else if (referralPreflight.claim) {
       try {
         const claim = {

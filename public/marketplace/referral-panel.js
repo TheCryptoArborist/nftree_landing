@@ -106,7 +106,7 @@ function mount() {
       const active = snapshot.binding?.permanent === true || expiry > Date.now();
       const split = allocation(poolPrice,active);
       estimate.textContent = 'Your 25 SUI official purchase example · Referral '+suiPrice(split.referral)+
-        ' · Project dev fee '+suiPrice(split.project)+'. Your total stays 25 SUI before gas. Sales are inactive.';
+        ' · Project dev fee '+suiPrice(split.project)+'. Your total stays 25 SUI before gas. Example only. Payouts are disabled.';
       if (active && !snapshot.binding.permanent) expiryTimer = setTimeout(render,Math.min(2147483647,expiry-Date.now()+10));
       else if (!active && snapshot.binding) snapshot = {...snapshot,binding:null};
     }

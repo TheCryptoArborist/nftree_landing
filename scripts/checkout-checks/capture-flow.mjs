@@ -1,4 +1,5 @@
 // Imported only in the disposable NFTree.net checkout fixture.
+import {pilotFingerprint} from './public/marketplace/pool-pilot.js';
 import assert from 'node:assert/strict';
 import {Transaction} from '@mysten/sui/transactions';
 import {toBase64} from '@mysten/sui/utils';
@@ -6,7 +7,7 @@ import {trackedPurchase} from './src/pool-referral.js';
 import partners from './netlify/functions/nftree-partners.mjs';
 import {pendingSale} from './public/marketplace/pool-capture.js';
 
-export async function captureFlow({k,ctx,bytes,digest,poolId,recipient}){
+export async function captureFlow({k,ctx,bytes,digest,poolId,recipient,second}){
  const buyer=k.toSuiAddress(),account={address:buyer,chains:['sui:mainnet']};
  const storage=new Map(),actions=[];
  const wallet={accounts:[account],features:{
@@ -48,6 +49,8 @@ export async function captureFlow({k,ctx,bytes,digest,poolId,recipient}){
   };
   const receipt={wallet:buyer,digest,action:'poolReceipt'};
   assert.equal((await request(receipt)).status,403);
+  globalThis.fixture.pilot={buyerHash:await pilotFingerprint(buyer),start:Date.now()-10000,
+   end:Date.now()+900000,paused:false,payments:false};
   globalThis.fixture.poolReaders={read:ctx.read,witness:ctx.witness};
   await assert.rejects(start(null),/confirm pool review/);
   assert.equal((await ctx.db.query('SELECT digest FROM nftree_pool_reviews WHERE digest=$1',[digest])).rowCount,0);
@@ -58,13 +61,23 @@ export async function captureFlow({k,ctx,bytes,digest,poolId,recipient}){
   assert.equal(submissions,1);
   assert.equal(storage.has(storageKey),false);
   assert.deepEqual(actions,['poolConsent','poolConsent','poolReceipt']);
+  globalThis.fixture.pilot.paused=true;
+  assert.equal((await request(consent)).status,409);
+  assert.equal((await request(receipt)).status,200);
+  globalThis.fixture.pilot.paused=false;
   assert.equal((await request(consent)).status,409);
   assert.equal((await request(receipt)).status,200);
   assert.equal((await request({...receipt,wallet:recipient})).status,409);
   assert.equal((await ctx.db.query('SELECT digest FROM nftree_pool_receipts WHERE digest=$1',[digest])).rowCount,1);
+  await assert.rejects(trackedPurchase({wallet,account,client,transaction:Transaction.from(second.transactionBcs),
+   review:{buyer,pool:poolId,recipient,current:()=>true}}),/confirm pool review/);
+  assert.equal((await ctx.db.query('SELECT digest FROM nftree_pool_reviews WHERE digest=$1',[second.digest])).rowCount,0);
+  assert.equal(submissions,1);
+  console.log('POOL PASS single pilot consent and paused receipt recovery');
   console.log('POOL PASS reviewed checkout, rollback, lost response and idempotent receipt');
  }finally{
   globalThis.fetch=original;
+  delete globalThis.fixture.pilot;
   delete globalThis.fixture.poolReaders;
   delete globalThis.window;delete globalThis.location;delete globalThis.localStorage;
  }

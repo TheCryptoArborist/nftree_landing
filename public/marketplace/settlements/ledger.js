@@ -46,6 +46,11 @@ function clear(){
  $('list').replaceChildren();$('pager').hidden=true;details();
 }
 let target=projectAdmin,ready=false,connecting=false;
+// A connect response or account event can precede the wallet.accounts update.
+// Never persist a wallet account across sessions or fall back after revocation.
+let selectedAccount=null,observed=null;
+const accountKey=w=>accounts(w).map(a=>a.address).sort().join(',');
+const match=w=>accounts(w).find(a=>a.address===target);
 const roleLabel=address=>(address===projectAdmin?'Admin':'Tree Fund')+' · '+short(address);
 function controls(){
  for(const [i,id] of ['chooseAdmin','chooseFund'].entries()){
@@ -57,6 +62,7 @@ function controls(){
 }
 function lock(){
  clear();stop?.();stop=null;wallet=null;
+ selectedAccount=observed=null;
  ready=connecting=false;
  $('verify').disabled=true;$('lock').hidden=true;controls();
  status('Locked. Choose an account to reconnect.');
@@ -70,14 +76,22 @@ function find(){
  controls();
  status(wallets.length?'Choose Admin or Tree Fund above. Keep your homepage account shared in your wallet.':'No compatible wallet found. Open your Sui wallet and refresh.');
 }
-const hasTarget=w=>accounts(w).some(a=>a.address===target);
-function shared(){
+function currentAccount(){
+ if(!wallet||connecting)return null;
+ return accountKey(wallet)===observed?selectedAccount:match(wallet);
+}
+function shared(list=wallet.accounts){
  clear();
- ready=hasTarget(wallet);
+ observed=accountKey(wallet);
+ const reported={accounts:list};
+ selectedAccount=match(reported);
+ ready=!!selectedAccount;
  $('verify').disabled=!ready;
  controls();
  if(ready)return status(roleLabel(target)+' connected. Choose Verify & view to sign a free personal message.');
- status('Waiting for '+roleLabel(target)+'. Open '+wallet.name+' and add this account to NFTree.net in connected apps. Keep your homepage account shared. This page checks automatically.');
+ const shown=accounts(reported).map(a=>short(a.address));
+ const info=shown.length?'Shared on Sui mainnet: '+shown.slice(0,3).join(', ')+'. ':'No Sui mainnet account shared. ';
+ status(info+'Waiting for '+roleLabel(target)+'. In '+wallet.name+', allow this account for NFTree.net alongside your homepage account, then select Retry.');
 }
 function draw(){
  const q=$('search').value.trim().toLowerCase().replace(/^#/,'');
@@ -131,19 +145,24 @@ async function connect(address){
  wallet=w;connecting=true;controls();$('lock').hidden=false;
  try{
   status('Checking '+roleLabel(target)+' in '+w.name+'. Approve account access if prompted.');
-  if(!hasTarget(w))await w.features['standard:connect'].connect({silent:false});
+  let latest;
+  stop=w.features['standard:events']?.on('change',e=>{
+   if(wallet!==w||!Array.isArray(e.accounts))return;
+   if(connecting)latest=e.accounts;
+   else shared(e.accounts);
+  });
+  const result=match(w)?null:await w.features['standard:connect'].connect({silent:false});
   if(wallet!==w||revision!==attempt)return;
   connecting=false;
-  stop=w.features['standard:events']?.on('change',e=>{if(e.accounts&&wallet===w)shared()});
-  shared();
+  shared(latest??result?.accounts??w.accounts);
  }catch{if(wallet===w&&revision===attempt){lock();status('Unable to connect. Unlock your wallet and choose '+roleLabel(target)+' again.')}}
 }
 $('chooseAdmin').onclick=()=>connect(projectAdmin);
 $('chooseFund').onclick=()=>connect(destinations[1]);
 $('verify').onclick=async()=>{
- clear();const v=revision,w=wallet,a=accounts(w).find(x=>x.address===target);
+ clear();const v=revision,w=wallet,a=currentAccount();
  if(!ready||!a||!allowed.includes(a.address))return lock();
- const current=()=>revision===v&&wallet===w&&accounts(w).some(x=>x.address===a.address);
+ const current=()=>revision===v&&wallet===w&&currentAccount()?.address===a.address;
  $('verify').disabled=true;status('Check the read-only message in your wallet.');
  try{
   const result=await readPool(a.address,'poolLedger',message=>w.features['sui:signPersonalMessage'].signPersonalMessage({
@@ -166,6 +185,10 @@ $('export').onclick=()=>{
 };
 window.addEventListener('pagehide',lock);
 setInterval(()=>{
- if(wallet&&!connecting&&hasTarget(wallet)!==ready)shared();
+ if(wallet&&!connecting&&accountKey(wallet)!==observed){
+  const next=match(wallet);
+  if(ready&&next){selectedAccount=next;observed=accountKey(wallet)}
+  else shared();
+ }
 },1000);
 clear();find();registry.on('register',find);registry.on('unregister',()=>{lock();find()});

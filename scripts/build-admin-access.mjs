@@ -61,3 +61,25 @@ if(process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='h
   assert.equal(demo.controls.verify.hidden,true);
   console.log('Admin access checks passed on the NFTree.net production builder');
 }
+
+// Only these static resources are served under the admin host's asset routes.
+const {mkdir,copyFile,writeFile} = await import('node:fs/promises');
+const root = 'public/marketplace/isolated/';
+for (const dir of ['assets','marketplace/admin']) await mkdir(root+dir,{recursive:true});
+for (const file of [
+  'assets/nftree-admin-registry.js','assets/thickquidity-token-logo.jpg',
+  'marketplace/protocol.js','marketplace/allocation.js','marketplace/market.css',
+  ...['admin.css','admin.js','session.js','model.js','pilot.js','draft-import.js'].map(f=>'marketplace/admin/'+f)
+]) await copyFile('public/'+file,root+file);
+const inventoryPage = (await readFile('public/marketplace/admin/index.html','utf8'))
+  .replace(/<a href="\/marketplace\/(settlements|payouts)\/">[^<]+<\/a>/g,'')
+  .replace(/<p id="help" hidden>.*<\/p>/,'<p id="help" hidden>Share @thickquidity ending in 45C4 with admin.nftree.net only. Keep 35D6 connected at nftree.net.</p>')
+  .replace("Share the project address with NFTree.net","Share only the project address with admin.nftree.net")
+  .replaceAll('<a href="/','<a href="https://nftree.net/')
+  .replace('https://nftree.net/" class="brand"','/" class="brand"')
+  .replace('<head>',`<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self'; base-uri 'none'; form-action 'none'">`);
+assert.doesNotMatch(inventoryPage,/marketplace\/(settlements|payouts)/);
+await writeFile(root+'marketplace/admin/index.html',inventoryPage);
+if (process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='https://nftree.net')
+  await import('./admin-inventory-checks.mjs');

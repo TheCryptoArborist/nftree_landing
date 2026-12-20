@@ -1,4 +1,4 @@
-import { admin, message } from './model.js?v=5';
+import { admin, message } from './model.js?v=6';
 
 export function accounts(wallet) {
   return Array.from(wallet?.accounts ?? []).filter(a =>
@@ -31,7 +31,7 @@ export async function signReview(wallet,time,nonce) {
   const account = accounts(wallet).find(a=>a.address === admin);
   if (!account) throw Error('Admin account unavailable');
   const {signature} = await wallet.features['sui:signPersonalMessage'].signPersonalMessage({
-    account, message:new TextEncoder().encode(message(time,nonce))
+    account, message:new TextEncoder().encode(message(time,nonce,globalThis.location?.origin))
   });
   if (!signature || !hasAdmin(wallet)) throw Error('Wallet changed');
   return signature;

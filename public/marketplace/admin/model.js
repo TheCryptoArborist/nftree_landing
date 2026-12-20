@@ -2,8 +2,8 @@ import { allocation } from '../allocation.js';
 
 export const admin = '0x485953e2eadf4aa02af950cf8e914fbd2b67523385e73c36118341459d8d45c4';
 const excluded = '0xd004b6085b247f51223ccccfa9a293496f1b0fe86ddfd3258632e7cc4df24ce0';
-export const message = (time, nonce) => [
-  'NFTree.net • Inventory review', 'https://nftree.net', 'Sui mainnet', admin,
+export const message = (time, nonce, origin = 'https://nftree.net') => [
+  'NFTree.net • Inventory review', origin, 'Sui mainnet', admin,
   'Read the project review list only. No listing, transfer or payment.',
   new Date(time).toISOString(), nonce,
 ].join('\n');

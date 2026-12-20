@@ -1,7 +1,8 @@
 import { markedIds, pilotReport, clearMarks } from './pilot.js';
-import { admin, inventory, priceMist, sui, tradePortPlan, checkSnapshot, copyBatch, draft } from './model.js?v=5';
+import { admin, inventory, priceMist, sui, tradePortPlan, checkSnapshot, copyBatch, draft } from './model.js?v=6';
 import { allocation } from '../allocation.js';
-import { providers, accounts, hasAdmin, requestAccounts, watchAccounts, signReview } from './session.js';
+import { providers, accounts, hasAdmin, requestAccounts, watchAccounts, signReview } from './session.js?v=2';
+import { mergeDrafts } from './draft-import.js';
 
 const $ = id => document.getElementById(id);
 const node = (tag,text) => Object.assign(document.createElement(tag),{textContent:text});
@@ -183,7 +184,7 @@ async function open() {
     status('Sign the read-only inventory message in your wallet.');
     const signature = await signReview(wallet,time,nonce);
     if (attempt !== epoch) return;
-    const result = await get('/.netlify/functions/nftree-inventory-review',{
+    const result = await get(location.origin === 'https://admin.nftree.net' ? '/review' : '/.netlify/functions/nftree-inventory-review',{
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({time,nonce,signature})
     });
     if (attempt !== epoch) return;
@@ -365,6 +366,37 @@ function persist(next) {
   stored = json;
   drafts = next;
 }
+async function importDrafts(file) {
+  if (!review || $('workspace').inert) return;
+  const attempt = epoch;
+  $('workspace').inert = $('adminBar').inert = true;
+  try {
+    if (file.size > 10000000) throw Error();
+    const data = JSON.parse(await file.text());
+    if (attempt !== epoch || !review) return;
+    status('Checking draft prices and custody against current inventory…');
+    const [grove,feed] = await Promise.all([get('/api/nftree-grove?tradeport=1&owner='+admin),get('/api/nftree-listings')]);
+    if (attempt !== epoch || !review) return;
+    checkSnapshot(grove,feed,Date.now());
+    const fresh = inventory(review,grove,feed);
+    const {next,added,skipped} = mergeDrafts(data,fresh,drafts);
+    if (!added) return status('No new matching drafts. Skipped '+skipped+' existing, changed or unavailable items.');
+    if (!confirm('Import '+added+' drafts and skip '+skipped+'? Existing prices stay unchanged. Imported drafts need review.'))
+      return status('Import cancelled.');
+    if (attempt !== epoch || !review || !hasAdmin(activeWallet)) return;
+    checkSnapshot(grove,feed,Date.now());
+    persist(next);
+    rows = fresh;
+    $('stamp').textContent = 'Inventory checked '+new Date(grove.fetchedAt).toLocaleString()+' · Workspace locks after 30 minutes.';
+    reset();
+    status('Imported '+added+(added === 1 ? ' draft.' : ' drafts.')+' Skipped '+skipped+'. Review prices in Drafts.');
+  } catch {
+    if (attempt === epoch) status('Refresh inventory and choose an original NFTree-drafts.json export under 10 MB. Check browser storage if this persists.');
+  } finally {
+    if (attempt === epoch) $('workspace').inert = $('adminBar').inert = false;
+  }
+}
+
 async function copyPrices(plan) {
   if (!review || !plan.additions.length || $('workspace').inert) return;
   if (!confirm('Copy '+plan.additions.length+' TradePort prices totaling '+sui(plan.total)+
@@ -521,6 +553,15 @@ function start() {
   $('lock').onclick = lock;
   $('refresh').onclick = refresh;
   $('export').onclick = download;
+  if (location.origin === 'https://admin.nftree.net') {
+    $('importDrafts').hidden = false;
+    $('importDrafts').onclick = () => $('draftFile').click();
+    $('draftFile').onchange = () => {
+      const file = $('draftFile').files[0];
+      $('draftFile').value = '';
+      if (file) importDrafts(file);
+    };
+  }
   $('pilot').onclick = checkPilot;
   $('clearPilot').onclick = () => {
     if (!review || !confirm('Return all marked TradePort drafts to Drafts? This keeps every saved price.')) return;
@@ -550,5 +591,5 @@ function start() {
   sdk.src = '/assets/nftree-admin-registry.js?v=1';
   document.head.append(sdk);
 }
-if (location.origin === 'https://nftree.net' && window.top === window) start();
+if (['https://nftree.net','https://admin.nftree.net'].includes(location.origin) && window.top === window) start();
 else document.body.textContent = 'Open this dashboard directly on NFTree.net.';

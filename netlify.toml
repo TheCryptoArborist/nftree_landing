@@ -35,6 +35,42 @@
   force = true
 
 [[redirects]]
+  from = "https://admin.nftree.net/marketplace/admin/"
+  to = "/marketplace/isolated/marketplace/admin/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "https://admin.nftree.net/marketplace/*"
+  to = "/marketplace/isolated/marketplace/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "https://admin.nftree.net/assets/*"
+  to = "/marketplace/isolated/assets/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "https://admin.nftree.net/review"
+  to = "/.netlify/functions/nftree-inventory-review"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "https://admin.nftree.net/api/nftree-grove"
+  to = "/.netlify/functions/nftree-grove"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "https://admin.nftree.net/api/nftree-listings"
+  to = "/.netlify/functions/nftree-listings"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "https://admin.nftree.net/*"
   to = "/admin-check/unavailable.html"
   status = 404

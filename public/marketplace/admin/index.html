@@ -63,7 +63,7 @@
 </div>
 <p role="status" id="status"></p>
 <div id="workspace" inert data-locked>
-<div class="tools inventory-actions"><strong id="counts"></strong><button class="ghost" id="refresh">Refresh inventory</button><button id="pilot" disabled>Check pilot batch</button><button class="ghost" id="export">Export drafts</button></div>
+<div class="tools inventory-actions"><strong id="counts"></strong><button class="ghost" id="refresh">Refresh inventory</button><button id="pilot" disabled>Check pilot batch</button><button class="ghost" id="export">Export drafts</button><button id="importDrafts" class="ghost" hidden>Import drafts</button><input id="draftFile" type="file" accept=".json" hidden></div>
 <p id="pilotHint"></p><button class="ghost" id="clearPilot" hidden>Clear pilot marks</button>
 <p id="stamp"></p>
 <section id="tradePlan" class="panel" hidden>
@@ -116,5 +116,5 @@
 <p>All listings remain on TradePort. Unsold history, release from custody and owner approval still need separate review.</p>
 <button id="saveReport">Download review JSON</button>
 </dialog>
-<script type="module" src="admin.js?v=8"></script>
+<script type="module" src="admin.js?v=9"></script>
 </body></html>

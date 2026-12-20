@@ -16,3 +16,4 @@ button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:3px solid #ffdf84;outline-offset:3px}
 #lock{background:transparent;color:#d0e6eb}
 #status{margin-bottom:0;overflow-wrap:anywhere}
+main a { color: inherit; font-weight: bold; }

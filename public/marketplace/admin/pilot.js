@@ -1,4 +1,4 @@
-import { admin, checkSnapshot, inventory } from './model.js?v=5';
+import { admin, checkSnapshot, inventory } from './model.js?v=6';
 import { allocation } from '../allocation.js';
 
 export function markedIds(drafts) {

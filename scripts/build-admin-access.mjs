@@ -65,21 +65,27 @@ if(process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='h
 // Only these static resources are served under the admin host's asset routes.
 const {mkdir,copyFile,writeFile} = await import('node:fs/promises');
 const root = 'public/marketplace/isolated/';
-for (const dir of ['assets','marketplace/admin']) await mkdir(root+dir,{recursive:true});
+for (const dir of ['assets','marketplace/admin','marketplace/payouts','marketplace/settlements']) await mkdir(root+dir,{recursive:true});
 for (const file of [
   'assets/nftree-admin-registry.js','assets/thickquidity-token-logo.jpg',
+  'marketplace/admin-report.js','marketplace/payout-proof.js','marketplace/pool-read.js',
+  'marketplace/payouts/payouts.css','marketplace/payouts/payouts.js','marketplace/payouts/shared-accounts.js',
+  'marketplace/settlements/distributions.js','marketplace/settlements/ledger.css','marketplace/settlements/ledger.js',
   'marketplace/protocol.js','marketplace/allocation.js','marketplace/market.css',
   ...['admin.css','admin.js','session.js','model.js','pilot.js','draft-import.js'].map(f=>'marketplace/admin/'+f)
 ]) await copyFile('public/'+file,root+file);
-const inventoryPage = (await readFile('public/marketplace/admin/index.html','utf8'))
-  .replace(/<a href="\/marketplace\/(settlements|payouts)\/">[^<]+<\/a>/g,'')
+for(const tool of ['admin','settlements','payouts']){
+const page = (await readFile('public/marketplace/'+tool+'/index.html','utf8'))
   .replace(/<p id="help" hidden>.*<\/p>/,'<p id="help" hidden>Share @thickquidity ending in 45C4 with admin.nftree.net only. Keep 35D6 connected at nftree.net.</p>')
   .replace("Share the project address with NFTree.net","Share only the project address with admin.nftree.net")
-  .replaceAll('<a href="/','<a href="https://nftree.net/')
+  .replace(/<a href="\/(?!marketplace\/(?:payouts|settlements)\/)/g,'<a href="https://nftree.net/')
+  .replace('Account shared with NFTree.net','Account shared with admin.nftree.net')
+  .replace('Verify your address with a personal message. No gas or payment is required. This does not activate sales.', 'Verify wallet control for this session only. No new verification dates are saved. Payments are disabled.')
   .replace('https://nftree.net/" class="brand"','/" class="brand"')
   .replace('<head>',`<head>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self'; base-uri 'none'; form-action 'none'">`);
-assert.doesNotMatch(inventoryPage,/marketplace\/(settlements|payouts)/);
-await writeFile(root+'marketplace/admin/index.html',inventoryPage);
+assert.ok(page.includes('href="../admin/"')||tool==='admin');
+await writeFile(root+'marketplace/'+tool+'/index.html',page);
+}
 if (process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='https://nftree.net')
-  await import('./admin-inventory-checks.mjs');
+  await Promise.all([import('./admin-inventory-checks.mjs'),import('./admin-report-checks.mjs')]);

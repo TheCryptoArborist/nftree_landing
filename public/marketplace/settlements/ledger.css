@@ -34,3 +34,10 @@ label select{display:block;width:100%;margin-top:5px}
 #switchWallet+.controls button{flex:1 1 auto}
 #switchWallet+.controls [aria-pressed=false]{background:#10222c;color:var(--ink);border-color:#325361}
 #switchWallet+.controls [aria-pressed=true]{border-color:var(--mint)}
+
+.distributions{margin-bottom:18px;overflow:auto}
+.distributions table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.distributions :is(th,td){text-align:right;padding:8px 3px;border-bottom:1px solid var(--line)}
+.distributions :is(th,td):first-child{text-align:left}
+.distributions td:last-child{color:var(--mint)}
+@media(max-width:540px){.distributions table{font-size:.83rem}}

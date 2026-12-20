@@ -41,6 +41,24 @@
   force = true
 
 [[redirects]]
+  from = "https://admin.nftree.net/marketplace/payouts/"
+  to = "/marketplace/isolated/marketplace/payouts/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "https://admin.nftree.net/marketplace/settlements/"
+  to = "/marketplace/isolated/marketplace/settlements/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "https://admin.nftree.net/reports"
+  to = "/.netlify/functions/nftree-admin-reports"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "https://admin.nftree.net/marketplace/*"
   to = "/marketplace/isolated/marketplace/:splat"
   status = 200

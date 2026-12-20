@@ -17,3 +17,4 @@ button:disabled{opacity:.55;cursor:default}
 #lock{background:transparent;color:#d0e6eb}
 #status{margin-bottom:0;overflow-wrap:anywhere}
 main a { color: inherit; font-weight: bold; }
+nav{display:flex;gap:12px 20px;flex-wrap:wrap;margin-bottom:28px;color:#61eecb}

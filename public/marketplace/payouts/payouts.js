@@ -4,6 +4,9 @@ import { SUI_NETWORK } from '../protocol.js';
 import { destinations } from '../allocation.js';
 import { projectAdmin, roles, payoutMessage } from '../payout-proof.js';
 
+import {adminOrigin, readReport} from '../admin-report.js';
+const isolated=location.origin===adminOrigin;
+let expiry;
 const $=id=>document.getElementById(id);
 const registry=window.NFTreeAdminRegistry;
 let wallets=[], watcher, generation=0, selected, connected, snapshot;
@@ -26,6 +29,7 @@ function show(records) {
   }));
 }
 function choose() {
+  clearTimeout(expiry);
   generation++;
   selected=snapshot?.matches.find(a=>a.address===$('account').value);
   const address=selected?.address;
@@ -41,6 +45,10 @@ function choose() {
     !selected ? 'Choose the account you want to use above.' :
     address===projectAdmin ? 'Admin access only. Choose a payout account to verify it.' :
     'Check the highlighted address, then click the sign button below.';
+  if(isolated){
+    $('status').textContent=$('status').textContent.replace('NFTree.net','admin.nftree.net');
+    if(address===projectAdmin)$('status').textContent='Admin selected. Sign to view previously recorded dates.';
+  }
   show();
 }
 function render(next) {
@@ -94,6 +102,7 @@ $('connect').onclick=async()=>{
 };
 $('account').onchange=choose;
 $('sign').onclick=async()=>{
+  if(window.top!==window || (!isolated && location.origin!=='https://nftree.net'))return;
   const before=generation;
   watcher?.refresh();
   if (before!==generation || !selected || $('sign').disabled) return;
@@ -102,6 +111,19 @@ $('sign').onclick=async()=>{
   const valid=()=>current===generation && sharedAccounts(app).key===snapshot.key;
   $('sign').disabled=true;
   try {
+    if(isolated){
+      clearTimeout(expiry);show();
+      $('status').textContent='Check the read-only message in your wallet.';
+      const data=await readReport(wallet,purpose,body=>app.features['sui:signPersonalMessage'].signPersonalMessage({
+        account,message:new TextEncoder().encode(body)}),valid);
+      if(!valid())return;
+      const view=purpose==='payoutStatus';
+      show(view?data.records:[{wallet,role_id:destinations.indexOf(wallet),verified_at:data.verifiedAt}]);
+      $('hint').textContent=view?'Recorded verification dates. Pending means no saved proof.':'Session proof only. No date was saved.';
+      $('status').textContent=view?'Recorded dates loaded.':'Wallet control verified for this session.';
+      expiry=setTimeout(()=>{if(valid())choose()},600000);
+      return;
+    }
     $('status').textContent='Preparing a single-use message…';
     const challenge=await api({action:'payoutChallenge',wallet,purpose});
     if (!valid() || challenge.wallet!==wallet || challenge.purpose!==purpose ||
@@ -123,7 +145,8 @@ $('sign').onclick=async()=>{
   } catch { if (current===generation) $('status').textContent='Could not confirm verification. Check the selected account and try again.'; }
   finally { watcher?.refresh(); if (current===generation) $('sign').disabled=false; }
 };
-if (location.origin==='https://nftree.net' && window.top===window) {
+if ((isolated || location.origin==='https://nftree.net') && window.top===window) {
+  if(isolated)setInterval(()=>watcher?.refresh(),1000);
   $('refresh').onclick=detect;
   $('provider').onchange=observe;
   window.addEventListener('focus',()=>watcher?.refresh());

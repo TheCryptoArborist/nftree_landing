@@ -4,6 +4,10 @@ import {destinations,payouts,poolPrice} from '../allocation.js';
 import {readPool} from '../pool-read.js';
 import {validWallet} from '../protocol.js?v=5';
 
+import {adminOrigin,readReport} from '../admin-report.js';
+import {report} from './distributions.js';
+const isolated=location.origin===adminOrigin;
+if(window.top!==window || (!isolated && location.origin!=='https://nftree.net'))throw Error('Open directly on NFTree.net');
 const $=id=>document.getElementById(id);
 const registry=window.NFTreeAdminRegistry;
 const allowed=[projectAdmin,destinations[1]];
@@ -38,8 +42,9 @@ function details(row){
   'The fund retains 1.25 SUI. Pending amounts are projections until settlement is verified.'));
 }
 function clear(){
+ document.querySelector('.distributions')?.remove();
  revision++;clearTimeout(timer);data=null;filtered=[];page=0;
- $('search').value='';$('filter').value='';
+ $('search').value='';$('filter').value='';if($('channel')){$('channel').value='';$('channel').disabled=true;}
  for(const id of ['pending','paid','holds','owed'])$(id).textContent='—';
  for(const id of ['search','filter','export'])$(id).disabled=true;
  $('count').textContent='Verify your account to check the private ledger.';
@@ -74,7 +79,7 @@ function find(){
  $('provider').replaceChildren(...wallets.map((w,i)=>new Option(w.name,String(i))));
  if(wallets.includes(selected))$('provider').selectedIndex=wallets.indexOf(selected);
  controls();
- status(wallets.length?'Choose Admin or Tree Fund above. Keep your homepage account shared in your wallet.':'No compatible wallet found. Open your Sui wallet and refresh.');
+ status(wallets.length?(isolated?'Choose Admin or Tree Fund. Your homepage wallet stays separate.':'Choose Admin or Tree Fund above. Keep your homepage account shared in your wallet.'):'No compatible wallet found. Open your Sui wallet and refresh.');
 }
 function currentAccount(){
  if(!wallet||connecting)return null;
@@ -91,11 +96,12 @@ function shared(list=wallet.accounts){
  if(ready)return status(roleLabel(target)+' connected. Choose Verify & view to sign a free personal message.');
  const shown=accounts(reported).map(a=>short(a.address));
  const info=shown.length?'Shared on Sui mainnet: '+shown.slice(0,3).join(', ')+'. ':'No Sui mainnet account shared. ';
+ if(isolated)return status(info+'Share '+roleLabel(target)+' with admin.nftree.net only, then retry.');
  status(info+'Waiting for '+roleLabel(target)+'. In '+wallet.name+', allow this account for NFTree.net alongside your homepage account, then select Retry.');
 }
 function draw(){
  const q=$('search').value.trim().toLowerCase().replace(/^#/,'');
- filtered=data.records.filter(r=>(!$('filter').value||r.status===$('filter').value)&&
+ filtered=data.records.filter(r=>(!$('channel')?.value||$('channel').value===(r.recipient?'referred':'direct'))&&(!$('filter').value||r.status===$('filter').value)&&
   [r.serial,r.digest,r.payment,r.buyer,r.recipient,r.pool,r.item,r.coin].some(s=>s?.toLowerCase().includes(q)));
  const pages=Math.ceil(filtered.length/10);
  $('pager').hidden=pages<=1;$('back').disabled=!page;$('next').disabled=page+1>=pages;
@@ -129,6 +135,7 @@ function render(result){
   const actual=[r.reserve,...r.payments];
   if(actual.length!==legs.length||legs.some(l=>!actual.some(a=>a.address===l.address&&a.amount===l.amount&&a.leg===l.leg)))throw Error();
  }
+ if(isolated){$('totals').after(report(result.records));$('channel').disabled=false;}
  data=result;
  const total=(state,ref=false)=>data.records.filter(r=>r.status===state&&(!ref||r.recipient)).length;
  $('pending').textContent=total('pending');$('holds').textContent=total('hold');
@@ -165,7 +172,7 @@ $('verify').onclick=async()=>{
  const current=()=>revision===v&&wallet===w&&currentAccount()?.address===a.address;
  $('verify').disabled=true;status('Check the read-only message in your wallet.');
  try{
-  const result=await readPool(a.address,'poolLedger',message=>w.features['sui:signPersonalMessage'].signPersonalMessage({
+  const result=await (isolated?readReport:readPool)(a.address,'poolLedger',message=>w.features['sui:signPersonalMessage'].signPersonalMessage({
    account:a,message:new TextEncoder().encode(message)}),current);
   if(!current())return;
   render(result);timer=setTimeout(lock,600000);
@@ -191,4 +198,9 @@ setInterval(()=>{
   else shared();
  }
 },1000);
+if(isolated){
+ const channel=document.createElement('select');channel.id='channel';channel.disabled=true;channel.setAttribute('aria-label','Purchase type');
+ channel.add(new Option('All purchases',''));channel.add(new Option('Referred · 4%','referred'));channel.add(new Option('Direct','direct'));
+ channel.oninput=$('filter').oninput;$('filter').after(channel);
+}
 clear();find();registry.on('register',find);registry.on('unregister',()=>{lock();find()});

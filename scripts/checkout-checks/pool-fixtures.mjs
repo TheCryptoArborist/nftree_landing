@@ -39,9 +39,12 @@ async function purchase(buyer,id){
 export async function poolChecks({db,client,buyer,secondary,ref,sign,key,id,count,pending}){
  await rehearse(db);
  const start=await count();
+ let previous;
  for(const k of [buyer,secondary,key()]){
   const wallet=k.toSuiAddress(),recipient=k===buyer||k===secondary?ref.toSuiAddress():null;
   const d=await purchase(wallet,id), {digest,transactionBcs:bytes}=d.transaction;
+  if(!recipient)previous={key:k,digest,next:async()=>prepare(db,client,
+    (await purchase(wallet,id)).transaction.transactionBcs,wallet)};
   const ctx={db,client,read:async()=>({data:d}),witness:async()=>({data:structuredClone(d)})};
   await assert.rejects(prepare(db,client,bytes,id()));
   if(k===secondary){
@@ -107,4 +110,5 @@ export async function poolChecks({db,client,buyer,secondary,ref,sign,key,id,coun
  await verifyHistory(db);
  assert.equal(await count(),start+2);
  console.log('Pool sale tests passed for permanent, linked and direct wallets');
+ return previous;
 }

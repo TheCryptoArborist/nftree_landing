@@ -79,7 +79,8 @@ def run(work,recovery=False):
     # Rehearse the exact release SQL in the disposable database.
     release=root/'netlify/database/migrations/20261220010000_pool_settlement_ledger.sql'
     # Copy only committed source and selected migrations to scratch space.
-    for name in ['marketplace/pool-validator-reader.mjs','marketplace/pool-record.mjs',
+    shutil.copyfile(root/'docs/referral-names/proposed.sql',work/'referral-names.sql')
+    for name in ['public/marketplace/referral-name.js','marketplace/pool-validator-reader.mjs','marketplace/pool-record.mjs',
                  'marketplace/pool-certificate.mjs','marketplace/pool-evidence.mjs','marketplace/pool-admission.mjs','public/marketplace/pool-pilot.js','marketplace/pool-recovery.mjs','marketplace/pool-recovery-job.mjs','marketplace/pool-capture.mjs','public/marketplace/pool-capture.js','marketplace/pool-dashboard.mjs','src/pool-referral.js','marketplace/pool-consent.mjs','marketplace/pool-service.mjs','marketplace/pool-sale.mjs','marketplace/pool-ledger.sql',
                  'marketplace/pool-preflight.sql','marketplace/pool-postflight.sql','marketplace/pool-rollback.sql','src/primary-order.js','marketplace/checkout.mjs','public/marketplace/protocol.js',
                  'marketplace/order-service.mjs','marketplace/settlement.mjs','public/marketplace/payout-proof.js',
@@ -89,7 +90,8 @@ def run(work,recovery=False):
                      ['20261216220000_nftree_referrals','20261217010000_referral_networks',
                       '20261217020000_primary_reviews','20261217040000_permanent_referrals','20261217050000_order_guards','20261217060000_market_readiness']]:
         (work/name).parent.mkdir(exist_ok=True,parents=True)
-        shutil.copyfile(root/name,work/name)
+        candidate=here/'candidate'/name
+        shutil.copyfile(candidate if name in ('netlify/functions/nftree-partners.mjs','public/marketplace/referral-name.js') else root/name,work/name)
     if release.exists():
         shutil.copyfile(release,work/'marketplace/pool-ledger.sql')
     for name in ['public/app.js','public/marketplace/pool-read.js','public/marketplace/pool-mint.js',
@@ -184,6 +186,7 @@ def run(work,recovery=False):
                          'POOL PASS historical original and concurrent cross-channel claim blocked',
                          'POOL PASS occupied rollback refused, immutable consent and receipts, claim parity',
                          'Pool sale tests passed for permanent, linked and direct wallets',
+                         'NAMES PASS unique claims, signed ownership, past sale unchanged and future 4 percent',
                          'NFTree.net checkout suite complete 44'):
             if evidence not in output.splitlines():
                 raise RuntimeError('Missing rehearsal result: '+evidence)
@@ -211,7 +214,7 @@ if __name__=='__main__':
         if 'NFTree read-only production checks passed and transaction rolled back' not in result.stdout.splitlines():
             raise RuntimeError('No confirmed read-only preflight result')
         print('NFTree read-only production checks passed and transaction rolled back',flush=True)
-    elif git('log','-1','--format=%s') in (marker,recovery_marker,'Rehearse pool receipt capture with live tracking disabled',
+    elif git('log','-1','--format=%s') in (marker,recovery_marker,'Rehearse creator names and future referrals in isolation','Rehearse pool receipt capture with live tracking disabled',
             'Rehearse signed pool recovery with tracking and payments disabled',
             'Publish read-only referral review and rehearse recovery with payments disabled',
             'Rehearse one-buyer tracking pilot with live capture disabled',

@@ -402,7 +402,7 @@ try {
     assert.equal(ledger.records.find(r=>r.digest===digest).status,'pending');
     assert.equal(ledger.payments,false);
   };
-  await poolChecks({db:pool,client,buyer,secondary,ref,sign,key,id,count,pending:checkPending});
+  const previous=await poolChecks({db:pool,client,buyer,secondary,ref,sign,key,id,count,pending:checkPending});
   const view=await signed(controllers[1],'poolLedger');
   assert.equal(view.data.available,true);
   assert.equal(view.data.records.length,3);
@@ -418,5 +418,45 @@ try {
   const held=await ledgerSnapshot(mismatch,controllerAdmin.toSuiAddress());
   assert.equal(held.records.filter(r=>r.status==='hold').length,2);
   console.log('POOL PASS admin pending, fund paid, mismatched credit held, ledger replay rejection');
+  // Test on the isolated PostgreSQL socket only, after the direct sale has settled.
+  await pool.query(await readFile('referral-names.sql','utf8'));
+  const {nameMessage}=await import('./public/marketplace/referral-name.js');
+  const beforeNames=await count();
+  for(const name of ['admin','NFTreeSupport','mischief-finance','MischiefFinance','a/b','ab','écho'])
+    await api({action:'checkName',name},400);
+  const proofFor=async(k,name,c)=>{
+    const wallet=k.toSuiAddress();
+    const t=await api({action:'claimName',name,wallet,code:c});
+    return {action:'verify',wallet,nonce:t.nonce,signature:await sign(k,nameMessage(t))};
+  };
+  await api({action:'claimName',wallet:buyer.toSuiAddress(),name:'MyChannel',code},403);
+  const valid=await proofFor(ref,'MyChannel',code);
+  const collision=await proofFor(alternate,'MYCHANNEL',other);
+  const extra=await proofFor(ref,'AnotherName',code);
+  await api({...valid,signature:collision.signature},401);
+  assert.equal((await api(valid)).code,code);
+  await api(valid,409);
+  await api(collision,409);
+  await api(extra,409);
+  assert.equal((await api({action:'checkName',name:'mychannel'})).available,false);
+  const resolved=await api({action:'resolveName',name:'myCHANNel'});
+  assert.equal(resolved.code,code);
+  assert.equal((await api({action:'resolve',code})).recipient,ref.toSuiAddress());
+  await assert.rejects(pool.query("UPDATE nftree_referral_names SET name='SwitchName'"));
+  const prior=previous.key.toSuiAddress();
+  const priorReceipt=async()=> (await pool.query(
+    'SELECT r.code,r.recipient,t.payment_digest FROM nftree_pool_reviews r JOIN nftree_pool_receipts t USING(digest) WHERE r.buyer=$1 AND t.digest=$2',
+    [prior,previous.digest])).rows;
+  const history=await priorReceipt();
+  assert.equal(history.length,1);
+  assert.ok(history[0].payment_digest && history[0].recipient===null && history[0].code===null);
+  await signed(previous.key,'bind',{code:resolved.code});
+  await api(await bindProof(previous.key,other),409);
+  const future=await previous.next();
+  assert.equal(future.recipient,ref.toSuiAddress());
+  assert.equal(future.plan.payments.find(p=>p.leg===2).amount,'1000000000');
+  assert.deepEqual(await priorReceipt(),history);
+  assert.equal(await count(),beforeNames);
+  console.log('NAMES PASS unique claims, signed ownership, past sale unchanged and future 4 percent');
   console.log('NFTree.net checkout suite complete',checks.length);
 } finally {await pool.end()}

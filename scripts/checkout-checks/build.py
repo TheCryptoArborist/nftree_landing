@@ -195,7 +195,15 @@ def run(work,recovery=False):
 if __name__=='__main__':
     def git(*args):
         return subprocess.check_output(['git',*args],text=True).strip()
-    if git('log','-1','--format=%s')=='Install NFTree settlement ledger with payments disabled':
+    if git('log','-1','--format=%s')=='Check NFTree pilot availability read only':
+        result=subprocess.run(['node',here/'pilot-exists.mjs'],cwd=root,stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,timeout=45)
+        value=result.stdout.strip()
+        if result.returncode or value not in ('NFTree pilot availability MATCH','NFTree pilot availability NONE',
+                                              'NFTree pilot availability INCONCLUSIVE'):
+            raise SystemExit('Pilot availability unavailable')
+        print(value,flush=True)
+    elif git('log','-1','--format=%s')=='Install NFTree settlement ledger with payments disabled':
         with tempfile.TemporaryDirectory(prefix='nftree-orders-',dir='/tmp') as tmp:
             run(Path(tmp))
         result=subprocess.run(['node',here/'production-read.mjs'],cwd=root,check=True,

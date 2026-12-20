@@ -45,26 +45,21 @@ function clear(){
  $('count').textContent='Verify your account to check the private ledger.';
  $('list').replaceChildren();$('pager').hidden=true;details();
 }
-let requested=null;
+let target=projectAdmin,ready=false,connecting=false;
 const roleLabel=address=>(address===projectAdmin?'Admin':'Tree Fund')+' · '+short(address);
-function chooser(open){
- $('chooser').hidden=!open;
- $('switchWallet').setAttribute('aria-expanded',String(open));
- $('switchWallet').disabled=open||!wallets.length;
- $('connect').disabled=open||!wallets.length;
- if(!open)return;
- const list=eligible(wallets[$('provider').selectedIndex]);
+function controls(){
  for(const [i,id] of ['chooseAdmin','chooseFund'].entries()){
-  const address=allowed[i];
-  $(id).textContent=(list.some(a=>a.address===address)?'Use ':'Request ')+roleLabel(address);
+  const address=allowed[i],selected=address===target;
+  $(id).textContent=(selected&&ready?'Connected · ':selected&&wallet&&!connecting?'Retry · ':'')+roleLabel(address);
+  $(id).setAttribute('aria-pressed',String(selected));
+  $(id).disabled=!wallets.length||(selected&&(connecting||ready));
  }
 }
 function lock(){
  clear();stop?.();stop=null;wallet=null;
- requested=null;chooser(false);
- $('connect').textContent='Connect wallet';
- $('account').replaceChildren();$('account').disabled=true;$('verify').disabled=true;
- $('lock').hidden=true;$('connect').disabled=!wallets.length;status('Locked. Reconnect to view receipts.');
+ ready=connecting=false;
+ $('verify').disabled=true;$('lock').hidden=true;controls();
+ status('Locked. Choose an account to reconnect.');
 }
 function find(){
  if(wallet)return;
@@ -72,31 +67,17 @@ function find(){
  wallets=providers(registry);
  $('provider').replaceChildren(...wallets.map((w,i)=>new Option(w.name,String(i))));
  if(wallets.includes(selected))$('provider').selectedIndex=wallets.indexOf(selected);
- chooser(false);
- status(wallets.length?'Connect independently of your homepage wallet. Verification uses a free personal message.':'No compatible wallet found. Open your Sui wallet and refresh.');
+ controls();
+ status(wallets.length?'Choose Admin or Tree Fund above. Keep your homepage account shared in your wallet.':'No compatible wallet found. Open your Sui wallet and refresh.');
 }
-const eligible=w=>accounts(w).filter(a=>allowed.includes(a.address));
+const hasTarget=w=>accounts(w).some(a=>a.address===target);
 function shared(){
  clear();
- const list=eligible(wallet);
- if(requested&&!list.some(a=>a.address===requested)){
-  chooser(true);
-  status('Still waiting for '+roleLabel(requested)+'. If no prompt opens, open '+wallet.name+
-   ' and allow this account in the connected apps settings for NFTree.net. Keep the homepage account shared. This page checks automatically.');
-  return;
- }
- const target=requested||$('account').value;
- requested=null;chooser(false);
- $('connect').disabled=false;
- $('connect').textContent=list.length?'Reconnect':'Retry connection';
- $('account').replaceChildren(...list.map(a=>new Option(roleLabel(a.address),a.address)));
- if(list.some(a=>a.address===target))$('account').value=target;
- $('account').disabled=!list.length;$('verify').disabled=!list.length;
- if(list.length)return status('Choose Verify & view to sign a free personal message. No gas is required.');
- $('account').add(new Option('No eligible account shared',''));
- const shown=accounts(wallet).map(a=>short(a.address));
- const reason=shown.length?'Shared Sui accounts include '+shown.slice(0,3).join(', ')+'.':'No Sui mainnet account shared.';
- status(reason+' Select Switch Wallet to choose Admin or Tree Fund. Your homepage login can stay open.');
+ ready=hasTarget(wallet);
+ $('verify').disabled=!ready;
+ controls();
+ if(ready)return status(roleLabel(target)+' connected. Choose Verify & view to sign a free personal message.');
+ status('Waiting for '+roleLabel(target)+'. Open '+wallet.name+' and add this account to NFTree.net in connected apps. Keep your homepage account shared. This page checks automatically.');
 }
 function draw(){
  const q=$('search').value.trim().toLowerCase().replace(/^#/,'');
@@ -142,32 +123,26 @@ function render(result){
  status('Read-only · '+new Date(result.asOf).toLocaleString()+' · Locks in 10 minutes. Verify again to refresh.');
  draw();
 }
-async function connect(target=null){
+async function connect(address){
+ target=address;
  lock();
  const w=wallets[$('provider').selectedIndex],attempt=revision;
  if(!w)return find();
- wallet=w;requested=target;
+ wallet=w;connecting=true;controls();$('lock').hidden=false;
  try{
-  $('connect').disabled=$('switchWallet').disabled=true;$('lock').hidden=false;
-  status('Checking '+w.name+'. Approve account access if prompted.');
-  if(!eligible(w).some(a=>!target||a.address===target))await w.features['standard:connect'].connect({silent:false});
+  status('Checking '+roleLabel(target)+' in '+w.name+'. Approve account access if prompted.');
+  if(!hasTarget(w))await w.features['standard:connect'].connect({silent:false});
   if(wallet!==w||revision!==attempt)return;
+  connecting=false;
   stop=w.features['standard:events']?.on('change',e=>{if(e.accounts&&wallet===w)shared()});
-  $('lock').hidden=false;shared();
- }catch{if(wallet===w&&revision===attempt){lock();status('Unable to connect. Unlock your wallet and try again.')}}
+  shared();
+ }catch{if(wallet===w&&revision===attempt){lock();status('Unable to connect. Unlock your wallet and choose '+roleLabel(target)+' again.')}}
 }
-$('connect').onclick=()=>connect();
-$('switchWallet').onclick=()=>{
- lock();chooser(true);
- status('Use a shared account or request access in your wallet. No signature is needed to switch.');
- $('chooseAdmin').focus();
-};
 $('chooseAdmin').onclick=()=>connect(projectAdmin);
 $('chooseFund').onclick=()=>connect(destinations[1]);
-$('cancelSwitch').onclick=()=>{lock();$('switchWallet').focus()};
 $('verify').onclick=async()=>{
- clear();const v=revision,w=wallet,a=accounts(w).find(x=>x.address===$('account').value);
- if(!a||!allowed.includes(a.address))return lock();
+ clear();const v=revision,w=wallet,a=accounts(w).find(x=>x.address===target);
+ if(!ready||!a||!allowed.includes(a.address))return lock();
  const current=()=>revision===v&&wallet===w&&accounts(w).some(x=>x.address===a.address);
  $('verify').disabled=true;status('Check the read-only message in your wallet.');
  try{
@@ -180,7 +155,6 @@ $('verify').onclick=async()=>{
 };
 $('lock').onclick=lock;
 $('provider').onchange=lock;
-$('account').onchange=()=>{clear();$('verify').disabled=false;status('Account changed. Verify again.')};
 for(const id of ['filter','search'])$(id).oninput=()=>{if(data){page=0;draw()}};
 $('back').onclick=()=>{page--;draw()};
 $('next').onclick=()=>{page++;draw()};
@@ -192,14 +166,6 @@ $('export').onclick=()=>{
 };
 window.addEventListener('pagehide',lock);
 setInterval(()=>{
- if(!wallet)return;
- const list=eligible(wallet);
- if(requested){
-  if(!$('chooser').hidden&&list.some(a=>a.address===requested))shared();
-  return;
- }
- if($('connect').disabled)return;
- const options=$('account').options;
- if(list.length ? list.length!==options.length||list.some((a,i)=>a.address!==options[i].value) : $('account').value)shared();
+ if(wallet&&!connecting&&hasTarget(wallet)!==ready)shared();
 },1000);
 clear();find();registry.on('register',find);registry.on('unregister',()=>{lock();find()});

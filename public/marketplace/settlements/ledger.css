@@ -29,3 +29,8 @@ label select{display:block;width:100%;margin-top:5px}
 #details summary{cursor:pointer;color:var(--mint);margin:14px 0 8px}
 @media(max-width:900px){#totals{grid-template-columns:repeat(2,1fr)}.board{grid-template-columns:1fr}header nav{display:none}#ledger .controls>*{flex:auto}#ledger #search{flex-basis:100%}}
 @media(max-width:540px){.controls>*{flex-basis:100%}#totals,.board{gap:8px}.tabs{gap:4px}.tabs a{font-size:.84rem}.sheet{padding:14px}main{padding-top:24px}}
+
+#switchWallet{display:block;color:var(--muted);font-size:14px;margin-bottom:5px}
+#switchWallet+.controls button{flex:1 1 auto}
+#switchWallet+.controls [aria-pressed=false]{background:#10222c;color:var(--ink);border-color:#325361}
+#switchWallet+.controls [aria-pressed=true]{border-color:var(--mint)}

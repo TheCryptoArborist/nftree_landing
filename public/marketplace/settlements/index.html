@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>Pool settlements · NFTree</title>
-<link rel="stylesheet" href="../market.css"><link rel="stylesheet" href="ledger.css">
+<link rel="stylesheet" href="../market.css"><link rel="stylesheet" href="ledger.css?v=4">
 </head>
 <body>
 <header><div class="wrap row"><a class="brand" href="/"><img alt="" src="/assets/thickquidity-token-logo.jpg">NFTree</a>
@@ -19,18 +19,14 @@
 <section class="sheet">
 <div class="controls">
 <label>Wallet app<select id="provider"></select></label>
-<button id="connect">Connect wallet</button>
-<button class="ghost" id="switchWallet" aria-controls="chooser" aria-expanded="false" disabled>Switch Wallet</button>
-<label>Admin or Tree Fund account<select id="account" disabled></select></label>
-<button id="verify" disabled>Verify &amp; view</button>
-</div>
-<div id="chooser" hidden>
-<p>Choose an account for Settlements. Switching clears private receipts and leaves your homepage session open.</p>
+<div role="group" aria-labelledby="switchWallet">
+<span id="switchWallet">Switch Wallet</span>
 <div class="controls">
-<button id="chooseAdmin"></button>
-<button id="chooseFund"></button>
-<button id="cancelSwitch" class="ghost">Cancel</button>
+<button id="chooseAdmin" aria-pressed="true" disabled>Admin</button>
+<button id="chooseFund" aria-pressed="false" disabled>Tree Fund</button>
 </div>
+</div>
+<button id="verify" disabled>Verify &amp; view</button>
 </div>
 <p id="status" role="status">Connect independently of your homepage wallet. Verification uses a free personal message.</p>
 </section>
@@ -56,5 +52,5 @@
 </div>
 </main>
 </div>
-<script src="/assets/nftree-admin-registry.js"></script><script type="module" src="ledger.js?v=3"></script>
+<script src="/assets/nftree-admin-registry.js"></script><script type="module" src="ledger.js?v=4"></script>
 </body></html>

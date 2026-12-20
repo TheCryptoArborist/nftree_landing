@@ -26,7 +26,7 @@
 <button id="switchWallet" hidden class="ghost">Wallet</button>
 <button hidden class="ghost" id="lock">Lock dashboard</button></div>
 </div></header>
-<div class="admin-bar" id="adminBar">
+<div class="admin-bar" id="adminBar" hidden inert>
 <div class="wrap">
 <small>Admin</small>
 <div class="tabs" role="group" aria-label="Admin inventory views">
@@ -63,7 +63,7 @@
 </section>
 </div>
 <p role="status" id="status"></p>
-<div id="workspace" inert data-locked>
+<div id="workspace" hidden inert data-locked>
 <div class="tools inventory-actions"><strong id="counts"></strong><button class="ghost" id="refresh">Refresh inventory</button><button id="pilot" disabled>Check pilot batch</button><button class="ghost" id="export">Export drafts</button><button id="importDrafts" class="ghost" hidden>Import drafts</button><input id="draftFile" type="file" accept=".json" hidden></div>
 <p id="pilotHint"></p><button class="ghost" id="clearPilot" hidden>Clear pilot marks</button>
 <p id="stamp"></p>
@@ -117,5 +117,5 @@
 <p id="custodyNote">All listings remain on TradePort. Unsold history, release from custody and owner approval still need separate review.</p>
 <button id="saveReport">Download review JSON</button>
 </dialog>
-<script type="module" src="admin.js?v=10"></script>
+<script type="module" src="admin.js?v=11"></script>
 </body></html>

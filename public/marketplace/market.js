@@ -34,13 +34,6 @@ const names = { official:'Official collection', external:'TradePort', community:
 
 function presentAccount() {
   window.dispatchEvent(new CustomEvent('nftree:account',{detail:account ?? null}));
-  document.getElementById('inventoryAdmin')?.remove();
-  if (account?.accountAddress === '0x485953e2eadf4aa02af950cf8e914fbd2b67523385e73c36118341459d8d45c4') {
-    const link = ui('a','Inventory');
-    link.id = 'inventoryAdmin';
-    link.href = '/marketplace/admin/';
-    document.querySelector('header nav').append(link);
-  }
   $('wallet').textContent = account ? short(account.accountAddress) : 'Connect wallet';
 }
 
@@ -295,12 +288,10 @@ function render() {
     (sort === 'low' ? 1 : -1)*Number(BigInt(a.price)-BigInt(b.price)));
   $('count').textContent = price && !valid ? 'Use up to 9 decimal places.' :
     filtered.length.toLocaleString()+' listing'+(filtered.length===1?'':'s');
-  $('source').textContent = view === 'community'
-    ? 'Holder listings are awaiting Kiosk integration. The creator royalty is 2.5%, with no extra marketplace fee or referral.'
-    : view === 'official' ? 'Only verified project listings qualify for referrals. Legacy pools are separate.'
+  $('source').textContent = view === 'official' ? 'Only verified project listings qualify for referrals. Legacy pools are separate.'
     : 'TradePort listings open externally and do not earn referrals.';
   $('grid').replaceChildren(...filtered.slice(0,limit).map(card));
-  if (!filtered.length && view !== 'community') {
+  if (!filtered.length) {
     const empty = availability[view] || (view === 'official' && !items.some(x=>x.source === view)
       ? 'Individually priced, project-owned NFTrees will appear here once direct listings open.' : 'No matching listings. Try clearing the filters.');
     $('grid').append(ui('p',empty,'empty'));
@@ -331,8 +322,13 @@ async function start() {
   const update = () => { limit = 16; render(); };
   for (const id of ['search','max','order','rarity']) $(id).oninput = update;
   for (const tab of document.querySelectorAll('[data-view]')) tab.onclick = () => {
-    view = tab.dataset.view;
+    const peer = tab.dataset.view === 'community';
+    $('market').hidden = peer;
+    $('peerSales').hidden = !peer;
     for (const other of document.querySelectorAll('[data-view]')) other.setAttribute('aria-pressed',String(other === tab));
+  };
+  $('listingSource').onchange = () => {
+    view = $('listingSource').value;
     if (view === 'external') loadExternal();
     update();
   };

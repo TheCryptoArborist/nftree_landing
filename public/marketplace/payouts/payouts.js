@@ -28,7 +28,11 @@ function show(records) {
     return li;
   }));
 }
+function adminTools(visible) {
+  $('inventoryLink').hidden=$('settlementsLink').hidden=!visible;
+}
 function choose() {
+  adminTools(false);
   clearTimeout(expiry);
   generation++;
   selected=snapshot?.matches.find(a=>a.address===$('account').value);
@@ -88,6 +92,7 @@ async function api(fields) {
 }
 $('connect').onclick=async()=>{
   if (!connected) return;
+  adminTools(false);
   const current=++generation;
   $('connect').disabled=$('sign').disabled=$('account').disabled=true;
   $('status').textContent='Allow the payout account in '+connected.name+'.';
@@ -107,6 +112,7 @@ $('sign').onclick=async()=>{
   watcher?.refresh();
   if (before!==generation || !selected || $('sign').disabled) return;
   const current=generation, account=selected, app=connected, wallet=account.address;
+  adminTools(false);
   const purpose=wallet===projectAdmin?'payoutStatus':'payoutProof';
   const valid=()=>current===generation && sharedAccounts(app).key===snapshot.key;
   $('sign').disabled=true;
@@ -121,6 +127,7 @@ $('sign').onclick=async()=>{
       show(view?data.records:[{wallet,role_id:destinations.indexOf(wallet),verified_at:data.verifiedAt}]);
       $('hint').textContent=view?'Recorded verification dates. Pending means no saved proof.':'Session proof only. No date was saved.';
       $('status').textContent=view?'Recorded dates loaded.':'Wallet control verified for this session.';
+      adminTools(view);
       expiry=setTimeout(()=>{if(valid())choose()},600000);
       return;
     }
@@ -136,6 +143,9 @@ $('sign').onclick=async()=>{
     if (!valid() || data.payments!==false) throw Error();
     if (purpose==='payoutStatus') {
       show(data.records);
+      adminTools(true);
+      clearTimeout(expiry);
+      expiry=setTimeout(()=>{if(valid())choose()},600000);
       $('hint').textContent=data.records.length+' of 4 wallets have signed. Dates show the latest recorded proof.';
     } else if (data.wallet===wallet && data.verifiedAt) {
       show([{wallet,role_id:destinations.indexOf(wallet),verified_at:data.verifiedAt}]);

@@ -25,6 +25,7 @@ function start(){
     status(wallets.length?'Select your wallet and connect 45C4.':'Unlock Slush or enable its extension and refresh.');
   }
   function lock(message){
+    el('adminTools').hidden=true;
     epoch++;
     clearTimeout(timer);
     active=account=null;
@@ -81,7 +82,8 @@ function start(){
       clearTimeout(timer);
       timer=setTimeout(()=>lock('Verification expired. Connect again.'),600000);
       el('verify').hidden=true;
-      status('Admin 45C4 verified. Check that your original homepage tab still shows 35D6. This check grants no access to private records.');
+      el('adminTools').hidden=false;
+      status('Admin 45C4 verified. Choose a tool above. Each tool verifies its own access.');
     }catch{if(ticket===epoch)lock('Message cancelled, expired or unverifiable. Connect again.')}
   };
   registry.on('register',discover);

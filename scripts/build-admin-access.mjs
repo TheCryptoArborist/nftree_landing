@@ -46,18 +46,22 @@ if(process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='h
   assert.equal(c.verify.hidden,false);
   app.share([user]);
   assert.equal(c.verify.hidden,true);
+  assert.equal(c.adminTools.hidden,true);
   app.share([admin]);
   await c.connect.onclick();
   await c.verify.onclick();
   assert.equal(app.signs(),1);
   assert.match(c.status.textContent,/unverifiable/);
+  assert.equal(c.adminTools.hidden,true);
   // Test a valid proof with a disposable key only in memory. Never write this variant.
   assert.ok(source.includes(projectAdmin));
   const demo=run(origin,source.replaceAll(projectAdmin,other));
   await demo.controls.connect.onclick();
   await demo.controls.verify.onclick();
   assert.match(demo.controls.status.textContent,/verified/);
+  assert.equal(demo.controls.adminTools.hidden,false);
   demo.controls.lock.onclick();
+  assert.equal(demo.controls.adminTools.hidden,true);
   assert.equal(demo.controls.verify.hidden,true);
   console.log('Admin access checks passed on the NFTree.net production builder');
 }

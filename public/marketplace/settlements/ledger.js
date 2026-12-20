@@ -43,6 +43,7 @@ function details(row){
   'The fund retains 1.25 SUI. Pending amounts are projections until settlement is verified.'));
 }
 function clear(){
+ $('adminTools').hidden=true;
  $('manualReview')?.remove();
  document.querySelector('.distributions')?.remove();
  revision++;clearTimeout(timer);data=null;filtered=[];page=0;
@@ -180,7 +181,9 @@ $('verify').onclick=async()=>{
   const result=await (isolated?readReport:readPool)(a.address,'poolLedger',message=>w.features['sui:signPersonalMessage'].signPersonalMessage({
    account:a,message:new TextEncoder().encode(message)}),current);
   if(!current())return;
-  render(result);timer=setTimeout(lock,600000);
+  render(result);
+  $('adminTools').hidden=a.address!==projectAdmin;
+  timer=setTimeout(lock,600000);
  }catch{if(v===revision){clear();$('verify').disabled=false;status('Unable to verify receipts. Recheck the account and try again.')}}
  finally{if(current())$('verify').disabled=false}
 };

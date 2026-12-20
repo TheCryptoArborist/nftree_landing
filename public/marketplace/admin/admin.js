@@ -45,7 +45,7 @@ function lock() {
   $('pilotHint').textContent = '';
   $('workspace').inert = true;
   $('workspace').toggleAttribute('data-locked',true);
-  $('workspace').hidden = $('adminBar').inert = false;
+  $('workspace').hidden = $('adminBar').hidden = $('adminBar').inert = true;
   $('tradePlan').hidden = $('jump').hidden = true;
   $('page').onchange = null;
   $('page').checked = $('page').indeterminate = false;
@@ -241,7 +241,7 @@ async function refresh() {
     catch { lock(); status('Browser drafts could not be read. Nothing was overwritten. Check site storage.'); return; }
     $('stamp').textContent = stamp(grove,feed);
     $('workspace').removeAttribute('data-locked');
-    $('adminBar').inert = $('workspace').inert = $('workspace').hidden = false;
+    $('adminBar').hidden = $('adminBar').inert = $('workspace').inert = $('workspace').hidden = false;
     $('switchWallet').textContent = 'Switch wallet';
     status(requested && !feed?'TradePort unavailable. Showing Sui inventory. External drafts are preserved.':'');
     reset();
@@ -552,14 +552,10 @@ function start() {
   $('required').textContent = 'Required Sui address · '+admin;
   $('account').title = 'Project admin · '+admin;
   for (const tab of tabs) tab.onclick = () => {
+    if (!review || $('adminBar').inert) return;
     $('source').value = externalMode && tab.dataset.view ? 'TradePort' : tab.dataset.source;
     $('view').value = tab.dataset.view;
     $('search').value = '';
-    if (!review) {
-      for (const other of tabs) other.setAttribute('aria-pressed',String(other===tab));
-      $('heading').textContent = tab.firstChild.textContent;
-      return;
-    }
     sourceChanged();
   };
   $('switchWallet').onclick = () => {

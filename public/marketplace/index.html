@@ -5,16 +5,26 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="same-origin">
   <title>Marketplace · NFTree</title>
-  <link rel="stylesheet" href="/marketplace/market.css?v=5">
+  <link rel="stylesheet" href="/marketplace/market.css?v=6">
 <link rel="stylesheet" href="/marketplace/referral-panel.css?v=8">
 </head>
 <body>
 <header><div class="wrap row">
   <a href="/" class="brand"><img src="/assets/thickquidity-token-logo.jpg" alt="">NFTree</a>
-  <nav><a href="/grove">My NFTrees</a><a href="/holders">Top holders</a><a href="#referrals">Referrals</a></nav>
+  <nav class="shopping" aria-label="Marketplace">
+    <a href="/#mint">Sales Pool</a>
+    <button data-view="official" aria-pressed="true" aria-controls="market">Market</button>
+    <button data-view="community" aria-pressed="false" aria-controls="peerSales">Peer-to-Peer Sales</button>
+  </nav>
   <button id="wallet">Connect wallet</button>
 </div></header>
 <main class="wrap">
+  <div id="notice" role="status"></div>
+  <section id="peerSales" class="panel" hidden>
+    <h1>Peer-to-Peer Sales<span>.</span></h1>
+    <p>Coming soon. Holders will be able to list NFTrees here. Sales will include a 2.5% creator royalty with no additional marketplace fee or referral commission.</p>
+  </section>
+  <div id="market">
   <section class="hero">
     <div><small>Original collection &nbsp; / &nbsp; Sui mainnet</small>
       <h1>Marketplace<span>.</span></h1>
@@ -24,16 +34,16 @@
     <article class="mint">
       <small>Original sales pools</small><h2>Surprise artwork</h2>
       <p id="stock">Checking availability…</p>
-      <a class="action" href="/#mint">View legacy mint ↗</a>
+      <a class="action" href="/#mint">Open Sales Pool →</a>
       <p>No 4% referral on legacy checkout.</p>
     </article>
   </section>
-  <div id="notice" role="status"></div>
-  <div class="tabs" aria-label="Listing source" role="group">
-    <button data-view="official" aria-pressed="true">Official collection</button>
-    <button data-view="community" aria-pressed="false">Community</button>
-    <button data-view="external" aria-pressed="false">TradePort ↗</button>
-  </div>
+  <label class="listingSource">Listing source
+    <select id="listingSource">
+      <option value="official">Official NFTrees</option>
+      <option value="external">TradePort (external)</option>
+    </select>
+  </label>
   <section class="filters" aria-label="Filter listings">
     <input type="search" id="search" placeholder="Search name or #serial" aria-label="Search name or serial">
     <select id="rarity" aria-label="Rarity"><option value="">All rarities</option></select>
@@ -43,6 +53,7 @@
   <div class="row results"><p id="count" aria-live="polite">Loading listings…</p><button class="ghost" id="clear">Reset filters</button></div>
   <p id="source"></p>
   <div id="grid"></div><button id="more" class="ghost" hidden>Show more</button>
+  </div>
   <section id="referrals" class="panel">
     <h2 class="commissionTitle"><strong>4%</strong> referral commission</h2>
     <p class="commissionExample">25 SUI purchase <span>=</span> <strong>1 SUI commission</strong></p>
@@ -104,5 +115,5 @@
   <dl id="summary"></dl><p id="terms"></p><div id="actions"></div><p id="result" role="status"></p>
 </dialog>
 <script type="module" src="/marketplace/referral-panel.js?v=8"></script>
-<script type="module" src="/marketplace/market.js?v=8"></script>
+<script type="module" src="/marketplace/market.js?v=10"></script>
 </body></html>

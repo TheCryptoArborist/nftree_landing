@@ -197,13 +197,13 @@ const checks = {
     assert.throws(()=>checkSnapshot(snapshot,snapshot,180001));
   },
   'Home and all primary links present':()=>assert.deepEqual(links(html),['/',...links(home)]),
-  'Six admin views available before verification':()=>{
-    assert.match(html,/id="adminBar">/);
+  'Admin views start hidden and inert':()=>{
+    assert.match(html,/id="adminBar" hidden inert>/);
     assert.deepEqual([...html.matchAll(/data-view="([^"]*)" data-source="([^"]*)"/g)].map(m=>m[1]||m[2]),
-      ['','TradePort','Unpriced','Draft','For review','Locked']);
+      ['','Wallet','TradePort','Unpriced','Draft','For review','Locked']);
   },
-  'Workspace visible and locked on first load':()=>{
-    assert.ok(html.includes('<div id="workspace" inert data-locked>'));
+  'Workspace hidden and locked on first load':()=>{
+    assert.ok(html.includes('<div id="workspace" hidden inert data-locked>'));
     assert.ok(html.includes('<div id="items"></div>'));
     assert.ok(html.includes('<strong id="counts"></strong>'));
     assert.ok(html.includes('<section id="tradePlan" class="panel" hidden>'));

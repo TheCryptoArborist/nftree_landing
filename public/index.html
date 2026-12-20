@@ -236,9 +236,6 @@
                 <path d="M16 3v5h-5" />
               </svg>
             </button>
-            <a class="button button-secondary" id="tradeportCollection" href="https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items" rel="noreferrer" target="_blank">
-              TradePort
-            </a>
           </div>
         </div>
 
@@ -267,10 +264,10 @@
           <aside class="acquisition-card listing-path-card" aria-label="NFTree listing path">
             <span>Marketplace</span>
             <h3>Choose your NFTree</h3>
-            <p id="listingAvailability">Checking current TradePort listings…</p>
+            <p id="listingAvailability">Checking official inventory…</p>
             <div class="stats-grid compact listing-market-stats" aria-label="NFTree listing stats">
               <div class="stat-card">
-                <span>Listed</span>
+                <span>Official listings</span>
                 <strong id="listedCount">Loading</strong>
               </div>
               <div class="stat-card">
@@ -287,13 +284,17 @@
         </details>
 
         <div id="marketBrowse" class="market-sources" role="group" aria-label="Listing source">
-          <button type="button" data-source="external" aria-pressed="true">TradePort listings</button>
-          <button type="button" data-source="official" aria-pressed="false">Official collection</button>
+          <button type="button" data-source="official" aria-pressed="true">Official collection</button>
           <button type="button" data-source="community" aria-pressed="false">Community</button>
+          <button type="button" data-source="external" aria-pressed="false">TradePort listings</button>
           <a href="/marketplace/">Full marketplace ↗</a>
         </div>
-        <p id="marketMessage" role="status" hidden></p>
-        <div id="marketResults">
+        <p id="marketMessage" role="status">Checking official inventory…</p>
+        <div id="marketResults" hidden>
+            <a class="button button-secondary" id="tradeportCollection" href="https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items" rel="noreferrer" target="_blank">
+              TradePort
+            </a>
+
         <div class="shop-toolbar" aria-label="NFTree shop filters">
           <label class="search-box" for="listingSearch">
             <svg viewBox="0 0 20 20" aria-hidden="true">

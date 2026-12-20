@@ -216,6 +216,7 @@ if __name__=='__main__':
         print('NFTree read-only production checks passed and transaction rolled back',flush=True)
     elif git('log','-1','--format=%s') in (marker,recovery_marker,
             'Simplify NFTree homepage and referral panels',
+            'Load official NFTree inventory independently of TradePort',
             'Release NFTree creator names with payments disabled','Rehearse creator names and future referrals in isolation','Rehearse pool receipt capture with live tracking disabled',
             'Rehearse signed pool recovery with tracking and payments disabled',
             'Publish read-only referral review and rehearse recovery with payments disabled',

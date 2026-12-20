@@ -1,3 +1,4 @@
+import { walletRows, walletMarks, walletReport } from './wallet-pilot.js';
 import { markedIds, pilotReport, clearMarks } from './pilot.js';
 import { admin, inventory, priceMist, sui, tradePortPlan, checkSnapshot, copyBatch, draft } from './model.js?v=6';
 import { allocation } from '../allocation.js';
@@ -35,6 +36,7 @@ function readDrafts() {
 
 function lock() {
   epoch++;
+  externalMode = false;
   if ($('report').open) $('report').close();
   clearReport();
   $('clearPilot').hidden = true;
@@ -201,22 +203,47 @@ async function open() {
   }
 }
 
+let externalMode = false;
+const walletScan = () => get('/api/nftree-grove?owner='+admin);
+async function snapshot(external) {
+  if (!external) {
+    const grove = await walletScan();
+    return {grove, fresh:walletRows(review,grove,Date.now())};
+  }
+  const [grove,feed] = await Promise.all([get('/api/nftree-grove?tradeport=1&owner='+admin),get('/api/nftree-listings')]);
+  checkSnapshot(grove,feed,Date.now());
+  return {grove,feed,fresh:inventory(review,grove,feed).filter(x=>x.source==='TradePort')};
+}
+const stamp = (grove,feed) => 'Sui scan '+new Date(grove.fetchedAt).toLocaleString()+
+  (feed?' · TradePort '+new Date(feed.fetchedAt).toLocaleString():' · Direct wallet drafts only. Kiosks are locked.')+
+  ' · Workspace locks after 30 minutes.';
+
 async function refresh() {
   const attempt = epoch;
   selected.clear();
-  $('adminBar').inert = $('workspace').hidden = true;
-  status('Reading the project wallet, kiosks and TradePort…');
+  $('adminBar').inert = $('workspace').inert = true;
+  const requested = $('source').value==='TradePort';
+  status(requested?'Checking optional TradePort inventory…':'Reading direct Sui inventory…');
   try {
-    const [grove,feed] = await Promise.all([get('/api/nftree-grove?tradeport=1&owner='+admin),get('/api/nftree-listings')]);
+    let data;
+    try { data = await snapshot(requested); }
+    catch (error) {
+      if (!requested || attempt!==epoch) throw error;
+      $('source').value = $('view').value = '';
+      data = await snapshot(false);
+    }
     if (attempt !== epoch) return;
-    rows = inventory(review,grove,feed);
+    if (!hasAdmin(activeWallet)) throw Error();
+    const {grove,feed,fresh} = data;
+    externalMode = !!feed;
+    rows = fresh;
     try { readDrafts(); }
     catch { lock(); status('Browser drafts could not be read. Nothing was overwritten. Check site storage.'); return; }
-    $('stamp').textContent = 'Wallet scan '+new Date(grove.fetchedAt).toLocaleString()+' · TradePort '+new Date(feed.fetchedAt).toLocaleString()+' · Workspace locks after 30 minutes.';
+    $('stamp').textContent = stamp(grove,feed);
     $('workspace').removeAttribute('data-locked');
     $('adminBar').inert = $('workspace').inert = $('workspace').hidden = false;
     $('switchWallet').textContent = 'Switch wallet';
-    status('');
+    status(requested && !feed?'TradePort unavailable. Showing Sui inventory. External drafts are preserved.':'');
     reset();
   } catch {
     if (attempt !== epoch) return;
@@ -228,13 +255,13 @@ async function refresh() {
 const tabs = [...document.querySelectorAll('#adminBar [data-view]')];
 function syncTabs() {
   const source = $('source').value, view = $('view').value;
-  const currentTab = tabs.find(t=>t.dataset.view===view && t.dataset.source===source);
+  const currentTab = tabs.find(t=>t.dataset.view===view && (t.dataset.source===source || (view && externalMode)));
   for (const tab of tabs) {
     tab.setAttribute('aria-pressed',String(tab === currentTab));
     const {view,source} = tab.dataset;
     const total = rows.filter(x=>(!source || x.source===source) && (!view || state(x)===view)).length;
     tab.querySelector('span')?.remove();
-    tab.append(node('span',String(total)));
+    if (view || (source==='TradePort')===externalMode) tab.append(node('span',String(total)));
   }
   $('heading').textContent = currentTab?.firstChild.textContent || [source,view].filter(Boolean).join(' · ');
 }
@@ -266,13 +293,12 @@ function draw() {
   $('counts').textContent = rows.length+' NFTrees · '+active.length+' drafts · '+active.filter(x=>state(x)==='For review').length+' for review'
     +(missing?' · '+missing+' unavailable drafts withheld':'');
   $('export').disabled = !active.length;
-  const marked = markedIds(drafts).length;
-  $('clearPilot').hidden = !marked || $('view').value !== 'For review';
-  $('pilot').disabled = !marked;
-  $('pilot').textContent = marked ? 'Check pilot batch ('+marked+')' : 'Check pilot batch';
-  $('pilotHint').textContent = marked
-    ? 'Includes all TradePort drafts marked for review across pages and filters. Only saved prices are checked.'
-    : 'For a pilot, select one to three saved TradePort drafts and choose Mark for review.';
+  const marked = (externalMode?markedIds:walletMarks)(drafts).length;
+  $('clearPilot').hidden = !marked;
+  $('pilot').disabled = !marked || (!externalMode && marked>3);
+  $('pilot').textContent = 'Check '+(externalMode?'TradePort':'wallet')+' pilot ('+marked+')';
+  $('pilotHint').textContent = externalMode?'Only marked TradePort drafts are checked.':
+    'Mark one to three direct wallet drafts for review. The pilot rechecks ownership and prices without publishing.';
   $('position').textContent = (page+1)+' / '+pages;
   $('matches').textContent = results.length+' results';
   $('prev').disabled = !page;
@@ -375,19 +401,18 @@ async function importDrafts(file) {
     const data = JSON.parse(await file.text());
     if (attempt !== epoch || !review) return;
     status('Checking draft prices and custody against current inventory…');
-    const [grove,feed] = await Promise.all([get('/api/nftree-grove?tradeport=1&owner='+admin),get('/api/nftree-listings')]);
+    const {grove,feed,fresh} = await snapshot(externalMode);
     if (attempt !== epoch || !review) return;
-    checkSnapshot(grove,feed,Date.now());
-    const fresh = inventory(review,grove,feed);
     const {next,added,skipped} = mergeDrafts(data,fresh,drafts);
     if (!added) return status('No new matching drafts. Skipped '+skipped+' existing, changed or unavailable items.');
     if (!confirm('Import '+added+' drafts and skip '+skipped+'? Existing prices stay unchanged. Imported drafts need review.'))
       return status('Import cancelled.');
     if (attempt !== epoch || !review || !hasAdmin(activeWallet)) return;
-    checkSnapshot(grove,feed,Date.now());
+    if (feed) checkSnapshot(grove,feed,Date.now());
+    else walletRows(review,grove,Date.now());
     persist(next);
     rows = fresh;
-    $('stamp').textContent = 'Inventory checked '+new Date(grove.fetchedAt).toLocaleString()+' · Workspace locks after 30 minutes.';
+    $('stamp').textContent = stamp(grove,feed);
     reset();
     status('Imported '+added+(added === 1 ? ' draft.' : ' drafts.')+' Skipped '+skipped+'. Review prices in Drafts.');
   } catch {
@@ -479,10 +504,14 @@ function reportTable(title,columns,lines) {
 function showReport(report) {
   clearReport();
   const {items,totals} = report;
-  $('reportTime').textContent = items.length+' listings checked · '+new Date(report.checkedAt).toLocaleString();
-  reportTable('Asking prices in SUI',['NFTree','Custody','TradePort','Proposed'],[
-    ...items.map(x=>['#'+x.number,x.custody,sui(x.tradePort),sui(x.proposed)]),
-    ['Total','',sui(totals.tradePort),sui(totals.proposed)]
+  const direct = report.source==='Wallet';
+  $('pilotSource').textContent = (direct?'Direct Sui wallet':'TradePort')+' · Planning only';
+  $('custodyNote').textContent = direct?'No listings created. Unsold history and owner approval still require review.':
+    'All listings remain on TradePort. Unsold history, release from custody and owner approval still need separate review.';
+  $('reportTime').textContent = items.length+' checked · '+new Date(report.checkedAt).toLocaleString();
+  const prices = (name,custody,x) => direct?[name,custody,sui(x.proposed)]:[name,custody,sui(x.tradePort),sui(x.proposed)];
+  reportTable('Asking prices in SUI',direct?['NFTree','Custody','Proposed']:['NFTree','Custody','TradePort','Proposed'],[
+    ...items.map(x=>prices('#'+x.number,x.custody,x)),prices('Total','',totals)
   ]);
   reportTable('Projected distribution in SUI',['Recipient','With referral','Direct'],
     [['Tree Treasury','treasury'],['Tree Fund donation','donation'],['Referral','referral'],['Project dev fee','project']]
@@ -498,15 +527,16 @@ function showReport(report) {
   $('report').showModal();
 }
 async function checkPilot() {
-  if (!review || $('workspace').inert || !markedIds(drafts).length) return;
+  if (!review || $('workspace').inert || !(externalMode?markedIds:walletMarks)(drafts).length) return;
   const attempt = epoch;
   $('workspace').inert = $('adminBar').inert = true;
-  status('Checking marked drafts against the latest wallet and TradePort records…');
+  status('Checking current custody and saved prices…');
   try {
-    const [grove,feed] = await Promise.all([get('/api/nftree-grove?tradeport=1&owner='+admin),get('/api/nftree-listings')]);
+    const {grove,feed} = await snapshot(externalMode);
     if (attempt !== epoch || !review) return;
-    if (localStorage.getItem(storageKey)!==stored) throw Error('Drafts changed in another tab.');
-    const report = pilotReport(review,grove,feed,drafts,Date.now());
+    if (!hasAdmin(activeWallet) || localStorage.getItem(storageKey)!==stored) throw Error();
+    const report = feed ? pilotReport(review,grove,feed,drafts,Date.now()) :
+      walletReport(review,grove,drafts,Date.now());
     status('');
     showReport(report);
   } catch (err) {
@@ -522,7 +552,7 @@ function start() {
   $('required').textContent = 'Required Sui address · '+admin;
   $('account').title = 'Project admin · '+admin;
   for (const tab of tabs) tab.onclick = () => {
-    $('source').value = tab.dataset.source;
+    $('source').value = externalMode && tab.dataset.view ? 'TradePort' : tab.dataset.source;
     $('view').value = tab.dataset.view;
     $('search').value = '';
     if (!review) {
@@ -530,7 +560,7 @@ function start() {
       $('heading').textContent = tab.firstChild.textContent;
       return;
     }
-    reset();
+    sourceChanged();
   };
   $('switchWallet').onclick = () => {
     if (review) {
@@ -564,14 +594,23 @@ function start() {
   }
   $('pilot').onclick = checkPilot;
   $('clearPilot').onclick = () => {
-    if (!review || !confirm('Return all marked TradePort drafts to Drafts? This keeps every saved price.')) return;
-    try { persist(clearMarks(drafts)); }
+    if (!review || !confirm('Clear review marks for '+(externalMode?'TradePort':'wallet')+' drafts? Prices stay saved.')) return;
+    try {
+      const next = {...drafts};
+      for (const id of walletMarks(drafts)) next[id] = {...drafts[id],review:false};
+      persist(externalMode?clearMarks(drafts):next);
+    }
     catch { status('Refresh inventory before changing marks.'); return; }
     reset();
     status('Pilot marks cleared. Draft prices preserved.');
   };
   $('report').onclose = clearReport;
-  for (const id of ['search','source','view']) $(id).oninput = reset;
+  function sourceChanged() {
+    if (review && ($('source').value==='TradePort')!==externalMode) return refresh();
+    reset();
+  }
+  $('source').oninput = sourceChanged;
+  for (const id of ['search','view']) $(id).oninput = reset;
   $('prev').onclick = () => { page--; selected.clear(); update(); };
   $('next').onclick = () => { page++; selected.clear(); update(); };
   $('price').oninput = $('ref').onchange = preview;

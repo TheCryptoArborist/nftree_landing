@@ -31,6 +31,7 @@
 <small>Admin</small>
 <div class="tabs" role="group" aria-label="Admin inventory views">
 <button aria-pressed="true" data-view="" data-source="">Inventory</button>
+<button data-view="" data-source="Wallet">Direct wallet</button>
 <button data-view="" data-source="TradePort">TradePort listings</button>
 <button data-view="Unpriced" data-source="">Unpriced</button>
 <button data-view="Draft" data-source="">Drafts</button>
@@ -108,13 +109,13 @@
 </main>
 <dialog id="report" aria-labelledby="reportHeading">
 <form method="dialog"><button class="close" aria-label="Close report">×</button></form>
-<small>TradePort · Planning only</small>
+<small id="pilotSource">Planning only</small>
 <h2 id="reportHeading">Pilot batch</h2>
 <p id="reportTime"></p>
 <div id="reportTables"></div>
 <p>Amounts in SUI before gas. Project dev fee combines both developers. Each column assumes every item sells under the same referral scenario.</p>
-<p>All listings remain on TradePort. Unsold history, release from custody and owner approval still need separate review.</p>
+<p id="custodyNote">All listings remain on TradePort. Unsold history, release from custody and owner approval still need separate review.</p>
 <button id="saveReport">Download review JSON</button>
 </dialog>
-<script type="module" src="admin.js?v=9"></script>
+<script type="module" src="admin.js?v=10"></script>
 </body></html>

@@ -1,7 +1,7 @@
 import {pilotBuyer} from '/marketplace/pool-pilot.js';
 import {trackPoolSales,receiptControl,pendingSale} from '/marketplace/pool-capture.js';
 import { reviewMint } from '/marketplace/pool-mint.js';
-import { tradeportLink } from "/grove-market.js";
+import { tradeportLink, suiPrice } from "/grove-market.js";
 import { setGroveWallet } from "/grove.js";
 import { ALLOWED_REFERRAL_CODE, readStoredReferral } from "/referral-storage.js";
 import { clearPreparedReferralClaim, prepareReferralClaim } from "/referral-preflight.js";
@@ -683,12 +683,6 @@ function renderListings(expand = false) {
 function applyListings(payload) {
   const listings = Array.isArray(payload?.listings) ? payload.listings : [];
   state.listings = listings.length ? listings : fallbackListings;
-  const availability = document.getElementById("listingAvailability");
-  if (availability) availability.textContent = listings.length
-    ? "Choose your artwork here. Current listings open on TradePort."
-    : "Live listings unavailable. Check TradePort for current prices.";
-  elements.listedCount.textContent = listings.length ? String(payload.count ?? listings.length) : "—";
-  elements.floorPrice.textContent = listings.length ? payload.floorPrice || "—" : "—";
   elements.tradeportCollection.href = payload?.collectionUrl || COLLECTION_URL;
 
   if (listings.length) {
@@ -780,17 +774,49 @@ document.querySelector("#marketClear").addEventListener("click", () => {
   document.querySelector('[data-rarity="all"]').click();
 });
 const sources = document.querySelectorAll("#marketBrowse button");
+let officialStatus = "Checking official inventory…";
+const sourceSelected = () => document.querySelector('#marketBrowse [aria-pressed="true"]').dataset.source;
+function showSource() {
+  const source = sourceSelected();
+  const message = document.querySelector("#marketMessage");
+  document.querySelector("#marketResults").hidden = source !== "external";
+  message.hidden = source === "external";
+  message.textContent = source === "official" ? officialStatus :
+    "Community trading is coming soon. The creator royalty is 2.5%, with no additional marketplace fee.";
+  elements.refreshListings.hidden = source === "community";
+}
+let catalogRequest = 0;
+async function loadOfficial() {
+  const request = ++catalogRequest;
+  try {
+    const {catalogRows} = await import('/marketplace/checkout.js?v=2');
+    const response = await fetch('/.netlify/functions/nftree-partners', {
+      method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',redirect:'error',
+      body:JSON.stringify({action:'official',network:'sui:mainnet'}),signal:AbortSignal.timeout(16000)
+    });
+    if (!response.ok) throw Error();
+    const offers = catalogRows(await response.json());
+    if (request !== catalogRequest) return;
+    const floor = offers.reduce((low,x)=>low===null || BigInt(x.price)<BigInt(low) ? x.price : low,null);
+    elements.listedCount.textContent = String(offers.length);
+    elements.floorPrice.textContent = suiPrice(floor) || "—";
+    officialStatus = offers.length ? "Browse official prices and artwork in the marketplace. Payments are disabled." :
+      "No individual project listings yet. The surprise mint uses a separate sales pool.";
+  } catch {
+    if (request !== catalogRequest) return;
+    elements.listedCount.textContent = elements.floorPrice.textContent = "—";
+    officialStatus = "Official inventory unavailable. Refresh to retry.";
+  }
+  document.getElementById('listingAvailability').textContent = officialStatus;
+  showSource();
+}
 for (const button of sources) button.addEventListener("click", () => {
   for (const other of sources) other.setAttribute("aria-pressed", String(other === button));
-  const message = document.querySelector("#marketMessage");
-  const external = button.dataset.source === "external";
-  document.querySelector("#marketResults").hidden = !external;
-  message.hidden = external;
-  message.textContent = external ? "" : button.dataset.source === "official"
-    ? "Choose a specific project-owned NFTree at its individual price. Direct listings are coming soon. Current TradePort listings remain separate."
-    : "Community trading is coming soon. The creator royalty is 2.5%, with no additional marketplace fee.";
+  showSource();
+  if (button.dataset.source === 'external' && !elements.refreshListings.disabled) loadListings();
 });
-elements.refreshListings.addEventListener("click", loadListings);
+elements.refreshListings.addEventListener("click", () => sourceSelected()==='external' ? loadListings() : loadOfficial());
+
 
 function walletInitial(walletName) {
   const compact = String(walletName || "Wallet").replace(/\s+wallet\b/i, "").trim();
@@ -1951,7 +1977,7 @@ if (document.readyState === "loading") {
 }
 
 loadSalePools();
-loadListings();
+loadOfficial();
 
 // Collector saves only sign an explicit profile message with the active account.
 window.NFTreeSignCollectorProfile = async (owner, message) => {

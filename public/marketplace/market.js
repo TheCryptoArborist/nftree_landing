@@ -16,7 +16,7 @@ const money = value => suiPrice(String(value));
 const short = wallet => wallet.slice(0,6)+'…'+wallet.slice(-4);
 const origin = 'https://nftree.net';
 let unsubscribe, account;
-let items = [], view = 'all', limit = 16;
+let items = [], view = 'official', limit = 16;
 const wallet = () => window.NFTreeWalletMint;
 // Restrict catalog media to content-addressed paths from approved hosts.
 function media(value) {
@@ -29,6 +29,7 @@ function media(value) {
   } catch { return ''; }
 }
 
+const availability = {official:'Checking official inventory…',external:'Checking TradePort…'};
 const names = { official:'Official collection', external:'TradePort', community:'Community' };
 
 function presentAccount() {
@@ -284,7 +285,7 @@ function render() {
   const valid = /^\d+(\.\d{0,9})?$/.test(price);
   const [whole, fraction=''] = price.split('.');
   const max = valid ? BigInt(whole+fraction.padEnd(9,'0')) : null;
-  const filtered = items.filter(x => (view === 'all' || x.source === view)
+  const filtered = items.filter(x => x.source === view
     && (!query || (x.name+' '+x.number).toLowerCase().includes(query))
     && (!$('rarity').value || x.rarity === $('rarity').value)
     && (max === null || BigInt(x.price) <= max));
@@ -300,8 +301,8 @@ function render() {
     : 'TradePort listings open externally and do not earn referrals.';
   $('grid').replaceChildren(...filtered.slice(0,limit).map(card));
   if (!filtered.length && view !== 'community') {
-    const empty = view === 'official' && !items.some(x=>x.source === view)
-      ? 'Individually priced, project-owned NFTrees will appear here once direct listings open.' : 'No matching listings. Try clearing the filters.';
+    const empty = availability[view] || (view === 'official' && !items.some(x=>x.source === view)
+      ? 'Individually priced, project-owned NFTrees will appear here once direct listings open.' : 'No matching listings. Try clearing the filters.');
     $('grid').append(ui('p',empty,'empty'));
   }
   $('more').hidden = limit >= filtered.length;
@@ -332,6 +333,7 @@ async function start() {
   for (const tab of document.querySelectorAll('[data-view]')) tab.onclick = () => {
     view = tab.dataset.view;
     for (const other of document.querySelectorAll('[data-view]')) other.setAttribute('aria-pressed',String(other === tab));
+    if (view === 'external') loadExternal();
     update();
   };
   $('clear').onclick = () => {
@@ -348,23 +350,39 @@ async function start() {
   get('sale-pools').then(pool => {
     $('stock').textContent = pool.totalAvailable.toLocaleString()+' available · '+money(pool.mintPriceMist);
   }).catch(()=>{ $('stock').textContent = 'Pool inventory unavailable'; });
+  let loadingExternal = false;
+  function refreshOptions() {
+    const known = new Set(Array.from($('rarity').options,o=>o.value));
+    for (const rarity of new Set(items.map(x=>x.rarity))) if (!known.has(rarity)) $('rarity').add(new Option(rarity,rarity));
+    render();
+  }
+  async function loadExternal() {
+    if (loadingExternal || !availability.external) return;
+    loadingExternal = true;
+    availability.external = 'Checking TradePort…';
+    try {
+      const feed = await get('listings');
+      const seen = new Set(items.map(x=>x.id)), batch = [];
+      for (const x of feed.listings) {
+        if (seen.has(x.nftObjectId) || !/^0x[a-f0-9]{64}$/.test(x.nftObjectId) || !/^\d+$/.test(x.priceMist)) continue;
+        seen.add(x.nftObjectId);
+        batch.push({ source:'external',id:x.nftObjectId, number:x.nftreeNumber, name:x.name,
+          owner:x.owner, image:media(x.imageUrl), rarity:x.rarity || 'Unranked', price:x.priceMist });
+      }
+      items.push(...batch);
+      availability.external = batch.length ? '' : 'No TradePort listings available.';
+    } catch { availability.external = 'TradePort inventory unavailable. Select TradePort to retry.'; }
+    finally { loadingExternal = false; refreshOptions(); }
+  }
   try {
     const offers = catalogRows(await official({action:'official'}));
-    for (const x of offers) items.push({...x,source:'official',name:'NFTree #'+x.number,
-      image:media(x.image),rarity:x.rarity || 'Unranked'});
-  } catch { $('notice').textContent = 'Official inventory unavailable.'; }
-  try {
-    const external = await get('listings');
-    const seen = new Set(items.map(x=>x.id));
-    for (const x of external.listings) {
-      if (seen.has(x.nftObjectId) || !/^0x[a-f0-9]{64}$/i.test(x.nftObjectId) || !/^\d+$/.test(x.priceMist)) continue;
-      seen.add(x.nftObjectId);
-      items.push({ source:'external',id:x.nftObjectId, number:x.nftreeNumber, name:x.name,
-        owner:x.owner, image:media(x.imageUrl), rarity:x.rarity || 'Unranked', price:x.priceMist });
-    }
-  } catch { $('notice').textContent = 'TradePort inventory unavailable.'; }
-  for (const rarity of new Set(items.map(x=>x.rarity))) $('rarity').add(new Option(rarity,rarity));
-  render();
+    const batch = offers.map(x=>({...x,source:'official',name:'NFTree #'+x.number,
+      image:media(x.image),rarity:x.rarity || 'Unranked'}));
+    const officialIds = new Set(batch.map(x=>x.id));
+    items = [...batch,...items.filter(x=>!officialIds.has(x.id))];
+    availability.official = '';
+  } catch { availability.official = 'Official inventory unavailable. Refresh to retry.'; }
+  refreshOptions();
   presentAccount();
 }
 

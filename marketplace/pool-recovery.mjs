@@ -22,7 +22,10 @@ AND r.network='sui:mainnet' AND r.proof IS NOT NULL AND r.accepted_at IS NOT NUL
 AND NOT EXISTS (SELECT 1 FROM public.nftree_pool_receipts p WHERE p.digest=r.digest)
 ORDER BY md5(r.digest || ':' || d.slots::text),r.digest LIMIT $2`;
 export async function recoverBatch(ctx,recordPoolSale){
- if(!ctx?.read||!ctx.witness||ctx.read===ctx.witness||!ctx.client||typeof recordPoolSale!=='function')
+ const ready=ctx?.validator===undefined
+  ? typeof ctx?.read==='function'&&typeof ctx.witness==='function'&&ctx.read!==ctx.witness
+  : typeof ctx.validator?.sale==='function'&&!ctx.read&&!ctx.witness;
+ if(!ready||!ctx.client||typeof recordPoolSale!=='function')
   throw Error('Recovery readers unavailable');
  const {rows}=await ctx.db.query(candidates,[delays,limit+1]);
  const totals={created:0,existing:0,unresolved:0,lastAttempt:0,overflow:rows.length>limit};

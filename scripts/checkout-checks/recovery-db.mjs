@@ -1,4 +1,5 @@
 // Only copied into the existing NFTree.net disposable PostgreSQL suite.
+import {inspectSale,distribution} from './marketplace/pool-sale.mjs';
 import {unresolvedReviews} from './marketplace/pool-dashboard.mjs';
 import {projectAdmin} from './public/marketplace/payout-proof.js';
 import assert from 'node:assert/strict';
@@ -44,6 +45,32 @@ export async function recoveryDb(ctx,digest,data){
   tick=first+3*300000;
   readers.read=ctx.read;
   assert.deepEqual(await run(),{...empty,unresolved:1});
+  tick=first+12*300000;
+  // Test the real consent, SQL and job with synthetic chain input, separately
+  // from the browser's real validator and simulated consent.
+  await conn.query('SAVEPOINT validator_trial');
+  globalThis.fixture.poolReaders={validator:{sale:async()=>{throw Error('Unavailable certificate')}}};
+  assert.deepEqual(await run(),{...empty,unresolved:1});
+  assert.equal((await conn.query('SELECT digest FROM nftree_pool_receipts WHERE digest=$1',[digest])).rowCount,0);
+  globalThis.fixture.poolReaders={validator:{sale:async id=>inspectSale(data,id)}};
+  tick=first+72*300000;
+  assert.deepEqual(await run(),{...empty,created:1});
+  assert.deepEqual(await run(),empty);
+  assert.equal((await conn.query('SELECT digest FROM nftree_pool_receipts WHERE digest=$1 AND payment_digest IS NULL',[digest])).rowCount,1);
+  assert.equal((await conn.query('SELECT transaction_id FROM nftree_referral_commissions WHERE transaction_id=$1',[digest])).rowCount,0);
+  const {rows:[recovered]}=await conn.query(`SELECT p.sale,r.recipient
+   FROM nftree_pool_receipts p JOIN nftree_pool_reviews r USING (digest)
+   WHERE p.digest=$1 AND p.payment_digest IS NULL`,[digest]);
+  assert.ok(recovered.recipient);
+  const referrals=distribution(recovered.sale,recovered.recipient).payments.filter(p=>p.leg===2);
+  assert.equal(referrals.length,1);
+  assert.equal(referrals[0].address,recovered.recipient);
+  assert.equal(referrals[0].amount,'1000000000');
+  console.log('POOL PASS one recovered unpaid receipt projects one 1 SUI referral');
+  await conn.query('ROLLBACK TO SAVEPOINT validator_trial');
+  assert.equal((await conn.query('SELECT digest FROM nftree_pool_receipts WHERE digest=$1',[digest])).rowCount,0);
+  console.log('POOL PASS validator adapter recovery and rollback with synthetic evidence');
+  globalThis.fixture.poolReaders=readers;
   tick=first+12*300000;
   readers.witness=ctx.witness;
   assert.deepEqual(await run(),{...empty,created:1});

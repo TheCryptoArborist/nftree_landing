@@ -2,12 +2,20 @@
 import {reservePilot} from './pool-admission.mjs';
 import {pilotBuyer,accepting} from '../public/marketplace/pool-pilot.js';
 import {trackPoolSales} from '../public/marketplace/pool-capture.js';
-import {prepare,accept,recordPoolSale,trackingReady} from './pool-service.mjs';
+import {prepare,accept,recordPoolSale,trackingReady,checkValidatorHead} from './pool-service.mjs';
 import {validWallet,validCode} from '../public/marketplace/protocol.js';
 
-// Requires separately reviewed, independently operated HTTPS GraphQL endpoints.
+import {validatorReader,readMainnet} from './pool-validator-reader.mjs';
+// Mutually exclusive policies. No automatic fallback on missing or invalid evidence.
+const enableValidatorReceipts=false;
+let validated;
 const sources=null;
 export function poolReaders(){
+ if(enableValidatorReceipts){
+  if(!trackPoolSales||!trackingReady()||sources!==null)return null;
+  validated??=validatorReader(readMainnet);
+  return {validator:validated};
+ }
  if(!trackingReady()||!Array.isArray(sources)||sources.length!==2)return null;
  const urls=sources.map(s=>new URL(s));
  if(urls.some(u=>u.protocol!=='https:'||u.username||u.password)||urls[0].hostname===urls[1].hostname)return null;
@@ -38,6 +46,7 @@ export async function capturePool(ctx,input){
   throw Error('Invalid review');
  // Never commit an unsigned or abandoned draft. Reconstruct the signed terms
  // from the purchase and authoritative binding, never from a supplied referrer.
+ if(ctx.validator)await checkValidatorHead(ctx.validator);
  const connection=await db.connect();
  try{
   await connection.query('BEGIN ISOLATION LEVEL READ COMMITTED');

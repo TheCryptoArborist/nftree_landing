@@ -79,7 +79,8 @@ def run(work,recovery=False):
     # Rehearse the exact release SQL in the disposable database.
     release=root/'netlify/database/migrations/20261220010000_pool_settlement_ledger.sql'
     # Copy only committed source and selected migrations to scratch space.
-    for name in ['marketplace/pool-admission.mjs','public/marketplace/pool-pilot.js','marketplace/pool-recovery.mjs','marketplace/pool-recovery-job.mjs','marketplace/pool-capture.mjs','public/marketplace/pool-capture.js','marketplace/pool-dashboard.mjs','src/pool-referral.js','marketplace/pool-consent.mjs','marketplace/pool-service.mjs','marketplace/pool-sale.mjs','marketplace/pool-ledger.sql',
+    for name in ['marketplace/pool-validator-reader.mjs','marketplace/pool-record.mjs',
+                 'marketplace/pool-certificate.mjs','marketplace/pool-evidence.mjs','marketplace/pool-admission.mjs','public/marketplace/pool-pilot.js','marketplace/pool-recovery.mjs','marketplace/pool-recovery-job.mjs','marketplace/pool-capture.mjs','public/marketplace/pool-capture.js','marketplace/pool-dashboard.mjs','src/pool-referral.js','marketplace/pool-consent.mjs','marketplace/pool-service.mjs','marketplace/pool-sale.mjs','marketplace/pool-ledger.sql',
                  'marketplace/pool-preflight.sql','marketplace/pool-postflight.sql','marketplace/pool-rollback.sql','src/primary-order.js','marketplace/checkout.mjs','public/marketplace/protocol.js',
                  'marketplace/order-service.mjs','marketplace/settlement.mjs','public/marketplace/payout-proof.js',
                  'public/marketplace/allocation.js','netlify/functions/grove-core.mjs',
@@ -172,7 +173,8 @@ def run(work,recovery=False):
             log.seek(0)
             output=log.read()
         print(output,flush=True)
-        for evidence in ('POOL PASS single pilot consent and paused receipt recovery',
+        for evidence in ('POOL PASS validator adapter recovery and rollback with synthetic evidence',
+                         'POOL PASS single pilot consent and paused receipt recovery',
                          'POOL PASS manual review excludes active consent, redacts proofs and removes recovered cases',
                          'POOL PASS signed review recovered after outage without wallet, resubmission or payment',
                          'POOL PASS reviewed checkout, rollback, lost response and idempotent receipt',
@@ -202,7 +204,8 @@ if __name__=='__main__':
     elif git('log','-1','--format=%s') in (marker,recovery_marker,'Rehearse pool receipt capture with live tracking disabled',
             'Rehearse signed pool recovery with tracking and payments disabled',
             'Publish read-only referral review and rehearse recovery with payments disabled',
-            'Rehearse one-buyer tracking pilot with live capture disabled'):
+            'Rehearse one-buyer tracking pilot with live capture disabled',
+            'Rehearse validator recovery with tracking and payments disabled'):
         recovery=git('log','-1','--format=%s')==recovery_marker
         expected={'NETLIFY':'true','CONTEXT':'production','BRANCH':'main','SITE_ID':site,
                   'COMMIT_REF':git('rev-parse','HEAD')}

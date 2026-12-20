@@ -2,12 +2,16 @@
 import {isValidPersonalMessageSignature} from '@mysten/sui/verify';
 import {createHash,randomBytes} from 'node:crypto';
 import {verifyEnrollment} from './checkout.mjs';
-import {decodePurchase,distribution,witnessedSale,unsignedDistribution} from './pool-sale.mjs';
+import {decodePurchase,distribution,unsignedDistribution} from './pool-sale.mjs';
 import {suiLinkSeed} from '../public/marketplace/protocol.js';
 
 const firstCheckpoint=null; // Set only in a reviewed launch release.
 export const trackingReady=()=>Number.isSafeInteger(firstCheckpoint)&&firstCheckpoint>0;
 function ensure(v){if(!v)throw Error('Hold pool purchase for review')}
+export async function checkValidatorHead(validator){
+ const head=await validator.preflight();
+ ensure(trackingReady()&&head.sequence>=firstCheckpoint);
+}
 export async function binding(db,client,buyer){
  const {rows}=await db.query(`SELECT t.code,t.permanent,w.address,a.wallet FROM nftree_effective_bindings t
  LEFT JOIN nftree_referral_wallets w USING(network,code) LEFT JOIN nftree_affiliates a USING(code)
@@ -50,20 +54,9 @@ export async function accept(db,client,digest,proof){
  ensure(result.rowCount===1);
  return {digest};
 }
-export async function recordPoolSale({db,client,read,witness},digest){
- ensure(Number.isSafeInteger(firstCheckpoint)&&firstCheckpoint>0);
- const sale=await witnessedSale(read,witness,digest);
- const {rows:[r]}=await db.query('SELECT * FROM nftree_pool_reviews WHERE digest=$1',[digest]);
- ensure(sale.sequence>=firstCheckpoint&&r?.proof&&r.buyer===sale.buyer&&r.pool_id===sale.pool&&
-  +r.accepted_at<Date.parse(sale.time)&&Date.parse(sale.time)<=+r.expires_at);
- await verify(db,client,r,r.proof);
- const result=await db.query(`INSERT INTO nftree_pool_receipts(digest,item,coin,sale)
- VALUES($1,$2,$3,$4::jsonb) ON CONFLICT(digest) DO NOTHING`,
- [digest,sale.item,sale.coin.objectId,JSON.stringify(sale)]);
- const {rows:[receipt]}=await db.query(`SELECT payment_digest FROM nftree_pool_receipts
- WHERE digest=$1 AND sale=$2::jsonb`,[digest,JSON.stringify(sale)]);
- ensure(receipt);
- return {sale,receipt,recipient:r.recipient,created:result.rowCount===1};
+import {recordVerifiedReceipt} from './pool-record.mjs';
+export async function recordPoolSale(ctx,digest){
+ return recordVerifiedReceipt(ctx,digest,firstCheckpoint,verify);
 }
 
 export async function reconcilePool(ctx,digest){
@@ -75,6 +68,7 @@ export async function reconcilePool(ctx,digest){
 
 import {receiptQuery,inspectDistribution} from './pool-sale.mjs';
 export async function confirmPayment(ctx,digest,payment){
+ ensure(!ctx.validator); // Sale certificates never authorize payments.
  const {db,read,witness}=ctx;
  const proposal=await reconcilePool(ctx,digest);
  if(proposal.state==='settled'){ensure(proposal.digest===payment);return proposal}

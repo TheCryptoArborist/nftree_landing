@@ -1,3 +1,4 @@
+import {poolReaders,capturePool} from '../../marketplace/pool-capture.mjs';
 import {canReadLedger,ledgerSnapshot} from '../../marketplace/pool-dashboard.mjs';
 import {binding as poolBinding} from '../../marketplace/pool-service.mjs';
 import { payoutMessage, projectAdmin, destinations } from '../../public/marketplace/payout-proof.js';
@@ -92,6 +93,9 @@ export default async function partners(request, context) {
     if (!adapter) return fail('Unsupported referral network.');
     if (action === 'official') return reply({network,offers:await catalog(client),payments:false});
     if (action === 'authorizeOrder' && !orderSigners) return fail('Order authorization disabled.',403);
+    const capture=action==='poolConsent'||action==='poolReceipt';
+    const readers=capture&&poolReaders();
+    if(capture&&(!readers||network!==SUI_NETWORK))return fail('Pool tracking disabled.',403);
     const {sql,pool} = getDatabase();
     if (!await rateLimit(sql,context.ip || 'unknown')) return fail('Please wait a minute before trying again.',429);
     if (action === 'open' || action === 'resolve') {
@@ -100,6 +104,12 @@ export default async function partners(request, context) {
       return recipient ? reply({network,recipient}) : fail('Unknown referral link.',404);
     }
     if (!adapter.validWallet(wallet)) return fail('A connected Sui wallet is required.');
+    if(capture){
+      try{
+        const result=await capturePool({db:pool,client,...readers},input);
+        return reply({network,wallet,payments:false,...result});
+      }catch{return fail('Pool evidence unavailable or inconsistent.',409)}
+    }
     if (action === 'payoutChallenge') {
       if (network!==SUI_NETWORK || !(purpose==='payoutStatus' ? wallet===projectAdmin :
           purpose==='payoutProof' && destinations.includes(wallet))) return fail('Use the designated Sui wallet.',403);

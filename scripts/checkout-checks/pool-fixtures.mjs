@@ -44,12 +44,20 @@ export async function poolChecks({db,client,buyer,secondary,ref,sign,key,id,coun
   const d=await purchase(wallet,id), {digest,transactionBcs:bytes}=d.transaction;
   const ctx={db,client,read:async()=>({data:d}),witness:async()=>({data:structuredClone(d)})};
   await assert.rejects(prepare(db,client,bytes,id()));
+  if(k===secondary){
+   const {captureFlow}=await import('./capture-flow.mjs');
+   await captureFlow({k,ctx,bytes,digest,poolId,recipient});
+  }else{
   const review=await prepare(db,client,bytes,wallet);
   assert.equal(review.recipient,recipient);
   await assert.rejects(accept(db,client,digest,await sign(ref,review.message)));
   const proof=await sign(k,review.message);
   await accept(db,client,digest,proof);
   await assert.rejects(accept(db,client,digest,proof));
+  }
+  const mismatch=structuredClone(d);
+  mismatch.transaction.effects.checkpoint.digest='different';
+  await assert.rejects(reconcilePool({...ctx,witness:async()=>({data:mismatch})},digest));
   const e=d.transaction.effects;
   const time=e.timestamp;
   e.timestamp=new Date(0).toISOString();
@@ -57,7 +65,7 @@ export async function poolChecks({db,client,buyer,secondary,ref,sign,key,id,coun
   e.timestamp=time;
   if(k===buyer)await competingClaim(db,inspectSale(d,digest),id);
   const proposals=await Promise.all([reconcilePool(ctx,digest),reconcilePool(ctx,digest)]);
-  assert.equal(proposals.filter(x=>x.created).length,1);
+  assert.equal(proposals.filter(x=>x.created).length,k===secondary?0:1);
   await pending(digest);
   const sale=inspectSale(d,digest), {reserve,payments}=distribution(sale,recipient);
   assert.equal(reserve.amount,'1250000000');

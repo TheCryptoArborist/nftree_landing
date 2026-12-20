@@ -1,3 +1,5 @@
+import {trackedPurchase} from './pool-referral.js';
+import {trackPoolSales} from '../public/marketplace/pool-capture.js';
 import { canReviewOrder, preparePrimaryOrder } from './primary-order.js';
 import {reviewTransfer,buildReviewedTransfer} from './nftree-transfer.js';
 import {buildAvatarTransaction} from './suins-avatar.js';
@@ -523,7 +525,7 @@ async function connectWallet({ walletName }) {
   }
 }
 
-async function mintWithWalletAccount({ wallet, account, salePoolStatus }) {
+async function mintWithWalletAccount({ wallet, account, salePoolStatus, review }) {
   const pool = firstAvailablePool(salePoolStatus);
   if (!pool?.poolId) throw new Error(USER_FACING_MESSAGES.noActivePool);
   const mintPriceMist = BigInt(salePoolStatus?.mintPriceMist || FALLBACK_PRICE_MIST);
@@ -539,6 +541,15 @@ async function mintWithWalletAccount({ wallet, account, salePoolStatus }) {
   await assertMintBalance(account, mintPriceMist);
 
   const transaction = buildPurchaseTransaction({ account, pool, salePoolStatus });
+  if (trackPoolSales || review) {
+    if (!trackPoolSales || !review || pool.poolId!==review.pool) throw Error('Please refresh NFTree.net and review the sale again.');
+    if(!navigator.locks)throw Error('Use a browser that can protect against simultaneous purchases.');
+    const tracked=await navigator.locks.request('nftree:pool:'+account.address,{ifAvailable:true},lock=>{
+      if(!lock)throw Error('A pool purchase is already open in another tab.');
+      return trackedPurchase({transaction,wallet,account,client,review});
+    });
+    return {...tracked,account:account.address,poolId:pool.poolId,walletName:wallet.name};
+  }
   const result = await signAndExecute(wallet, account, transaction);
   const transactionStatus = result?.effects?.status;
 
@@ -558,7 +569,7 @@ async function mintWithWalletAccount({ wallet, account, salePoolStatus }) {
   };
 }
 
-async function mintWithConnectedWallet({ walletName, accountAddress, salePoolStatus }) {
+async function mintWithConnectedWallet({ walletName, accountAddress, salePoolStatus, review }) {
   const wallet = findWallet(walletName);
   if (!wallet) {
     throw new Error(`${walletName || "That wallet"} was not detected in this browser.`);
@@ -570,7 +581,7 @@ async function mintWithConnectedWallet({ walletName, accountAddress, salePoolSta
   }
 
   try {
-    return await mintWithWalletAccount({ wallet, account, salePoolStatus });
+    return await mintWithWalletAccount({ wallet, account, salePoolStatus, review });
   } catch (error) {
     debugMint("Mint with connected wallet error", errorDebugDetails(error));
     throw error;
@@ -681,6 +692,7 @@ function onWalletsChanged(callback) {
 }
 
 window.NFTreeWalletMint = {
+  trackPoolSales,
   inventoryAccounts,
   signInventoryReview,
   availableWallets,

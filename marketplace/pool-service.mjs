@@ -1,4 +1,4 @@
-// Internal service only. No network route, listener, secret or execution adapter.
+// Receipt capture and treasury settlement are separate operations.
 import {isValidPersonalMessageSignature} from '@mysten/sui/verify';
 import {createHash,randomBytes} from 'node:crypto';
 import {verifyEnrollment} from './checkout.mjs';
@@ -6,6 +6,7 @@ import {decodePurchase,distribution,witnessedSale,unsignedDistribution} from './
 import {suiLinkSeed} from '../public/marketplace/protocol.js';
 
 const firstCheckpoint=null; // Set only in a reviewed launch release.
+export const trackingReady=()=>Number.isSafeInteger(firstCheckpoint)&&firstCheckpoint>0;
 function ensure(v){if(!v)throw Error('Hold pool purchase for review')}
 export async function binding(db,client,buyer){
  const {rows}=await db.query(`SELECT t.code,t.permanent,w.address,a.wallet FROM nftree_effective_bindings t
@@ -20,16 +21,16 @@ export async function binding(db,client,buyer){
  return {code,recipient:address};
 }
 import {poolConsent as consent} from './pool-consent.mjs';
-export async function prepare(db,client,bytes,expectedBuyer){
+export async function prepare(db,client,bytes,expectedBuyer,terms){
  const sale=decodePurchase(bytes);
  ensure(sale.buyer===expectedBuyer);
  const {code,recipient}=await binding(db,client,sale.buyer);
  const plan=distribution(sale,recipient);
  const {rows:[r]}=await db.query(`INSERT INTO nftree_pool_reviews
  (digest,nonce,buyer,pool_id,code,recipient,expires_at)
- VALUES ($1,$2,$3,$4,$5,$6,clock_timestamp()+interval '2 minutes')
+ VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7::timestamptz,clock_timestamp()+interval '2 minutes'))
  ON CONFLICT(digest) DO NOTHING RETURNING *`,
- [sale.digest,randomBytes(32).toString('hex'),sale.buyer,sale.pool,code,recipient]);
+ [sale.digest,terms?.nonce??randomBytes(32).toString('hex'),sale.buyer,sale.pool,code,recipient,terms?.expires??null]);
  ensure(r);
  return {digest:r.digest,nonce:r.nonce,expires:r.expires_at.toISOString(),recipient,message:consent(r),plan};
 }
@@ -49,7 +50,7 @@ export async function accept(db,client,digest,proof){
  ensure(result.rowCount===1);
  return {digest};
 }
-export async function reconcilePool({db,client,read,witness},digest){
+export async function recordPoolSale({db,client,read,witness},digest){
  ensure(Number.isSafeInteger(firstCheckpoint)&&firstCheckpoint>0);
  const sale=await witnessedSale(read,witness,digest);
  const {rows:[r]}=await db.query('SELECT * FROM nftree_pool_reviews WHERE digest=$1',[digest]);
@@ -62,9 +63,14 @@ export async function reconcilePool({db,client,read,witness},digest){
  const {rows:[receipt]}=await db.query(`SELECT payment_digest FROM nftree_pool_receipts
  WHERE digest=$1 AND sale=$2::jsonb`,[digest,JSON.stringify(sale)]);
  ensure(receipt);
+ return {sale,receipt,recipient:r.recipient,created:result.rowCount===1};
+}
+
+export async function reconcilePool(ctx,digest){
+ const {sale,receipt,recipient,created}=await recordPoolSale(ctx,digest);
  if(receipt.payment_digest)return {state:'settled',digest:receipt.payment_digest};
- return {state:'awaiting treasury review',created:result.rowCount===1,
-  plan:distribution(sale,r.recipient),transaction:unsignedDistribution(sale,r.recipient)};
+ return {state:'awaiting treasury review',created,
+  plan:distribution(sale,recipient),transaction:unsignedDistribution(sale,recipient)};
 }
 
 import {receiptQuery,inspectDistribution} from './pool-sale.mjs';

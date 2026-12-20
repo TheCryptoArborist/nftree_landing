@@ -79,7 +79,7 @@ def run(work,recovery=False):
     # Rehearse the exact release SQL in the disposable database.
     release=root/'netlify/database/migrations/20261220010000_pool_settlement_ledger.sql'
     # Copy only committed source and selected migrations to scratch space.
-    for name in ['marketplace/pool-dashboard.mjs','src/pool-referral.js','marketplace/pool-consent.mjs','marketplace/pool-service.mjs','marketplace/pool-sale.mjs','marketplace/pool-ledger.sql',
+    for name in ['marketplace/pool-capture.mjs','public/marketplace/pool-capture.js','marketplace/pool-dashboard.mjs','src/pool-referral.js','marketplace/pool-consent.mjs','marketplace/pool-service.mjs','marketplace/pool-sale.mjs','marketplace/pool-ledger.sql',
                  'marketplace/pool-preflight.sql','marketplace/pool-postflight.sql','marketplace/pool-rollback.sql','src/primary-order.js','marketplace/checkout.mjs','public/marketplace/protocol.js',
                  'marketplace/order-service.mjs','marketplace/settlement.mjs','public/marketplace/payout-proof.js',
                  'public/marketplace/allocation.js','netlify/functions/grove-core.mjs',
@@ -101,6 +101,7 @@ def run(work,recovery=False):
     (work/'node_modules').symlink_to(root/'node_modules',target_is_directory=True)
     shutil.copyfile(here/'suite.mjs',work/'suite.mjs')
     shutil.copyfile(here/'pool-migration.mjs',work/'pool-migration.mjs')
+    shutil.copyfile(here/'capture-flow.mjs',work/'capture-flow.mjs')
     shutil.copyfile(here/'pool-fixtures.mjs',work/'pool-fixtures.mjs')
     # Replace dependencies in the throwaway copy only. No live RPC or database.
     def replace(path,old,new):
@@ -112,6 +113,10 @@ def run(work,recovery=False):
     replace('marketplace/checkout.mjs','const approved = null;',
             'const approved = globalThis.fixture.config;')
     replace("marketplace/pool-service.mjs","const firstCheckpoint=null;","const firstCheckpoint=100;")
+    replace('public/marketplace/pool-capture.js','const trackPoolSales=false;', 'const trackPoolSales=true;')
+    replace('marketplace/pool-capture.mjs','const sources=null;', 'const sources=null;')
+    replace('marketplace/pool-capture.mjs','export function poolReaders(){',
+            'export function poolReaders(){if(globalThis.fixture.poolReaders)return globalThis.fixture.poolReaders;')
     proof='public/marketplace/payout-proof.js'
     replace(proof,"import { destinations } from './allocation.js';",'const destinations = globalThis.fixture.proofWallets;')
     replace(proof,"export const projectAdmin = '0x485953e2eadf4aa02af950cf8e914fbd2b67523385e73c36118341459d8d45c4';",
@@ -164,7 +169,8 @@ def run(work,recovery=False):
             log.seek(0)
             output=log.read()
         print(output,flush=True)
-        for evidence in ('POOL PASS busy ledger, atomic failure, historical backfill, duplicate install, empty rollback and reinstall',
+        for evidence in ('POOL PASS reviewed checkout, rollback, lost response and idempotent receipt',
+                         'POOL PASS busy ledger, atomic failure, historical backfill, duplicate install, empty rollback and reinstall',
                          'POOL PASS historical original and concurrent cross-channel claim blocked',
                          'POOL PASS occupied rollback refused, immutable consent and receipts, claim parity',
                          'Pool sale tests passed for permanent, linked and direct wallets',
@@ -187,7 +193,7 @@ if __name__=='__main__':
         if 'NFTree read-only production checks passed and transaction rolled back' not in result.stdout.splitlines():
             raise RuntimeError('No confirmed read-only preflight result')
         print('NFTree read-only production checks passed and transaction rolled back',flush=True)
-    elif git('log','-1','--format=%s') in (marker,recovery_marker):
+    elif git('log','-1','--format=%s') in (marker,recovery_marker,'Rehearse pool receipt capture with live tracking disabled'):
         recovery=git('log','-1','--format=%s')==recovery_marker
         expected={'NETLIFY':'true','CONTEXT':'production','BRANCH':'main','SITE_ID':site,
                   'COMMIT_REF':git('rev-parse','HEAD')}

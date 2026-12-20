@@ -6,7 +6,7 @@
   <meta name="referrer" content="same-origin">
   <title>Marketplace · NFTree</title>
   <link rel="stylesheet" href="/marketplace/market.css?v=5">
-<link rel="stylesheet" href="/marketplace/referral-panel.css?v=4">
+<link rel="stylesheet" href="/marketplace/referral-panel.css?v=5">
 </head>
 <body>
 <header><div class="wrap row">
@@ -47,16 +47,19 @@
   <section id="referrals" class="panel">
     <small>Referral program</small><h2>Grow the Grove. Earn SUI.</h2>
 <div id="affiliate" hidden>
-    <p>Register free with a Sui wallet. No NFT required. Earn 4% when eligible official sales launch. Current pool purchases, TradePort sales and resales earn no commission.</p>
-    <p>Choose one permanent referrer for all eligible purchases across your linked wallets. You cannot change or remove this choice. Signing a personal message costs no gas. Your referral link identifies your public wallet.</p>
+    <p class="refMode">Registration open · Pool tracking and payouts off</p>
+    <p>Share a link to earn 4% on future eligible official sales. No NFT required. TradePort sales and resales are excluded.</p>
     <p id="affiliateAccount"></p>
     <p id="affiliateInvite" hidden></p>
+    <p id="inviteTerms" hidden>Check the address above. Signing makes this referrer permanent across your linked wallets. You cannot change or remove it. No payment or gas.</p>
+    <p role="status" id="affiliateStatus"></p>
     <div class="affiliateButtons">
       <button type="button" id="affiliateConnect">Connect wallet</button>
-      <button type="button" id="affiliateConfirm" hidden>Confirm permanent referrer</button>
+      <button type="button" id="affiliateSign" hidden>Sign permanent referral</button>
       <button type="button" id="affiliateRegister" hidden>Register my referral link</button>
       <button type="button" id="affiliateView" hidden>View dashboard</button>
     </div>
+    <p id="registerHint">Your link identifies your public wallet. Sign a free personal message to register.</p>
     <section id="buyerWallets" hidden>
       <h3>Linked buyer wallets</h3>
       <p id="linkedMembers"></p>
@@ -88,7 +91,6 @@
       <div id="affiliateNetworks"></div>
       <p>Opens are estimates. Only confirmed wallets count toward attribution. Sales and payouts are inactive. No commissions have accrued.</p>
     </div>
-    <p role="status" id="affiliateStatus"></p>
   </div>
     <h3>Example · 25 SUI official sale</h3>
     <label><input type="checkbox" id="example" checked> With a referral</label>
@@ -108,7 +110,7 @@
   <div id="preview"></div><small id="channel"></small><h2 id="title"></h2>
   <dl id="summary"></dl><p id="terms"></p><div id="actions"></div><p id="result" role="status"></p>
 </dialog>
-<script type="module" src="/marketplace/referral-panel.js?v=4"></script>
+<script type="module" src="/marketplace/referral-panel.js?v=5"></script>
 <script type="module" src="/marketplace/example.js?v=3"></script>
 <script type="module" src="/marketplace/market.js?v=7"></script>
 </body></html>

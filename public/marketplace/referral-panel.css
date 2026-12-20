@@ -18,3 +18,9 @@
 #affiliate #linkAddress {flex:1 1 15rem;min-width:0;max-width:100%;box-sizing:border-box;background:#0d2431;color:white;border:1px solid #395762}
 #buyerWallets,#linkPending {margin:1rem 0;padding:1rem;border:1px solid #31545c;border-radius:14px;background:#07151e}
 #affiliate #linkCancel {background:transparent;color:#c1d5df;border-color:#395762}
+#affiliate .refMode {color:#71ecd0;font-weight:700}
+#affiliate #inviteTerms {color:#ffe1a0}
+#affiliate #registerHint {font-size:.875rem}
+#affiliate #affiliateSign,#affiliate #affiliateConnect {max-width:100%;white-space:normal;height:auto}
+#affiliate #affiliateStatus:not(:empty) {padding:.7rem .9rem;background:#0b2927;border-radius:.75rem}
+@media(max-width:520px){#affiliate .affiliateButtons button{width:100%}}

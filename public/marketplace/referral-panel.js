@@ -1,3 +1,4 @@
+import {firstInvite,preserved,rememberBinding} from './first-click.js';
 import { allocation, poolPrice } from './allocation.js';
 import { suiPrice } from '../grove-market.js';
 import { SUI_NETWORK, suiLinkSeed, proofText, validCode, validWallet } from './protocol.js?v=4';
@@ -16,7 +17,48 @@ if (root && location.origin === origin && ['/', '/marketplace/', '/marketplace']
 
 function mount() {
   const $ = id => root.querySelector('#'+id);
-  const code = new URL(location.href).searchParams.get('via');
+  const incoming = new URL(location.href).searchParams.get('via');
+  let code, known=false, loading=false, attempt, generation=0;
+  const resolving=new Map();
+  async function resolve(value){
+    if(!validCode(value))throw Object.assign(Error('Invalid referral link.'),{invalidInvite:true});
+    if(!resolving.has(value)){
+      const lookup=(async()=>{
+        const key='nftree:opened:'+value;
+        let seen=false;
+        try{seen=sessionStorage.getItem(key)==='1'}catch{}
+        const data=await api({action:value===incoming&&!seen?'open':'resolve',code:value});
+        if(!await verifyLink(data.recipient,value))throw Error('Invalid referrer.');
+        if(value===incoming)try{sessionStorage.setItem(key,'1')}catch{}
+        return {code:value,recipient:data.recipient};
+      })();
+      resolving.set(value,lookup);
+      lookup.catch(()=>resolving.delete(value));
+    }
+    return resolving.get(value);
+  }
+  async function loadInvite(link=null,selected=null){
+    const token=++generation, wallet=account?.accountAddress;
+    const current=()=>token===generation;
+    loading=true;known=false;
+    code=recipient=null;
+    render();
+    try{
+      const invite=await firstInvite({wallet,incoming:link,resolve,current});
+      if(!current())return;
+      code=invite?.code;
+      recipient=invite?.recipient;known=invite?.known===true;
+    }catch(error){
+      if(current())status('Could not verify the first invite. Refresh before signing. '+error.message);
+    }finally{
+      if(current()){
+        loading=false;
+        render();
+        if(!known&&selected&&wallet&&selected===code&&recipient!==wallet&&!pending()&&!snapshot?.binding)
+          await sign('bind');
+      }
+    }
+  }
   let account, recipient, snapshot, busy = false, revision = 0;
   root.hidden = false;
   const status = text => { $('affiliateStatus').textContent = text; };
@@ -26,7 +68,9 @@ function mount() {
       redirect:'error',body:JSON.stringify({...fields,network:SUI_NETWORK}),signal:AbortSignal.timeout(20000),
     });
     const result = await response.json().catch(()=>null);
-    if (!result || !response.ok) throw Error(result?.error || 'Referral service unavailable. Please retry.');
+    if (!result || !response.ok) throw Object.assign(Error(result?.error || 'Referral service unavailable. Please retry.'),{
+      invalidInvite:response.status===400&&result?.error==='Unknown referral link.'
+    });
     if (result.network !== SUI_NETWORK) throw Error('Referral network mismatch. Refresh and try again.');
     return result;
   };
@@ -97,6 +141,17 @@ function mount() {
   let expiryTimer, pendingTimer;
   const estimate = document.createElement('p');
   $('affiliateInvite').after(estimate);
+  let tools=false;
+  const toggle=document.createElement('button');
+  toggle.type='button';
+  toggle.id='affiliateTools';
+  $('affiliateView').after(toggle);
+  toggle.onclick=()=>{
+    tools=!tools;
+    attempt=null;
+    status('');
+    render();
+  };
   function render() {
     clearTimeout(expiryTimer);
     estimate.hidden = !snapshot;
@@ -114,7 +169,14 @@ function mount() {
     const own = snapshot?.affiliate;
     const binding = snapshot?.binding;
     $('affiliateConnect').hidden = Boolean(wallet);
-    $('affiliateRegister').hidden = !wallet || Boolean(own);
+    const hasInvite=!known&&!!recipient&&recipient!==wallet&&!binding&&!pending();
+    const invited=hasInvite&&!tools;
+    toggle.hidden=!hasInvite;
+    toggle.textContent=tools?'Back to my invite':'Referrer tools';
+    $('affiliateConnect').textContent=invited?'Connect & sign permanent referral':'Connect wallet';
+    $('affiliateRegister').hidden = !wallet || Boolean(own) || invited || !!pending();
+    $('registerHint').hidden=invited||!!own||!!pending();
+    $('inviteTerms').hidden=!(invited||binding&&!binding.permanent);
     $('affiliateView').hidden = !wallet;
     $('affiliateView').textContent = snapshot ? 'Refresh dashboard' : 'View dashboard';
     $('affiliateAccount').textContent = wallet ? 'Sui mainnet · '+wallet.slice(0,8)+'…'+wallet.slice(-6) : '';
@@ -127,15 +189,16 @@ function mount() {
       new Date(wait.expires).toLocaleTimeString()+' to confirm '+wait.recipient+' as your permanent referrer.' : '';
     $('buyerWallets').hidden = !binding?.permanent || binding.root_wallet !== wallet || Boolean(wait);
     $('linkedMembers').textContent = (snapshot?.members ?? []).map(x=>x.buyer).join(' · ');
-    $('affiliateConfirm').textContent = binding && !binding.permanent ? 'Make this referral permanent' : 'Confirm permanent referrer';
-    $('affiliateConfirm').hidden = !wallet || Boolean(wait) || (binding ? binding.permanent :
-      !recipient || recipient === wallet);
-    $('affiliateInvite').hidden = !recipient && !binding;
-    $('affiliateInvite').textContent = binding
-      ? binding.permanent ? 'Permanent referrer · '+binding.recipient+'. This cannot be changed.'
-      : 'Your confirmed referrer is '+binding.recipient+' until '+new Date(binding.expires_at).toLocaleString()+'.'
-      : recipient === wallet ? 'This is your own link. Self-referrals are excluded.'
-      : recipient ? 'Invited by '+recipient+'. Confirm only if you recognize this wallet.' : '';
+    $('affiliateSign').hidden=!wallet||!!wait||(!invited&&(!binding||binding.permanent));
+    $('affiliateSign').textContent=binding?'Sign to make this permanent':'Sign permanent referral';
+    $('affiliateInvite').hidden=(tools&&hasInvite)||(!recipient&&!binding&&!loading);
+    $('affiliateInvite').textContent=binding
+      ? binding.permanent?'Permanent referrer · '+binding.recipient+'. This cannot be changed.'
+      :'Current referrer · '+binding.recipient+' until '+new Date(binding.expires_at).toLocaleString()+'.'
+      : loading?'Checking your invite…'
+      : known?'Previously confirmed in this browser. Select View dashboard to verify your saved referrer.'
+      : recipient===wallet?'This is your own link. Self-referrals are excluded.'
+      : recipient?(incoming&&incoming!==code?'Earlier invite kept. ':'')+'First invite in this browser · '+recipient+' · Pending signature. Existing permanent referrals always apply.':'';
     $('affiliateDashboard').hidden = !own;
     $('affiliateLink').value = own ? origin+'/marketplace/?via='+own.code+'#referrals' : '';
     $('affiliateOpens').textContent = own?.opens ?? '';
@@ -150,7 +213,7 @@ function mount() {
         networks.append(line);
       }
     }
-    for (const button of root.querySelectorAll('button')) button.disabled = busy;
+    for (const button of root.querySelectorAll('button')) button.disabled = busy || loading;
   }
 
   window.addEventListener('nftree:account', event => {
@@ -158,11 +221,13 @@ function mount() {
     if (account?.accountAddress === next?.accountAddress && account?.walletName === next?.walletName) return;
     revision++;
     $('linkAddress').value = '';
+    const selected=attempt?.code;
+    attempt=null;
     account = validWallet(next?.accountAddress) ? next : null;
     snapshot = null;
     busy = false;
     status('');
-    render();
+    loadInvite(loading||selected?incoming:null,selected);
   });
 
   async function sign(purpose) {
@@ -172,21 +237,23 @@ function mount() {
     const link = purpose === 'bind' ? snapshot?.binding?.code ?? code : null;
     const expected = link ? snapshot?.binding?.recipient ?? recipient : null;
     if (purpose === 'bind' && (!validCode(link) || !validWallet(expected))) return;
-    if (link && !window.confirm('Permanently confirm '+expected+
-      ' as your referrer for all eligible purchases across linked wallets? This cannot be undone.')) return;
+    if (loading || (link && (wallet===expected || pending())))return;
+    const unchanged=()=>!link||snapshot?.binding?.code===link||preserved(wallet,link);
     busy = true;
     render();
     status('Preparing a single-use message…');
     try {
+      if(!unchanged())throw Error('Referral changed. Reload the page.');
       const challenge = await api({action:'challenge',wallet,purpose,code:link});
       if (version !== revision) return;
-      if (challenge.wallet !== wallet || challenge.code !== link || challenge.purpose !== purpose ||
+      if (!unchanged() || challenge.wallet !== wallet || challenge.code !== link || challenge.purpose !== purpose ||
           !validCode(challenge.nonce) || challenge.recipient !== expected ||
           !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(challenge.expires))
         throw Error('Wallet or referral changed. Review the link again.');
       status('Review the personal message in your wallet. There is no transaction.');
       const {signature} = await window.NFTreeWalletMint.signReferralClaim({...account,message:proofText(challenge)});
       if (version !== revision) return;
+      if(!unchanged())throw Error('Referral changed. Reload the page.');
       const result = await api({action:'verify',wallet,nonce:challenge.nonce,signature});
       if (version !== revision) return;
       if (result.affiliate && !await verifyLink(wallet,result.affiliate.code))
@@ -200,9 +267,14 @@ function mount() {
       if (version !== revision) return;
       if (link && (!result.binding?.permanent || result.binding.code !== link))
         throw Error('Refresh your dashboard to verify the binding.');
+      if(version!==revision)return;
+      if(result.binding?.permanent){
+        known=true;
+        try{rememberBinding(wallet,result.binding.code)}catch{}
+      }else known=false;
       snapshot = result;
       status(purpose === 'register' ? 'Your referral link is ready.' : purpose === 'bind'
-        ? 'Referral confirmed permanently. No payment was made.' : result.affiliate ? 'Dashboard updated.' : 'You haven’t registered a referral link yet.');
+        ? 'Referral confirmed permanently. No payment was made.' : result.affiliate||result.binding ? 'Dashboard updated.' : 'You haven’t registered a referral link yet.');
     } catch (error) {
       if (version === revision) status(error.message || 'Verification cancelled. You can try again.');
     } finally {
@@ -213,10 +285,18 @@ function mount() {
   $('affiliateConnect').onclick = () => {
     const button = document.getElementById('wallet') || document.getElementById('walletConnectButton');
     if (!button || button.disabled || !window.NFTreeWalletMint) return status('Wallet tools are still loading. Retry in a moment.');
+    if(!tools&&recipient&&!pending()&&code){
+      const ticket=attempt={code};
+      const picker=document.getElementById('picker')||document.getElementById('walletPickerModal');
+      const stop=()=>{if(attempt===ticket)attempt=null;observer.disconnect();clearTimeout(timer)};
+      const observer=new MutationObserver(()=>{if(picker.hidden||picker.open===false)stop()});
+      const timer=setTimeout(stop,90000);
+      if(picker)observer.observe(picker,{attributes:true,attributeFilter:['hidden','open']});
+    }
     button.click();
   };
   $('affiliateRegister').onclick = () => sign('register');
-  $('affiliateConfirm').onclick = () => sign('bind');
+  $('affiliateSign').onclick = () => sign('bind');
   $('affiliateView').onclick = () => sign('dashboard');
   $('affiliateCopy').onclick = async () => {
     try { await navigator.clipboard.writeText($('affiliateLink').value); status('Link copied.'); }
@@ -227,27 +307,18 @@ function mount() {
     title:'NFTree',text:'My NFTree referral link. I may earn 4% on eligible future official sales.',url:$('affiliateLink').value,
   }).catch(()=>{});
   window.addEventListener('pagehide', () => {
-    revision++;
+    revision++;generation++;attempt=null;
     busy = false;
     snapshot = null;
     status('');
     render();
   });
   render();
-  if (code !== null) {
-    const section = document.getElementById('referrals');
-    const tabs = document.querySelector('.tabs');
-    if (tabs) tabs.before(section);
+  if(incoming!==null){
+    const section=document.getElementById('referrals');
+    document.querySelector('.tabs')?.before(section);
     section.scrollIntoView({block:'start'});
-    if (!validCode(code)) return status('Invalid referral link.');
-    const key = 'nftree:opened:'+code;
-    let seen = false;
-    try { seen = sessionStorage.getItem(key) === '1'; } catch {}
-    api({action:seen ? 'resolve' : 'open',code}).then(async data=>{
-      if (!await verifyLink(data.recipient,code)) throw Error('Invalid referrer.');
-      try { sessionStorage.setItem(key,'1'); } catch {}
-      recipient = data.recipient;
-      render();
-    }).catch(error=>status(error.message));
   }
+  window.addEventListener('pageshow',e=>{if(e.persisted)loadInvite()});
+  loadInvite(incoming);
 }

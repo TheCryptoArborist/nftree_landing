@@ -1,7 +1,6 @@
 name: Refresh NFTree holder artwork snapshot
 on:
-  schedule:
-    - cron: '23 * * * *'
+  # Manual only while production builds require individual approval.
   workflow_dispatch:
 permissions:
   contents: write
@@ -28,8 +27,15 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data/nftree-holders.json
+          # Vite regenerates tracked assets. Do not publish those files or
+          # rebase this generated snapshot onto a different production version.
+          git diff --name-only
+          git fetch --no-tags origin main
+          if [ "$(git rev-parse FETCH_HEAD)" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::main advanced during collection. Snapshot was not published."
+            exit 1
+          fi
+          git add -- public/data/nftree-holders.json
           git diff --cached --quiet && exit 0
-          git commit -m "Refresh verified NFTree holder artwork snapshot"
-          git pull --rebase origin main
+          git commit --only -m "Refresh verified NFTree holder artwork snapshot" -- public/data/nftree-holders.json
           git push origin HEAD:main

@@ -46,7 +46,7 @@ async function load(){
   const namesUnavailable=data.holders.some(h=>h.nameStatus==='unavailable');
   const stale=Date.now()-Date.parse(data.snapshotTime)>3*60*60*1000;
   $('holdersWarning').hidden=!stale&&!data.unresolvedCount&&!namesUnavailable;
-  $('holdersWarning').textContent=[stale?'This snapshot is older than expected. Showing the last verified ranking; current holdings may differ.':'',namesUnavailable?'Some SuiNS names could not be checked; wallet addresses are shown instead.':'',data.unresolvedCount?`${data.unresolvedCount.toLocaleString()} NFTrees have unresolved custody and are not included in ranked counts.`:''].filter(Boolean).join(' ');
+  $('holdersWarning').textContent=[stale?'These rankings reflect the last ownership check. Open a collection to see its current holdings.':'',namesUnavailable?'Some SuiNS names could not be checked; wallet addresses are shown instead.':'',data.unresolvedCount?`${data.unresolvedCount.toLocaleString()} NFTrees have unresolved custody and are not included in ranked counts.`:''].filter(Boolean).join(' ');
   $('holdersCoverage').textContent=`Scanned ${data.totalNFTrees.toLocaleString()} NFTrees at checkpoint ${data.checkpoint}. Excluded ${data.excludedCount.toLocaleString()} project-owned NFTrees.`;
   $('holdersExclusions').textContent=`Excluded project wallet: ${(data.excludedWallets||[]).join(', ')}`;
  }catch{$('holdersStatus').textContent='The holders snapshot is temporarily unavailable. Please try again.';$('holdersRetry').hidden=false;}

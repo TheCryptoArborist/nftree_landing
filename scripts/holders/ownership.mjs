@@ -40,7 +40,25 @@ const OBJECT_FIELDS = `address version digest ${OWNER_FIELDS} asMoveObject { con
 // Collection pages do not download 5,000 image URLs/descriptions.
 const INVENTORY_FIELDS = `address version digest ${OWNER_FIELDS} asMoveObject { contents { type { repr } } }`;
 
-async function graphQL   (
+async function graphQL(graphqlUrl,query,variables,signal){
+  for(let attempt=0; ; attempt++){
+    try{return await requestPage(graphqlUrl,query,variables,signal)}
+    catch(error){
+      if(error.status!==429 || attempt>=2)throw error;
+      const retry=error.retryAfter;
+      const wait=retry == null ? 0 : /^\d+$/.test(retry) ? Number(retry)*1000 : Date.parse(retry)-Date.now();
+      if(wait>30000)throw error;
+      const delay=Math.max(1500*2**attempt,wait||0)+Math.floor(Math.random()*500);
+      signal?.throwIfAborted();
+      await new Promise((resolve,reject)=>{
+        const abort=()=>{clearTimeout(timer);reject(signal.reason)};
+        const timer=setTimeout(()=>{signal?.removeEventListener('abort',abort);resolve()},delay);
+        signal?.addEventListener('abort',abort,{once:true});
+      });
+    }
+  }
+}
+async function requestPage   (
   graphqlUrl        ,
   query        ,
   variables            ,
@@ -59,6 +77,9 @@ async function graphQL   (
       signal: controller.signal,
       cache: "no-store",
       credentials: "omit",
+    });
+    if (response.status===429) throw Object.assign(new Error('Holder lookup rate limited. No ranking published.'),{
+      status:429,retryAfter:response.headers?.get?.('retry-after')
     });
     if (!response.ok) throw new Error(`Holder snapshot data service returned HTTP ${response.status}. No ranking was published.`);
     const payload = await response.json()                                                        ;

@@ -9,8 +9,18 @@ export async function pilotFingerprint(wallet){
  const hash=await crypto.subtle.digest('SHA-256',bytes);
  return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
 }
+// A pilot invitation cannot override a verified permanent binding.
+export async function pairFingerprint(buyer,recipient){
+ if(!validWallet(buyer)||!validWallet(recipient)||buyer===recipient)throw Error('Two distinct Sui accounts required.');
+ const bytes=new TextEncoder().encode('NFTree.net/pool-pair/v1/'+buyer+'/'+recipient);
+ const hash=await crypto.subtle.digest('SHA-256',bytes);
+ return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+}
+export async function pilotPair(buyer,recipient,plan=pilotPlan()){
+ return await pilotBuyer(buyer,plan)&&await pairFingerprint(buyer,recipient)===plan.pairHash;
+}
 export async function pilotBuyer(wallet,plan=pilotPlan()){
- if(!plan||!validCode(plan.buyerHash)||!Number.isSafeInteger(plan.start)||
+ if(!plan||!validCode(plan.buyerHash)||!validCode(plan.pairHash)||!Number.isSafeInteger(plan.start)||
     !Number.isSafeInteger(plan.end)||plan.start<=0||plan.end<=plan.start||
     plan.end-plan.start>3600000||plan.payments!==false)
    throw Error('Pool pilot unavailable. No purchase was started.');

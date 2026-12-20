@@ -1,4 +1,4 @@
-import {accepting} from './pool-pilot.js';
+import {accepting,pilotPair} from './pool-pilot.js';
 import {pendingSale,checkReceipt} from './pool-capture.js';
 import {readPool} from './pool-read.js';
 import {poolPrice,allocation} from './allocation.js';
@@ -62,7 +62,7 @@ export function reviewMint({wallet,sign,current,price,pilot=false}){
    }
    check.onclick=async()=>{
     if(!ready())return finish();
-    check.disabled=true;buy.disabled=true;
+    reviewed=null;check.disabled=true;buy.disabled=true;
     $('poolAddress').textContent='';
     status.textContent='Verify the read-only message in your wallet…';
     try{
@@ -71,6 +71,12 @@ export function reviewMint({wallet,sign,current,price,pilot=false}){
      if(pilot){
       reviewed=null;
       if(!b){status.textContent='A permanent referrer is required for this pilot. Open Manage referrals.';return}
+      const matched=await pilotPair(wallet,b.recipient);
+      if(!ready())return finish();
+      if(!matched){
+       status.textContent='Your permanent referrer differs from the one selected for this pilot. No purchase was started. Your binding is unchanged.';
+       return;
+      }
       if(!accepting()){status.textContent='Pilot closed. Nothing was submitted.';return}
       reviewed={buyer:wallet,recipient:b.recipient};
       $('poolAddress').textContent=b.recipient;

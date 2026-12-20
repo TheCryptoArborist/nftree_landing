@@ -52,6 +52,15 @@ export async function recoveryDb(ctx,digest,data){
   globalThis.fixture.poolReaders={validator:{sale:async()=>{throw Error('Unavailable certificate')}}};
   assert.deepEqual(await run(),{...empty,unresolved:1});
   assert.equal((await conn.query('SELECT digest FROM nftree_pool_receipts WHERE digest=$1',[digest])).rowCount,0);
+  // No browser or local receipt. A missed retry must never cause another purchase.
+  tick=first+13*300000;
+  assert.deepEqual(await run(),empty);
+  tick=first+288*300000;
+  assert.deepEqual(await run(),{...empty,unresolved:1,lastAttempt:1});
+  assert.equal((await manual()).filter(r=>r.digest===digest).length,1);
+  assert.equal((await conn.query('SELECT digest FROM nftree_pool_receipts WHERE digest=$1',[digest])).rowCount,0);
+  console.log('POOL PASS exhausted recovery remains visible for manual review');
+  // Independent success scenario with evidence available at six hours.
   globalThis.fixture.poolReaders={validator:{sale:async id=>inspectSale(data,id)}};
   tick=first+72*300000;
   assert.deepEqual(await run(),{...empty,created:1});

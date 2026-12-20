@@ -173,7 +173,9 @@ def run(work,recovery=False):
             log.seek(0)
             output=log.read()
         print(output,flush=True)
-        for evidence in ('POOL PASS validator adapter recovery and rollback with synthetic evidence',
+        for evidence in ('POOL PASS wrong pair rolled back before submission',
+                         'POOL PASS exhausted recovery remains visible for manual review',
+                         'POOL PASS validator adapter recovery and rollback with synthetic evidence',
                          'POOL PASS single pilot consent and paused receipt recovery',
                          'POOL PASS manual review excludes active consent, redacts proofs and removes recovered cases',
                          'POOL PASS signed review recovered after outage without wallet, resubmission or payment',
@@ -205,7 +207,8 @@ if __name__=='__main__':
             'Rehearse signed pool recovery with tracking and payments disabled',
             'Publish read-only referral review and rehearse recovery with payments disabled',
             'Rehearse one-buyer tracking pilot with live capture disabled',
-            'Rehearse validator recovery with tracking and payments disabled'):
+            'Rehearse validator recovery with tracking and payments disabled',
+            'Rehearse paired pool admission and recovery with tracking disabled'):
         recovery=git('log','-1','--format=%s')==recovery_marker
         expected={'NETLIFY':'true','CONTEXT':'production','BRANCH':'main','SITE_ID':site,
                   'COMMIT_REF':git('rev-parse','HEAD')}

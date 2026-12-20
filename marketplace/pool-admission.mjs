@@ -1,9 +1,9 @@
 // Called only inside the consent transaction. Keep delayed receipt lookup
 // independent of this admission window and never reset the cap on pause.
-import {pilotBuyer,pilotPlan,accepting} from '../public/marketplace/pool-pilot.js';
+import {pilotPair,pilotPlan,accepting} from '../public/marketplace/pool-pilot.js';
 import {validWallet} from '../public/marketplace/protocol.js';
 export async function reservePilot(db,buyer,recipient,digest,plan=pilotPlan()){
- if(!validWallet(recipient)||buyer===recipient||!await pilotBuyer(buyer,plan))
+ if(!validWallet(recipient)||buyer===recipient||!await pilotPair(buyer,recipient,plan))
   throw Error('Ineligible pool review');
  // A separate statement after the transaction lock sees the previous winner
  // under READ COMMITTED. A signed but abandoned checkout uses the one slot.

@@ -36,35 +36,38 @@ def guard():
         os._exit(125)
 
 
-recovery_marker = 'Verify NFTree logical recovery without activation'
+recovery_marker = 'Verify NFTree recovery via private pipe without activation'
 
 
 def logical_recovery(work, safe):
-    import fcntl
     node=shutil.which('node')
     for name in ['recovery-data.mjs','recovery-restore.mjs']:
         shutil.copyfile(here/name,work/name)
-    # No named dump, credentials, customer data or child diagnostics in artifacts.
-    flags=os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING
-    with os.fdopen(os.memfd_create('nftree-recovery',flags),'w+b') as buf:
-        fd=buf.fileno()
-        reader={k:os.environ[k] for k in ['NETLIFY','CONTEXT','BRANCH','SITE_ID','URL',
-                'COMMIT_REF','NETLIFY_DB_URL','PATH'] if k in os.environ}
-        if not reader.get('NETLIFY_DB_URL'):
-            raise RuntimeError('No production reader available')
-        subprocess.run([node,here/'recovery-read.mjs',str(fd)],cwd=root,env=reader,
-                       pass_fds=(fd,),check=True,timeout=45,stdin=subprocess.DEVNULL,
-                       stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-        if not 0<os.fstat(fd).st_size<=24*1024*1024:
-            raise RuntimeError('Archive size outside limits')
-        fcntl.fcntl(fd,fcntl.F_ADD_SEALS,fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW |
-                    fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL)
-        buf.seek(0)
-        check=subprocess.run([node,work/'recovery-restore.mjs'],cwd=work,env=safe,
-                             stdin=buf,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
-                             preexec_fn=guard,check=True,timeout=60)
-        if check.stdout.strip()!=b'RECOVERY_OK':
-            raise RuntimeError('Recovery verification incomplete')
+    reader={k:os.environ[k] for k in ['NETLIFY','CONTEXT','BRANCH','SITE_ID','URL',
+            'COMMIT_REF','NETLIFY_DB_URL','PATH'] if k in os.environ}
+    if not reader.get('NETLIFY_DB_URL'):
+        raise RuntimeError('No production reader available')
+    reader['NFTREE_VERIFIED_COMMIT']=subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()
+    # Dedicated anonymous pipe. Never route the export through stdout or a log file.
+    source,sink=os.pipe()
+    with os.fdopen(source,'rb') as incoming, os.fdopen(sink,'wb') as outgoing:
+        with subprocess.Popen([node,here/'recovery-read.mjs',str(sink)],cwd=root,env=reader,
+                             pass_fds=(sink,),stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL) as child:
+            outgoing.close()
+            try:
+                check=subprocess.run([node,work/'recovery-restore.mjs'],cwd=work,env=safe,
+                                     stdin=incoming,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+                                     preexec_fn=guard,timeout=100)
+                incoming.close()
+                rc=child.wait(timeout=5)
+                if rc:
+                    raise RuntimeError(f'Read-only export stopped at stage {rc}')
+                if check.returncode or check.stdout.strip()!=b'RECOVERY_OK':
+                    raise RuntimeError(f'Isolated restore stopped at stage {check.returncode}')
+            finally:
+                if child.poll() is None:
+                    child.kill()
 
 
 def run(work,recovery=False):
@@ -185,6 +188,9 @@ if __name__=='__main__':
         if os.getenv('URL','').rstrip('/')!='https://nftree.net' or any(
                 os.getenv(k)!=v for k,v in expected.items()):
             raise SystemExit('NFTree.net production builder required')
+        if recovery and (git('rev-parse','HEAD:netlify/database/migrations')!='257bb046e053dbfcc60556f4e10cff8b8f79595b' or
+                         git('rev-parse','HEAD:marketplace')!='5986ed4a2191faa1d029fba580c22661f9421d00'):
+            raise SystemExit('Recovery input mismatch')
         with tempfile.TemporaryDirectory(prefix='nftree-orders-',dir='/tmp') as tmp:
             run(Path(tmp),recovery)
         if recovery:

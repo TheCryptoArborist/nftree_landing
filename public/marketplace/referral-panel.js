@@ -4,11 +4,14 @@ import { suiPrice } from '../grove-market.js';
 import { SUI_NETWORK, suiLinkSeed, proofText, validCode, validWallet } from './protocol.js?v=4';
 
 const origin = 'https://nftree.net';
-async function verifyLink(wallet,code) {
+async function walletCode(wallet) {
   if (!validWallet(wallet)) return false;
   const bytes = new TextEncoder().encode(suiLinkSeed(wallet));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('') === code;
+  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+async function verifyLink(wallet,code) {
+  return validWallet(wallet) && await walletCode(wallet)===code;
 }
 const root = document.getElementById('affiliate');
 if (root && location.origin === origin && ['/', '/marketplace/', '/marketplace'].includes(location.pathname)) {
@@ -69,7 +72,7 @@ function mount() {
     });
     const result = await response.json().catch(()=>null);
     if (!result || !response.ok) throw Object.assign(Error(result?.error || 'Referral service unavailable. Please retry.'),{
-      invalidInvite:response.status===400&&result?.error==='Unknown referral link.'
+      invalidInvite:[400,404].includes(response.status)&&result?.error==='Unknown referral link.'
     });
     if (result.network !== SUI_NETWORK) throw Error('Referral network mismatch. Refresh and try again.');
     return result;
@@ -213,7 +216,62 @@ function mount() {
         networks.append(line);
       }
     }
+    if(bar)quick('Action').disabled=busy||loading;
     for (const button of root.querySelectorAll('button')) button.disabled = busy || loading;
+  }
+
+  const bar=document.getElementById('quickReferral');
+  const quick=id=>document.getElementById('quick'+id);
+  let mode,lookupId=0;
+  function displayQuick(state,note='',value=''){
+    mode=state;
+    quick('Note').textContent=note;
+    quick('Url').value=value;
+    quick('Url').hidden=!value;
+    quick('Share').hidden=!value||!navigator.share;
+    quick('Action').hidden=state==='checking';
+    quick('Action').textContent={ready:'Copy link',new:'Create my link',error:'Retry'}[state]||'';
+    render();
+  }
+  async function checkQuick(){
+    if(!bar)return;
+    const id=++lookupId,wallet=account?.accountAddress;
+    bar.hidden=!wallet;
+    quick('Wallet').textContent=wallet?wallet.slice(0,6)+'…'+wallet.slice(-4):'';
+    displayQuick('checking','Checking your link…');
+    if(!wallet)return;
+    try{
+      const value=await walletCode(wallet);
+      if(id!==lookupId)return;
+      const data=await api({action:'resolve',code:value});
+      if(id!==lookupId)return;
+      if(data.recipient!==wallet)throw Error();
+      displayQuick('ready','',origin+'/marketplace/?via='+value+'#referrals');
+    }catch(e){
+      if(id!==lookupId)return;
+      if(e.invalidInvite)displayQuick('new','One free signature registers your public wallet. No gas.');
+      else displayQuick('error','Could not verify your link.');
+    }
+  }
+  if(bar){
+    quick('Action').onclick=async()=>{
+      if(busy||loading||!account)return;
+      if(mode==='error')return checkQuick();
+      const id=lookupId;
+      if(mode==='new'){
+        quick('Note').textContent='Review the registration message in your wallet.';
+        await sign('register');
+        if(id===lookupId&&mode==='new')quick('Note').textContent=$('affiliateStatus').textContent;
+      }else if(mode==='ready'){
+        try{
+          await navigator.clipboard.writeText(quick('Url').value);
+          if(id===lookupId)quick('Note').textContent='Link copied.';
+        }catch{
+          if(id===lookupId){quick('Url').select();quick('Note').textContent='Copy the selected link.'}
+        }
+      }
+    };
+    quick('Share').onclick=()=>navigator.share({title:'NFTree',text:'I may earn 4% on eligible future NFTree sales.',url:quick('Url').value}).catch(()=>{});
   }
 
   window.addEventListener('nftree:account', event => {
@@ -227,6 +285,7 @@ function mount() {
     snapshot = null;
     busy = false;
     status('');
+    checkQuick();
     loadInvite(loading||selected?incoming:null,selected);
   });
 
@@ -273,6 +332,10 @@ function mount() {
         try{rememberBinding(wallet,result.binding.code)}catch{}
       }else known=false;
       snapshot = result;
+      if(bar&&result.affiliate){
+        lookupId++;
+        displayQuick('ready','',origin+'/marketplace/?via='+result.affiliate.code+'#referrals');
+      }
       status(purpose === 'register' ? 'Your referral link is ready.' : purpose === 'bind'
         ? 'Referral confirmed permanently. No payment was made.' : result.affiliate||result.binding ? 'Dashboard updated.' : 'You haven’t registered a referral link yet.');
     } catch (error) {
@@ -308,6 +371,7 @@ function mount() {
   }).catch(()=>{});
   window.addEventListener('pagehide', () => {
     revision++;generation++;attempt=null;
+    if(bar){lookupId++;bar.hidden=true;quick('Url').value=''}
     busy = false;
     snapshot = null;
     status('');
@@ -319,6 +383,6 @@ function mount() {
     document.querySelector('.tabs')?.before(section);
     section.scrollIntoView({block:'start'});
   }
-  window.addEventListener('pageshow',e=>{if(e.persisted)loadInvite()});
+  window.addEventListener('pageshow',e=>{if(e.persisted){loadInvite();checkQuick()}});
   loadInvite(incoming);
 }

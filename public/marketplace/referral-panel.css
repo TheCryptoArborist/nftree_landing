@@ -24,3 +24,13 @@
 #affiliate #affiliateSign,#affiliate #affiliateConnect {max-width:100%;white-space:normal;height:auto}
 #affiliate #affiliateStatus:not(:empty) {padding:.7rem .9rem;background:#0b2927;border-radius:.75rem}
 @media(max-width:520px){#affiliate .affiliateButtons button{width:100%}}
+
+#quickReferral:not([hidden]) {display:flex;align-items:center;flex-wrap:wrap;gap:.7rem;margin:1rem auto;width:min(94%,1200px);padding:.85rem 1rem;background:#0a2127;color:#eefcff;border:1px solid #27545a;border-radius:16px;box-sizing:border-box}
+#quickReferral [hidden],#quickReferral[hidden],#quickNote:empty {display:none!important}
+#quickReferral small,#quickNote {color:#bed7da}
+#quickNote {font-size:.9rem;flex:1 1 12rem}
+#quickReferral input {flex:1 1 16rem;min-width:0;background:#05141b;color:#d5fff4}
+#quickReferral :is(input,button) {border:1px solid #326264;border-radius:10px;min-height:44px;padding:.5rem .85rem;font:inherit;box-sizing:border-box}
+#quickReferral button {background:#57efc7;color:#032b24;cursor:pointer;font-weight:750}
+#quickReferral #quickShare {background:#14373b;color:white}
+@media(max-width:600px){#quickReferral :is(span,input){flex-basis:100%}#quickReferral button{flex:1}}

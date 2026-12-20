@@ -47,22 +47,32 @@ function clear(){
 }
 function lock(){
  clear();stop?.();stop=null;wallet=null;
+ $('connect').textContent='Connect wallet';
  $('account').replaceChildren();$('account').disabled=true;$('verify').disabled=true;
  $('lock').hidden=true;$('connect').disabled=!wallets.length;status('Locked. Reconnect to view receipts.');
 }
 function find(){
  if(wallet)return;
+ const selected=wallets[$('provider').selectedIndex];
  wallets=providers(registry);
  $('provider').replaceChildren(...wallets.map((w,i)=>new Option(w.name,String(i))));
+ if(wallets.includes(selected))$('provider').selectedIndex=wallets.indexOf(selected);
  $('connect').disabled=!wallets.length;
- if(!wallets.length)status('No compatible wallet found. Open your Sui wallet and refresh.');
+ status(wallets.length?'Connect independently of your homepage wallet. Verification uses a free personal message.':'No compatible wallet found. Open your Sui wallet and refresh.');
 }
+const eligible=w=>accounts(w).filter(a=>allowed.includes(a.address));
 function shared(){
  clear();
- const list=accounts(wallet).filter(a=>allowed.includes(a.address));
+ const list=eligible(wallet);
+ $('connect').disabled=false;
+ $('connect').textContent=list.length?'Reconnect':'Retry connection';
  $('account').replaceChildren(...list.map(a=>new Option((a.address===projectAdmin?'Admin':'Tree Fund')+' · '+short(a.address),a.address)));
  $('account').disabled=!list.length;$('verify').disabled=!list.length;
- status(list.length?'Verify with a personal message. No gas is required.':'Share the project admin or Tree Fund account in your wallet.');
+ if(list.length)return status('Choose Verify & view to sign a free personal message. No gas is required.');
+ $('account').add(new Option('No eligible account shared',''));
+ const shown=accounts(wallet).map(a=>short(a.address));
+ const reason=shown.length?'Shared Sui accounts include '+shown.slice(0,3).join(', ')+'.':'No Sui mainnet account shared.';
+ status(reason+' Unlock '+wallet.name+' and allow NFTree.net to access Admin '+short(projectAdmin)+' or Tree Fund '+short(destinations[1])+'. Then select Retry connection. Your homepage login can stay open.');
 }
 function draw(){
  const q=$('search').value.trim().toLowerCase().replace(/^#/,'');
@@ -109,14 +119,18 @@ function render(result){
  draw();
 }
 $('connect').onclick=async()=>{
- lock();wallet=wallets[$('provider').selectedIndex];
- const w=wallet;
+ lock();
+ const w=wallets[$('provider').selectedIndex],attempt=revision;
+ if(!w)return find();
+ wallet=w;
  try{
-  $('connect').disabled=true;await w.features['standard:connect'].connect();
-  if(wallet!==w)return;
+  $('connect').disabled=true;$('lock').hidden=false;
+  status('Checking '+w.name+'. Approve account access if prompted.');
+  if(!eligible(w).length)await w.features['standard:connect'].connect({silent:false});
+  if(wallet!==w||revision!==attempt)return;
   stop=w.features['standard:events']?.on('change',e=>{if(e.accounts&&wallet===w)shared()});
   $('lock').hidden=false;shared();
- }catch{lock();status('Connection cancelled. Try again.')}
+ }catch{if(wallet===w&&revision===attempt){lock();status('Unable to connect. Unlock your wallet and try again.')}}
 };
 $('verify').onclick=async()=>{
  clear();const v=revision,w=wallet,a=accounts(w).find(x=>x.address===$('account').value);
@@ -144,5 +158,10 @@ $('export').onclick=()=>{
  a.download='NFTree-pool-review.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 window.addEventListener('pagehide',lock);
-setInterval(()=>{if(wallet&&$('account').value&&!accounts(wallet).some(a=>a.address===$('account').value))lock()},1000);
+setInterval(()=>{
+ if(!wallet||$('connect').disabled)return;
+ const list=eligible(wallet);
+ const options=$('account').options;
+ if(list.length ? list.length!==options.length||list.some((a,i)=>a.address!==options[i].value) : $('account').value)shared();
+},1000);
 clear();find();registry.on('register',find);registry.on('unregister',()=>{lock();find()});

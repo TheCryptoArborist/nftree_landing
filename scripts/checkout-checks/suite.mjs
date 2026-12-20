@@ -443,10 +443,10 @@ try {
   assert.equal(resolved.code,code);
   assert.equal((await api({action:'resolve',code})).recipient,ref.toSuiAddress());
   await assert.rejects(pool.query("UPDATE nftree_referral_names SET name='SwitchName'"));
-  const prior=previous.key.toSuiAddress();
+  const returningAddress=previous.key.toSuiAddress();
   const priorReceipt=async()=> (await pool.query(
     'SELECT r.code,r.recipient,t.payment_digest FROM nftree_pool_reviews r JOIN nftree_pool_receipts t USING(digest) WHERE r.buyer=$1 AND t.digest=$2',
-    [prior,previous.digest])).rows;
+    [returningAddress,previous.digest])).rows;
   const history=await priorReceipt();
   assert.equal(history.length,1);
   assert.ok(history[0].payment_digest && history[0].recipient===null && history[0].code===null);

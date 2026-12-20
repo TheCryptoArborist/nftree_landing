@@ -1,4 +1,4 @@
-"""NFTree.net build only. Never import a live database connection."""
+"""NFTree.net only. Only dedicated read-only subprocesses receive production DB access."""
 import base64
 import ctypes as c
 import errno
@@ -36,7 +36,38 @@ def guard():
         os._exit(125)
 
 
-def run(work):
+recovery_marker = 'Verify NFTree logical recovery without activation'
+
+
+def logical_recovery(work, safe):
+    import fcntl
+    node=shutil.which('node')
+    for name in ['recovery-data.mjs','recovery-restore.mjs']:
+        shutil.copyfile(here/name,work/name)
+    # No named dump, credentials, customer data or child diagnostics in artifacts.
+    flags=os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING
+    with os.fdopen(os.memfd_create('nftree-recovery',flags),'w+b') as buf:
+        fd=buf.fileno()
+        reader={k:os.environ[k] for k in ['NETLIFY','CONTEXT','BRANCH','SITE_ID','URL',
+                'COMMIT_REF','NETLIFY_DB_URL','PATH'] if k in os.environ}
+        if not reader.get('NETLIFY_DB_URL'):
+            raise RuntimeError('No production reader available')
+        subprocess.run([node,here/'recovery-read.mjs',str(fd)],cwd=root,env=reader,
+                       pass_fds=(fd,),check=True,timeout=45,stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        if not 0<os.fstat(fd).st_size<=24*1024*1024:
+            raise RuntimeError('Archive size outside limits')
+        fcntl.fcntl(fd,fcntl.F_ADD_SEALS,fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW |
+                    fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL)
+        buf.seek(0)
+        check=subprocess.run([node,work/'recovery-restore.mjs'],cwd=work,env=safe,
+                             stdin=buf,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+                             preexec_fn=guard,check=True,timeout=60)
+        if check.stdout.strip()!=b'RECOVERY_OK':
+            raise RuntimeError('Recovery verification incomplete')
+
+
+def run(work,recovery=False):
     safe = dict(HOME=str(work),TMPDIR=str(work),PATH='/usr/bin:/bin',LANG='C',LC_ALL='C')
     def command(*args, isolated=True, timeout=60):
         subprocess.run(args, cwd=work, env=safe, check=True, timeout=timeout,
@@ -116,6 +147,9 @@ def run(work):
     try:
         del safe['LD_LIBRARY_PATH']
         safe['NFTREE_CHECKOUT_FIXTURE']=str(work)
+        if recovery:
+            logical_recovery(work,safe)
+            return
         # Require explicit completion evidence from the isolated process.
         with (work/'checks.log').open('w+') as log:
             subprocess.run([shutil.which('node'),work/'suite.mjs'],cwd=work,env=safe,
@@ -144,11 +178,16 @@ if __name__=='__main__':
         if 'NFTree read-only production checks passed and transaction rolled back' not in result.stdout.splitlines():
             raise RuntimeError('No confirmed read-only preflight result')
         print('NFTree read-only production checks passed and transaction rolled back',flush=True)
-    elif git('log','-1','--format=%s')==marker:
+    elif git('log','-1','--format=%s') in (marker,recovery_marker):
+        recovery=git('log','-1','--format=%s')==recovery_marker
         expected={'NETLIFY':'true','CONTEXT':'production','BRANCH':'main','SITE_ID':site,
                   'COMMIT_REF':git('rev-parse','HEAD')}
         if os.getenv('URL','').rstrip('/')!='https://nftree.net' or any(
                 os.getenv(k)!=v for k,v in expected.items()):
             raise SystemExit('NFTree.net production builder required')
         with tempfile.TemporaryDirectory(prefix='nftree-orders-',dir='/tmp') as tmp:
-            run(Path(tmp))
+            run(Path(tmp),recovery)
+        if recovery:
+            if os.path.lexists(tmp):
+                raise RuntimeError('Temporary database cleanup incomplete')
+            print('NFTree logical recovery, row comparisons, install, rollback and cleanup passed')

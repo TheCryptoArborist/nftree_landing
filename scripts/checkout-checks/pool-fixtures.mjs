@@ -63,6 +63,10 @@ export async function poolChecks({db,client,buyer,secondary,ref,sign,key,id,coun
   e.timestamp=new Date(0).toISOString();
   await assert.rejects(reconcilePool(ctx,digest));
   e.timestamp=time;
+  if(k===buyer){
+   const {recoveryDb}=await import('./recovery-db.mjs');
+   await recoveryDb(ctx,digest,d);
+  }
   if(k===buyer)await competingClaim(db,inspectSale(d,digest),id);
   const proposals=await Promise.all([reconcilePool(ctx,digest),reconcilePool(ctx,digest)]);
   assert.equal(proposals.filter(x=>x.created).length,k===secondary?0:1);

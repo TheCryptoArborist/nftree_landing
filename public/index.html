@@ -167,10 +167,17 @@
       </section>
 
       <section id="referrals" class="market-example" aria-label="Referral program">
+    <div class="ref-intro">
     <h3 class="commissionTitle"><strong>4%</strong> referral commission</h3>
     <p class="commissionExample">25 SUI purchase <span>=</span> <strong>1 SUI commission</strong></p>
-    <div id="affiliate" hidden>
     <p class="refMode">Registration is open. Tracking and payouts are off.</p>
+    <details class="ref-terms">
+      <summary>Who qualifies?</summary>
+    <p class="refRules">Only future eligible official NFTree purchases qualify. Past purchases, TradePort sales and resales are excluded.</p>
+    <p class="refRules"><strong>Already own NFTrees?</strong> You can still choose a referrer. Permanent choices stay in place. If you have a different temporary referrer, wait for it to expire.</p>
+    </details>
+    </div>
+    <div id="affiliate" hidden>
     <p id="affiliateAccount"></p>
     <p id="affiliateInvite" hidden></p>
     <p id="inviteTerms" hidden>Check the address above. Signing makes this referrer permanent across your linked wallets. You cannot change or remove it. No payment or gas.</p>
@@ -213,8 +220,6 @@
       <div id="affiliateNetworks"></div>
       <p>Link opens are estimates. Only confirmed wallets count.</p>
     </div>
-    <p class="refRules">Only future eligible official NFTree purchases qualify. Past purchases, TradePort sales and resales are excluded.</p>
-    <p class="refRules"><strong>Already own NFTrees?</strong> You can still choose a referrer. Permanent choices stay in place. If you have a different temporary referrer, wait for it to expire.</p>
   </div>
   </section>
 
@@ -239,11 +244,9 @@
 
         <div class="acquisition-grid" id="mint" aria-label="NFTree buying options">
           <article class="acquisition-card accent" id="mintFlow" tabindex="-1">
-            <span>Sales pool · Surprise artwork</span>
-            <h3>Buy the next available NFTree</h3>
-            <p>
-              You cannot choose the artwork or rarity. Both are revealed after purchase. <a href="https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items" target="_blank" rel="noopener noreferrer" style="color:#ffe272;text-decoration:underline">Choose your artwork on TradePort</a>
-            </p>
+            <span>Sales pool</span>
+            <h3>Mint a surprise NFTree</h3>
+            <p>Artwork and rarity are revealed after purchase.</p>
             <div class="sale-pool-summary" aria-label="NFTree mint inventory summary">
               <div>
                 <span>Available</span>
@@ -259,13 +262,12 @@
               </div>
             </div>
             <button id="poolBuyButton" type="button" class="button button-primary mint-now-button" data-mint-trigger>Connect wallet for sales pool</button>
-            <div class="sale-pool-grid sale-pool-rarity-grid" id="salePoolGrid" aria-label="Rarity breakdown across all NFTree sales inventory" aria-live="polite"></div>
             <p class="wallet-balance-summary" id="walletBalanceSummary" aria-live="polite" hidden></p>
           </article>
           <aside class="acquisition-card listing-path-card" aria-label="NFTree listing path">
-            <span>Browse listed NFTrees</span>
+            <span>Marketplace</span>
             <h3>Choose your NFTree</h3>
-            <p>Browse artwork and prices below. Current listings open on TradePort.</p>
+            <p id="listingAvailability">Checking current TradePort listings…</p>
             <div class="stats-grid compact listing-market-stats" aria-label="NFTree listing stats">
               <div class="stat-card">
                 <span>Listed</span>
@@ -276,9 +278,13 @@
                 <strong id="floorPrice">Loading</strong>
               </div>
             </div>
-            <a class="button button-secondary" href="https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items" rel="noreferrer" target="_blank">Choose on TradePort</a>
+            <a class="button button-secondary" href="/marketplace/">Browse marketplace</a>
           </aside>
         </div>
+        <details class="pool-rarities">
+          <summary>Available in the sales pool by rarity</summary>
+            <div class="sale-pool-grid sale-pool-rarity-grid" id="salePoolGrid" aria-label="Rarity breakdown across all NFTree sales inventory" aria-live="polite"></div>
+        </details>
 
         <div id="marketBrowse" class="market-sources" role="group" aria-label="Listing source">
           <button type="button" data-source="external" aria-pressed="true">TradePort listings</button>
@@ -320,32 +326,13 @@
         </div>
       </section>
 
-      <section class="footer-arcade-promo" aria-label="TREE Arcade">
-        <div class="footer-arcade-copy">
-          <span>Tree Arcade</span>
-          <strong>Play the TREE ecosystem games.</strong>
-          <p>Garden Battles is live now, with Arboretum and TREE FORCE '89 growing next inside TREE Arcade.</p>
+      <section class="arcade-links" aria-label="TREE Arcade">
+        <div>
+          <h2>TREE Arcade</h2>
+          <p>Try a free game without connecting a wallet.</p>
         </div>
-        <div class="footer-arcade-games" aria-label="TREE Arcade games">
-          <article class="footer-arcade-game">
-            <img src="/assets/tree-arcade-garden-battles-logo.jpg" alt="Garden Battles logo" loading="lazy" />
-            <span>Live now</span>
-            <strong>Garden Battles</strong>
-          </article>
-          <article class="footer-arcade-game">
-            <img src="/assets/tree-arcade-arboretum-logo.jpg" alt="Arboretum logo" loading="lazy" />
-            <span>In testing</span>
-            <strong>Arboretum</strong>
-          </article>
-          <article class="footer-arcade-game">
-            <img src="/assets/tree-arcade-force-89-logo.jpg" alt="TREE FORCE '89: Canopy Command logo" loading="lazy" />
-            <span>Coming soon</span>
-            <strong>TREE FORCE '89</strong>
-          </article>
-        </div>
-        <a class="button button-primary footer-arcade-button" href="https://tree-token.xyz/play/" rel="noreferrer" target="_blank">
-          Open TREE Arcade
-        </a>
+        <a class="button button-primary" href="https://tree-token.xyz/play/#free-games" rel="noreferrer" target="_blank">Play for free</a>
+        <a class="button button-secondary" href="https://tree-token.xyz/play/" rel="noreferrer" target="_blank">Open TREE Arcade</a>
       </section>
 
       <section class="impact-section" id="tree-fund" aria-labelledby="tree-fund-title">

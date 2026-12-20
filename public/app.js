@@ -623,7 +623,7 @@ function applySalePools(payload, live = true) {
   const displayTotal = rarityInventory.total || totalAvailable;
 
   if (elements.mintPoolCount) {
-    elements.mintPoolCount.textContent = displayTotal ? `${formatInteger(displayTotal)} available` : "No pool inventory";
+    elements.mintPoolCount.textContent = displayTotal ? formatInteger(displayTotal) : "No pool inventory";
   }
   if (elements.mintPriceLabel) elements.mintPriceLabel.textContent = priceLabel;
   if (elements.salePoolCount) elements.salePoolCount.textContent = displayTotal ? formatInteger(displayTotal) : "0";
@@ -683,8 +683,12 @@ function renderListings(expand = false) {
 function applyListings(payload) {
   const listings = Array.isArray(payload?.listings) ? payload.listings : [];
   state.listings = listings.length ? listings : fallbackListings;
-  elements.listedCount.textContent = listings.length ? String(payload.count ?? listings.length) : "Preview";
-  elements.floorPrice.textContent = listings.length ? payload.floorPrice || "Open" : "Open";
+  const availability = document.getElementById("listingAvailability");
+  if (availability) availability.textContent = listings.length
+    ? "Choose your artwork here. Current listings open on TradePort."
+    : "Live listings unavailable. Check TradePort for current prices.";
+  elements.listedCount.textContent = listings.length ? String(payload.count ?? listings.length) : "—";
+  elements.floorPrice.textContent = listings.length ? payload.floorPrice || "—" : "—";
   elements.tradeportCollection.href = payload?.collectionUrl || COLLECTION_URL;
 
   if (listings.length) {

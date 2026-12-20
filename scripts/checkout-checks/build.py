@@ -138,7 +138,13 @@ def run(work):
 if __name__=='__main__':
     def git(*args):
         return subprocess.check_output(['git',*args],text=True).strip()
-    if git('log','-1','--format=%s')==marker:
+    if git('log','-1','--format=%s')=='Read NFTree settlement prerequisites without migration':
+        result=subprocess.run(['node',here/'production-read.mjs'],cwd=root,check=True,
+                              stdout=subprocess.PIPE,text=True,timeout=35)
+        if 'NFTree read-only production checks passed and transaction rolled back' not in result.stdout.splitlines():
+            raise RuntimeError('No confirmed read-only preflight result')
+        print('NFTree read-only production checks passed and transaction rolled back',flush=True)
+    elif git('log','-1','--format=%s')==marker:
         expected={'NETLIFY':'true','CONTEXT':'production','BRANCH':'main','SITE_ID':site,
                   'COMMIT_REF':git('rev-parse','HEAD')}
         if os.getenv('URL','').rstrip('/')!='https://nftree.net' or any(

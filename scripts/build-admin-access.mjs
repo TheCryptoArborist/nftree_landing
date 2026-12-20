@@ -89,3 +89,15 @@ await writeFile(root+'marketplace/'+tool+'/index.html',page);
 }
 if (process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='https://nftree.net')
   await Promise.all([import('./admin-inventory-checks.mjs'),import('./admin-report-checks.mjs')]);
+
+// Standalone message check, shared through the existing isolated admin rewrite.
+await build({configFile:false,publicDir:false,build:{
+  emptyOutDir:false,outDir:'public/marketplace',
+  lib:{entry:'src/rehearsal.js',formats:['iife'],name:'NFTreeRehearsal',fileName:()=> 'rehearsal.js'}
+}});
+await writeFile('public/marketplace/rehearsal.css',(await readFile('public/admin-check/login.css','utf8'))+
+  'pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#effaff}#lock{background:transparent;color:#58efd0}');
+for(const ext of ['html','js','css']){
+  const file='marketplace/rehearsal.'+ext;
+  await copyFile('public/'+file,root+file);
+}

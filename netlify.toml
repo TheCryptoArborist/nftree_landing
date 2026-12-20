@@ -1,5 +1,5 @@
 [build]
-  command = "python3 scripts/garden-backend/run.py && node scripts/inventory-dashboard-checks.mjs && python3 scripts/nftree-move-build.py && python3 scripts/check-garden-move.py && python3 scripts/checkout-checks/build.py && npm run build"
+  command = "python3 scripts/garden-backend/run.py && node scripts/inventory-dashboard-checks.mjs && python3 scripts/nftree-move-build.py && python3 scripts/check-garden-move.py && python3 scripts/checkout-checks/build.py && npm run build && node scripts/build-admin-access.mjs"
   publish = "public"
 
 [build.environment]
@@ -14,6 +14,31 @@
 
 [functions."nftree-gallery"]
   included_files = ["public/index.html"]
+
+# Dedicated alias. Do not send admin navigation to the public SPA.
+[[redirects]]
+  from = "https://admin.nftree.net/"
+  to = "/admin-check/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "https://admin.nftree.net/access.js"
+  to = "/admin-check/login.js"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "https://admin.nftree.net/access.css"
+  to = "/admin-check/login.css"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "https://admin.nftree.net/*"
+  to = "/admin-check/unavailable.html"
+  status = 404
+  force = true
 
 [[redirects]]
   from = "/grove/:collector"
@@ -160,3 +185,13 @@
     Referrer-Policy = "no-referrer"
     X-Content-Type-Options = "nosniff"
     Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://graphql.mainnet.sui.io; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+
+[[headers]]
+  for = "/admin-check/*"
+  [headers.values]
+    Cache-Control = "private, no-store"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"
+    X-Robots-Tag = "noindex, nofollow"
+    X-Content-Type-Options = "nosniff"
+    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"

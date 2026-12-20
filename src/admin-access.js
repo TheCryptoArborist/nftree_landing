@@ -1,0 +1,91 @@
+import { getWallets } from '@mysten/wallet-standard';
+import { isValidPersonalMessageSignature } from '@mysten/sui/verify';
+import { projectAdmin } from '../public/marketplace/payout-proof.js';
+
+const origin='https://admin.nftree.net';
+if(location.origin===origin && window.top===window) start();
+
+function start(){
+  const el=id=>document.getElementById(id);
+  const status=message=>{el('status').textContent=message};
+  const registry=getWallets();
+  let wallets=[],active,account,stop,timer,epoch=0;
+  const match=list=>Array.from(list??[]).find(a=>a.address===projectAdmin && a.chains?.includes('sui:mainnet'));
+  el('address').textContent=projectAdmin;
+
+  function discover(){
+    if(active)return;
+    const preferred=wallets[el('provider').selectedIndex];
+    wallets=registry.get().filter(w=>w.features['standard:connect']?.connect &&
+      w.features['sui:signPersonalMessage']?.signPersonalMessage && w.features['standard:events']?.on);
+    el('provider').replaceChildren(...wallets.map((w,i)=>new Option(w.name,String(i))));
+    const pick=wallets.includes(preferred)?preferred:wallets.find(w=>/slush/i.test(w.name));
+    if(pick)el('provider').selectedIndex=wallets.indexOf(pick);
+    el('provider').disabled=el('connect').disabled=!wallets.length;
+    status(wallets.length?'Select your wallet and connect 45C4.':'Unlock Slush or enable its extension and refresh.');
+  }
+  function lock(message){
+    epoch++;
+    clearTimeout(timer);
+    active=account=null;
+    stop?.();stop=null;
+    el('verify').hidden=el('lock').hidden=true;
+    el('connect').hidden=false;
+    discover();
+    status(message);
+  }
+  el('lock').onclick=()=>lock('Locked. Your wallet permissions are unchanged.');
+  el('connect').onclick=async()=>{
+    const w=wallets[el('provider').selectedIndex];
+    if(!w||active)return;
+    const ticket=++epoch;
+    active=w;
+    el('provider').disabled=el('connect').disabled=true;
+    el('lock').hidden=false;
+    timer=setTimeout(()=>lock('Connection expired. Connect again.'),120000);
+    status('Choose the account ending in 45C4 in your wallet.');
+    try{
+      let latest;
+      stop=w.features['standard:events'].on('change',event=>{
+        if(ticket!==epoch||!Array.isArray(event.accounts))return;
+        latest=event.accounts;
+        if(account&&!match(latest))lock('Admin account access changed. Connect again.');
+      });
+      const result=match(w.accounts)?null:await w.features['standard:connect'].connect({silent:false});
+      if(ticket!==epoch)return;
+      const list=latest??result?.accounts??w.accounts;
+      account=match(list);
+      if(!account)return lock('Admin 45C4 was not shared. Check the permissions for admin.nftree.net only. Leave nftree.net connected.');
+      el('connect').hidden=true;
+      el('verify').hidden=el('verify').disabled=false;
+      status('45C4 connected. Confirm the free personal message to verify ownership.');
+    }catch{if(ticket===epoch)lock('Connection cancelled or unavailable. Try again.')}
+  };
+  el('verify').onclick=async()=>{
+    if(!account||!active||el('verify').disabled)return;
+    const ticket=epoch;
+    el('verify').disabled=true;
+    status('Check the domain and address in your wallet. Approve only a personal message.');
+    try{
+      const until=Date.now()+90000;
+      const message=new TextEncoder().encode([
+        'NFTree admin wallet check',origin,'Sui mainnet',projectAdmin,
+        'Read-only identity check in this tab. No payout, transfer or account changes.',
+        'Expires '+new Date(until).toISOString(),'Nonce '+crypto.randomUUID()
+      ].join('\n'));
+      const {signature}=await active.features['sui:signPersonalMessage'].signPersonalMessage({account,message:message.slice()});
+      if(ticket!==epoch)return;
+      const valid=await isValidPersonalMessageSignature(message,signature,{address:projectAdmin});
+      if(ticket!==epoch)return;
+      if(!valid||Date.now()>=until)throw Error();
+      clearTimeout(timer);
+      timer=setTimeout(()=>lock('Verification expired. Connect again.'),600000);
+      el('verify').hidden=true;
+      status('Admin 45C4 verified. Check that your original homepage tab still shows 35D6. This check grants no access to private records.');
+    }catch{if(ticket===epoch)lock('Message cancelled, expired or unverifiable. Connect again.')}
+  };
+  registry.on('register',discover);
+  registry.on('unregister',()=>lock('Wallet list changed. Connect again.'));
+  window.addEventListener('pagehide',()=>lock('Locked.'));
+  discover();
+}

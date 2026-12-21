@@ -90,6 +90,10 @@ pre{overflow:auto;font-size:.8rem}
 header .shopping{flex-wrap:wrap;gap:.25rem 1rem}
 .shopping button,.shopping a{display:flex;align-items:center;min-height:44px;background:none;color:inherit;border:0;border-bottom:2px solid transparent;border-radius:0;font:inherit;padding:0}
 .shopping button[aria-pressed=true]{color:var(--mint);border-color:currentColor}
-.listingSource{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;color:var(--muted)}
+#externalInfo{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap;padding:1rem 0;color:var(--muted)}
 #peerSales h1{font-size:clamp(1.6rem,5vw,3rem);margin-bottom:1rem}
 @media(max-width:420px){header .shopping{font-size:.84rem;column-gap:.4rem}}
+.sourceBadge{display:inline-flex;align-items:center;padding:.18rem .55rem;border:1px solid;border-radius:999px;font-size:.76rem;font-weight:750;line-height:1.4}
+.sourceBadge.official{color:#78f6d7;background:#09332e;border-color:#237968}
+.sourceBadge.external{color:#d9c5ff;background:#271f40;border-color:#64538f}
+#feedStatus:not(:empty){margin:.75rem 0;color:var(--gold);font-size:.9rem}

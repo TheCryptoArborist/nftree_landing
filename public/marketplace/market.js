@@ -16,7 +16,8 @@ const money = value => suiPrice(String(value));
 const short = wallet => wallet.slice(0,6)+'…'+wallet.slice(-4);
 const origin = 'https://nftree.net';
 let unsubscribe, account;
-let items = [], view = 'official', limit = 16;
+let view = 'official', limit = 16;
+const catalogs = {official:[],external:[]};
 const wallet = () => window.NFTreeWalletMint;
 // Restrict catalog media to content-addressed paths from approved hosts.
 function media(value) {
@@ -29,8 +30,8 @@ function media(value) {
   } catch { return ''; }
 }
 
-const availability = {official:'Checking official inventory…',external:'Checking TradePort…'};
-const names = { official:'Official collection', external:'TradePort', community:'Community' };
+const availability = {official:'loading',external:'idle'};
+const names = { official:'NFTree.net', external:'TradePort' };
 
 function presentAccount() {
   window.dispatchEvent(new CustomEvent('nftree:account',{detail:account ?? null}));
@@ -263,7 +264,7 @@ function card(item) {
   const top = ui('div',null,'row');
   const rarity = ui('small',item.rarity);
   rarity.style.color = rarityStyle(item.rarity)?.color ?? '#c0cdd4';
-  top.append(ui('small',names[item.source]),rarity);
+  top.append(ui('span',names[item.source],'sourceBadge '+item.source),rarity);
   const bottom = ui('div',null,'row');
   bottom.append(ui('strong',money(item.price)),ui('span',item.source === 'external' ? 'Details ↗' : 'Checkout →'));
   meta.append(top,ui('b',item.name),bottom);
@@ -278,23 +279,29 @@ function render() {
   const valid = /^\d+(\.\d{0,9})?$/.test(price);
   const [whole, fraction=''] = price.split('.');
   const max = valid ? BigInt(whole+fraction.padEnd(9,'0')) : null;
-  const filtered = items.filter(x => x.source === view
-    && (!query || (x.name+' '+x.number).toLowerCase().includes(query))
+  const filtered = catalogs[view].filter(x => (!query || (x.name+' '+x.number).toLowerCase().includes(query))
     && (!$('rarity').value || x.rarity === $('rarity').value)
     && (max === null || BigInt(x.price) <= max));
   const sort = $('order').value;
   if (sort === 'number') filtered.sort((a,b)=>Number(a.number)-Number(b.number));
   if (sort === 'low' || sort === 'high') filtered.sort((a,b)=>
     (sort === 'low' ? 1 : -1)*Number(BigInt(a.price)-BigInt(b.price)));
+  const pending = availability[view] === 'loading';
+  const failed = availability[view] === 'failed';
   $('count').textContent = price && !valid ? 'Use up to 9 decimal places.' :
+    pending ? 'Loading listings…' : failed ? 'Listings unavailable' :
     filtered.length.toLocaleString()+' listing'+(filtered.length===1?'':'s');
-  $('source').textContent = view === 'official' ? 'Only verified project listings qualify for referrals. Legacy pools are separate.'
-    : 'TradePort listings open externally and do not earn referrals.';
+  $('source').hidden = view !== 'official';
+  $('externalInfo').hidden = view !== 'external';
+  $('feedStatus').textContent = !failed ? '' : view === 'external'
+    ? 'The TradePort feed is unavailable. Use the collection link above to browse directly.'
+    : 'NFTree.net listings are temporarily unavailable.';
+  $('retryFeed').hidden = !failed;
   $('grid').replaceChildren(...filtered.slice(0,limit).map(card));
-  if (!filtered.length) {
-    const empty = availability[view] || (view === 'official' && !items.some(x=>x.source === view)
-      ? 'Individually priced, project-owned NFTrees will appear here once direct listings open.' : 'No matching listings. Try clearing the filters.');
-    $('grid').append(ui('p',empty,'empty'));
+  if (!filtered.length && !pending && !failed) {
+    const available = catalogs[view].length;
+    $('grid').append(ui('p',available ? 'No matching listings. Try clearing the filters.' :
+      'No active listings on '+names[view]+'.','empty'));
   }
   $('more').hidden = limit >= filtered.length;
 }
@@ -327,10 +334,14 @@ async function start() {
     $('peerSales').hidden = !peer;
     for (const other of document.querySelectorAll('[data-view]')) other.setAttribute('aria-pressed',String(other === tab));
   };
-  $('listingSource').onchange = () => {
-    view = $('listingSource').value;
-    if (view === 'external') loadExternal();
-    update();
+  const tabs = document.querySelectorAll('button[data-source]');
+  for (const tab of tabs) tab.onclick = () => {
+    if (view === tab.dataset.source) return;
+    view = tab.dataset.source;
+    for (const other of tabs) other.setAttribute('aria-pressed',String(other === tab));
+    refreshOptions();
+    $('clear').click();
+    if (availability[view] === 'idle') load(view);
   };
   $('clear').onclick = () => {
     for (const id of ['search','max','rarity']) $(id).value = '';
@@ -346,39 +357,40 @@ async function start() {
   get('sale-pools').then(pool => {
     $('stock').textContent = pool.totalAvailable.toLocaleString()+' available · '+money(pool.mintPriceMist);
   }).catch(()=>{ $('stock').textContent = 'Pool inventory unavailable'; });
-  let loadingExternal = false;
-  function refreshOptions() {
-    const known = new Set(Array.from($('rarity').options,o=>o.value));
-    for (const rarity of new Set(items.map(x=>x.rarity))) if (!known.has(rarity)) $('rarity').add(new Option(rarity,rarity));
+  async function load(source) {
+    availability[source] = 'loading';
     render();
-  }
-  async function loadExternal() {
-    if (loadingExternal || !availability.external) return;
-    loadingExternal = true;
-    availability.external = 'Checking TradePort…';
     try {
-      const feed = await get('listings');
-      const seen = new Set(items.map(x=>x.id)), batch = [];
-      for (const x of feed.listings) {
-        if (seen.has(x.nftObjectId) || !/^0x[a-f0-9]{64}$/.test(x.nftObjectId) || !/^\d+$/.test(x.priceMist)) continue;
-        seen.add(x.nftObjectId);
-        batch.push({ source:'external',id:x.nftObjectId, number:x.nftreeNumber, name:x.name,
-          owner:x.owner, image:media(x.imageUrl), rarity:x.rarity || 'Unranked', price:x.priceMist });
+      if (source === 'official') {
+        const offers = catalogRows(await official({action:'official'}));
+        catalogs.official = offers.map(x=>({...x,source,name:'NFTree #'+x.number,
+          image:media(x.image),rarity:x.rarity || 'Unranked'}));
+      } else {
+        const feed = await get('listings');
+        if (!Array.isArray(feed.listings)) throw Error('Invalid listings');
+        catalogs.external = feed.listings.filter(x => /^0x[a-f0-9]{64}$/.test(x?.nftObjectId)
+          && /^\d+$/.test(x.priceMist)).map(x => ({source,id:x.nftObjectId,
+          number:x.nftreeNumber,name:x.name || 'NFTree #'+x.nftreeNumber,
+          owner:x.owner,image:media(x.imageUrl),rarity:x.rarity || 'Unranked',price:x.priceMist}));
       }
-      items.push(...batch);
-      availability.external = batch.length ? '' : 'No TradePort listings available.';
-    } catch { availability.external = 'TradePort inventory unavailable. Select TradePort to retry.'; }
-    finally { loadingExternal = false; refreshOptions(); }
+      availability[source] = 'ready';
+    } catch { availability[source] = 'failed'; }
+    if (view === source) {
+      refreshOptions();
+      render();
+    }
   }
-  try {
-    const offers = catalogRows(await official({action:'official'}));
-    const batch = offers.map(x=>({...x,source:'official',name:'NFTree #'+x.number,
-      image:media(x.image),rarity:x.rarity || 'Unranked'}));
-    const officialIds = new Set(batch.map(x=>x.id));
-    items = [...batch,...items.filter(x=>!officialIds.has(x.id))];
-    availability.official = '';
-  } catch { availability.official = 'Official inventory unavailable. Refresh to retry.'; }
-  refreshOptions();
+  function refreshOptions() {
+    const rarity = $('rarity'), selected = rarity.value;
+    const options = new Set(catalogs[view].map(x=>x.rarity));
+    rarity.replaceChildren(new Option('All rarities',''));
+    for (const value of options) rarity.add(new Option(value,value));
+    if (options.has(selected)) rarity.value = selected;
+  }
+  $('retryFeed').onclick = () => {
+    if (availability[view] === 'failed') load(view);
+  };
+  load('official');
   presentAccount();
 }
 

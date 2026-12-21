@@ -1,3 +1,4 @@
+import {permitted} from './primary-publication.js';
 import {Transaction,TransactionDataBuilder} from '@mysten/sui/transactions';
 import {bcs} from '@mysten/sui/bcs';
 import {fromBase64,toBase64,toHex} from '@mysten/sui/utils';
@@ -42,7 +43,7 @@ export async function prepareSigning(bytes,digest,validUntil){
   requireValid(toBase64(await Transaction.from(json).build())===encoded);
   let used=false;
   return async function sign(wallet,account,sessionValid,signal){
-    const allowed=()=>signingApproved && !signal.aborted && sessionValid() && Date.now()<validUntil &&
+    const allowed=()=>signingApproved && permitted(digest) && !signal.aborted && sessionValid() && Date.now()<validUntil &&
       location.origin==='https://admin.nftree.net' && window.top===window && compatible(wallet,account);
     requireValid(!used && allowed() && TransactionDataBuilder.getDigestFromBytes(fromBase64(encoded))===digest);
     used=true;
@@ -51,7 +52,7 @@ export async function prepareSigning(bytes,digest,validUntil){
     });
     requireValid(allowed() && signed.bytes===encoded &&
       await isValidTransactionSignature(fromBase64(encoded),signed.signature,{address:projectAdmin}) && allowed());
-    // Deliberately discard the signature. No execution, export, logging or storage.
-    return digest;
+    // Only the verified bytes and signature, held in memory until confirmation or expiry.
+    return Object.freeze({bytes:encoded,signature:signed.signature});
   };
 }

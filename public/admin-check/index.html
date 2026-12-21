@@ -4,8 +4,8 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src https://graphql.mainnet.sui.io; base-uri 'none'; form-action 'none'">
 <title>Admin wallet check · NFTree</title>
-<link rel="stylesheet" href="/access.css?v=5">
-<script defer src="/access.js?v=5"></script>
+<link rel="stylesheet" href="/access.css?v=6">
+<script defer src="/access.js?v=6"></script>
 </head><body>
 <header><strong>NFTree<span>.</span></strong><small>ADMIN &nbsp; / &nbsp; SUI MAINNET</small></header>
 <main>
@@ -37,9 +37,11 @@
 <button id="confirmReview" disabled>Confirm review only</button>
 <p id="confirmed" role="status"></p>
 <button id="signRelease" disabled>Sign with Slush · Disabled</button>
+<button id="submitRelease" disabled>Submit to Sui · Disabled</button>
+<p>Signing and submission are separate. After a submission attempt, only ownership checks retry automatically. If the status is uncertain, keep the digest and check it below.</p>
 </div>
 <p class="hold">Publishing is disabled. Reject any Slush transaction prompt during this review.</p>
-<details><summary>Verify a completed deployment</summary>
+<details id="history"><summary>Verify a completed deployment</summary>
 <p>After publication, paste the transaction digest from Slush. This checks the original receipt and current ownership. If the result is uncertain, do not publish again.</p>
 <label for="receipt">Publication transaction digest</label>
 <input id="receipt" maxlength="44" autocomplete="off" autocapitalize="none" spellcheck="false">

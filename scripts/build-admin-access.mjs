@@ -12,6 +12,9 @@ if(process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='h
   const source=await readFile('public/admin-check/login.js','utf8');
   const page=await readFile('public/admin-check/index.html','utf8');
   assert.match(page,/<button id="signRelease" disabled>/);
+  assert.match(page,/<button id="submitRelease" disabled>/);
+  assert.match(await readFile('src/primary-publication.js','utf8'),/export const permit=null;/);
+  assert.ok(!source.includes('mutation Publish('));
   for(const file of ['admin-access','primary-signing','primary-review']){
     const code=await readFile('src/'+file+'.js','utf8');
     assert.doesNotMatch(code,/signAndExecuteTransaction|executeTransaction|\bmutation\b/);
@@ -74,6 +77,8 @@ if(process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='h
   assert.equal(demo.controls.owner.textContent,other);
   assert.equal(demo.controls.signing.hidden,true);
   assert.equal(demo.controls.signRelease.disabled,true);
+  assert.equal(demo.controls.submitRelease.disabled,true);
+  await demo.controls.submitRelease.onclick();
   await demo.controls.signRelease.onclick();
   assert.equal(demo.signs(),1);
   demo.controls.lock.onclick();

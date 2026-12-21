@@ -1,5 +1,6 @@
+import {permit,permitted,previous,submitOnce,broadcast,verifyAfter} from './primary-publication.js';
 import {compatible} from './primary-signing.js';
-import {checksum,reviewRelease,verifyReceipt} from './primary-review.js';
+import {checksum,reviewRelease,verifyReceipt,beforePublication} from './primary-review.js';
 import { getWallets } from '@mysten/wallet-standard';
 import { isValidPersonalMessageSignature } from '@mysten/sui/verify';
 import { projectAdmin } from '../public/marketplace/payout-proof.js';
@@ -55,6 +56,8 @@ function start(){
   el('confirmReview').onclick=()=>{
     if(!matches())return;
     proposal.confirmed=proposal.result.digest;
+    if(permitted(proposal.confirmed) && compatible(active,account) && navigator.locks && previous()===null)
+      el('signRelease').disabled=false;
     el('confirmReview').disabled=el('confirmCode').disabled=true;
     el('confirmed').textContent='Review confirmed for this digest only. Nothing signed or submitted.';
   };
@@ -62,6 +65,8 @@ function start(){
     el('confirmCode').value=el('confirmed').textContent='';
     el('confirmCode').disabled=false;
     el('confirmReview').disabled=true;
+    el('submitRelease').disabled=true;
+    if(proposal)proposal.signed=null;
     clearTimeout(stale);
     proposal?.controller.abort();
     proposal=null;
@@ -93,6 +98,13 @@ function start(){
     el('loginBody').hidden=true;
     el('deployment').hidden=false;
     el('estimate').focus();
+    try{
+      const saved=previous();
+      if(saved)void recover(saved);
+      else if(permit)void recover(permit.digest);
+    }catch{
+      el('releaseState').textContent='Publication history unavailable. Submission blocked.';
+    }
   };
   el('closeReview').onclick=()=>{closeReview();el('showReview').focus()};
   el('estimate').onclick=async()=>{
@@ -124,17 +136,73 @@ function start(){
       if(current===request){request=null;el('estimate').disabled=false}
     }
   };
-  el('signRelease').onclick=async()=>{
-    if(!proposal || proposal.confirmed!==proposal.result.digest || !verified() || el('signRelease').disabled)return;
-    const pending=proposal;
-    el('signRelease').disabled=true;
+  function valid(pending){
+    return proposal===pending && verified() && pending.confirmed===pending.result.digest &&
+      permitted(pending.confirmed) && Date.now()<pending.result.validUntil &&
+      compatible(active,account) && !pending.controller.signal.aborted;
+  }
+  async function recover(digest){
+    clearReview();
+    resetReceipt();
+    el('receipt').value=digest;
+    el('history').open=true;
+    const current=lookup=new AbortController();
+    el('verifyReceipt').disabled=true;
+    el('receiptState').textContent='Checking finality and ownership. Do not submit again.';
     try{
-      await pending.result.sign(active,account,()=>verified() && pending===proposal,pending.controller.signal);
-      if(proposal===pending)status('Signature checked and discarded. Nothing submitted.');
+      const report=await verifyAfter(digest,current.signal,verifyReceipt);
+      if(current!==lookup || !verified())return;
+      el('receiptState').textContent=report;
+      receiptExpiry=setTimeout(resetReceipt,120000);
     }catch{
-      if(proposal===pending)status('Signing unavailable or cancelled. Nothing submitted.');
+      if(current===lookup)el('receiptState').textContent='Publication status uncertain. Keep this digest and check ownership later. Do not resubmit.';
     }finally{
-      if(proposal===pending)closeReview();
+      if(current===lookup){lookup=null;el('verifyReceipt').disabled=false}
+    }
+  }
+  el('signRelease').onclick=async()=>{
+    const pending=proposal;
+    if(!pending || !valid(pending) || pending.started || el('signRelease').disabled)return;
+    pending.started=true;
+    el('signRelease').disabled=true;
+    const signal=pending.controller.signal;
+    try{
+      if(previous()!==null || !navigator.locks)throw Error();
+      const cost=await beforePublication(pending.confirmed,AbortSignal.any([signal,AbortSignal.timeout(25000)]));
+      if(!valid(pending) || cost!==pending.result.cost || previous()!==null)throw Error();
+      const signed=await pending.result.sign(active,account,()=>valid(pending),signal);
+      if(!valid(pending))return;
+      pending.signed=signed;
+      el('confirmed').textContent='Signed in Slush. Nothing submitted yet. Check the digest and gas before submitting.';
+      el('submitRelease').disabled=false;
+    }catch{
+      if(pending===proposal){
+        clearReview();
+        el('releaseState').textContent='Signing stopped. Check for an existing publication before continuing.';
+      }
+    }
+  };
+  el('submitRelease').onclick=async()=>{
+    const pending=proposal;
+    if(!pending?.signed || !valid(pending) || pending.sending || el('submitRelease').disabled)return;
+    pending.sending=true;
+    el('submitRelease').disabled=true;
+    const {confirmed:digest,controller:{signal}}=pending;
+    el('confirmed').textContent='Checking for a previous publication. Do not submit again.';
+    try{
+      await submitOnce({
+        digest,valid:()=>valid(pending),
+        preflight:async()=>{
+          const cost=await beforePublication(digest,AbortSignal.any([signal,AbortSignal.timeout(25000)]));
+          if(cost!==pending.result.cost)throw Error();
+        },
+        send:()=>broadcast(pending.signed,digest,signal,()=>valid(pending))
+      });
+    }catch{
+      // Even a failed response can follow a successful write. Only read from now on.
+    }finally{
+      pending.signed=null;
+      if(proposal===pending && verified())await recover(digest);
     }
   };
   window.addEventListener('focus',()=>{

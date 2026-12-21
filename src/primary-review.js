@@ -1,3 +1,4 @@
+import {permit} from './primary-publication.js';
 import {Transaction} from '@mysten/sui/transactions';
 import {bcs} from '@mysten/sui/bcs';
 import {isValidTransactionDigest,fromBase64,toBase64,toHex} from '@mysten/sui/utils';
@@ -74,13 +75,14 @@ export async function reviewRelease(signal){
   tx.setGasPayment([]);
   tx.setGasPrice(epoch.referenceGasPrice);
   tx.setGasBudget(budget);
-  const nonce=crypto.getRandomValues(new Uint32Array(1))[0];
+  const nonce=permit?.nonce ?? crypto.getRandomValues(new Uint32Array(1))[0];
   tx.setExpiration({ValidDuring:{minEpoch:String(epoch.epochId),maxEpoch:String(BigInt(epoch.epochId)+1n),
     minTimestamp:null,maxTimestamp:null,chain,nonce}});
   const [cap]=tx.publish({modules:[moduleBytes],dependencies:['0x1','0x2']});
   tx.transferObjects([cap],projectAdmin);
   const bytes=await tx.build();
   const digest=audit(bytes,moduleBytes,epoch,nonce);
+  if(permit)check(digest===permit.digest);
   const data=await query(simulate,{tx:{bcs:{value:toBase64(bytes)}}},signal);
   const {mist}=verify(data.simulateTransaction.effects.transaction.effects,epoch.epochId,digest);
   const validUntil=Math.min(Date.now(),Date.parse(checkpoint.timestamp))+120000;
@@ -137,4 +139,12 @@ export async function verifyReceipt(digest,signal){
   return ['Verified at checkpoint '+current.checkpoint.sequenceNumber+' · Market paused · Both controls held by 45C4',
     'Publication gas '+Number(mist)/1e9+' SUI','Package '+pkg,'Market '+created.Market.id,
     'AdminCap '+created.AdminCap.id,'UpgradeCap '+created.UpgradeCap.id].join('\n');
+}
+
+export async function beforePublication(digest,signal){
+  const existing=await query('query PriorPublication($digest:String!){chainIdentifier transaction(digest:$digest){digest}}',{digest},signal);
+  check(existing.chainIdentifier===chain && existing.transaction===null);
+  const refreshed=await reviewRelease(signal);
+  check(refreshed.digest===digest);
+  return refreshed.cost;
 }

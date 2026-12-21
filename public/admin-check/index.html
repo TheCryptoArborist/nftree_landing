@@ -2,14 +2,32 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src https://graphql.mainnet.sui.io; base-uri 'none'; form-action 'none'">
 <title>Admin wallet check · NFTree</title>
-<link rel="stylesheet" href="/access.css?v=2">
-<script defer src="/access.js?v=2"></script>
+<link rel="stylesheet" href="/access.css?v=3">
+<script defer src="/access.js?v=3"></script>
 </head><body>
 <header><strong>NFTree<span>.</span></strong><small>ADMIN &nbsp; / &nbsp; SUI MAINNET</small></header>
 <main>
-<nav id="adminTools" hidden aria-label="Admin tools"><a href="/marketplace/admin/">Inventory</a><a href="/marketplace/payouts/">Payout wallets</a><a href="/marketplace/settlements/">Settlements</a></nav>
+<nav id="adminTools" hidden aria-label="Admin tools"><a href="/marketplace/admin/">Inventory</a><a href="/marketplace/payouts/">Payout wallets</a><a href="/marketplace/settlements/">Settlements</a><a href="#deployment" id="showReview">Deployment review</a></nav>
+<section id="deployment" hidden aria-labelledby="releaseTitle">
+<small>PRIMARY MARKETPLACE · REVIEW ONLY</small>
+<h2 id="releaseTitle">Deployment review</h2>
+<p>Check a simulated publication on Sui mainnet. No wallet transaction, NFT transfer or payment will be requested.</p>
+<div class="quote"><small>ESTIMATED PUBLICATION GAS</small><strong id="cost">—</strong><p id="releaseState" role="status">Run a check for a fresh estimate.</p></div>
+<button id="estimate">Check release &amp; estimate gas</button>
+<p>2 SUI simulation limit. Setup, listing and purchase fees are separate.</p>
+<h3>Expected ownership</h3>
+<p>Both market administration and code upgrades would be controlled by <b>45C4</b>.</p>
+<code id="owner"></code>
+<details><summary>Release and transaction details</summary>
+<p>One module, then send the new UpgradeCap to 45C4. The market starts paused with no inventory or signing keys.</p>
+<small>MODULE SHA-256</small><code id="checksum"></code>
+<p>Release 9523dee · Sui dependencies 0x1 and 0x2</p></details>
+<p class="hold">Publishing is disabled. Reject any Slush transaction prompt during this review.</p>
+<button id="closeReview">Back to admin</button>
+</section>
+<div id="loginBody">
 <small>READ-ONLY ACCESS</small>
 <h1>Verify your admin wallet<span>.</span></h1>
 <p>Keep your NFTree homepage open. Approve access only for <b>admin.nftree.net</b>. If Slush asks to replace your homepage account, cancel.</p>
@@ -20,8 +38,8 @@
 <button id="connect" disabled>Connect admin wallet</button>
 <button id="verify" hidden>Verify read-only message</button>
 <p id="status" role="status">Available only at https://admin.nftree.net</p>
-<button id="lock" hidden>Lock this page</button>
+
 </section>
 <p>Verification stays in this tab for up to 10 minutes. No gas, payments, transfers or private records. Never enter a recovery phrase.</p>
 <p>Each tool requests its own read-only signature. Open Settlements for referral and treasury reports. To bring over saved prices, use Import drafts with an existing NFTree-drafts.json export.</p>
-</main></body></html>
+</div><button id="lock" hidden>Lock this page</button></main></body></html>

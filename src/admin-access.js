@@ -1,3 +1,4 @@
+import {checksum,reviewRelease} from './primary-review.js';
 import { getWallets } from '@mysten/wallet-standard';
 import { isValidPersonalMessageSignature } from '@mysten/sui/verify';
 import { projectAdmin } from '../public/marketplace/payout-proof.js';
@@ -13,6 +14,54 @@ function start(){
   const match=list=>Array.from(list??[]).find(a=>a.address===projectAdmin && a.chains?.includes('sui:mainnet'));
   el('address').textContent=projectAdmin;
 
+  let expires=0, request, stale;
+  function clearReview(){
+    clearTimeout(stale);
+    request?.abort();
+    request=null;
+    el('estimate').disabled=false;
+    el('cost').textContent='—';
+    el('releaseState').textContent='Run a check for a fresh estimate.';
+  }
+  function closeReview(){
+    clearReview();
+    el('deployment').hidden=true;
+    el('loginBody').hidden=false;
+  }
+  function verified(){
+    return account?.address===projectAdmin && active && Date.now()<expires && !el('adminTools').hidden;
+  }
+  el('showReview').onclick=event=>{
+    event.preventDefault();
+    if(!verified())return;
+    el('owner').textContent=projectAdmin;
+    el('checksum').textContent=checksum;
+    el('loginBody').hidden=true;
+    el('deployment').hidden=false;
+    el('estimate').focus();
+  };
+  el('closeReview').onclick=()=>{closeReview();el('showReview').focus()};
+  el('estimate').onclick=async()=>{
+    if(!verified() || el('deployment').hidden || request)return;
+    clearReview();
+    const current=request=new AbortController();
+    const timeout=setTimeout(()=>current.abort(),25000);
+    el('estimate').disabled=true;
+    el('releaseState').textContent='Checking bytecode, ownership and gas…';
+    try{
+      const result=await reviewRelease(current.signal);
+      if(request!==current || !verified() || current.signal.aborted)return;
+      el('cost').textContent=result.cost;
+      el('releaseState').textContent='Verified release, paused market and both owners. Network checkpoint '+result.checkpoint+' · '+new Date().toLocaleTimeString();
+      el('estimate').textContent='Refresh estimate';
+      stale=setTimeout(clearReview,120000);
+    }catch{
+      if(current===request)el('releaseState').textContent='Could not verify the release and gas. Retry before proceeding. No transaction was sent.';
+    }finally{
+      clearTimeout(timeout);
+      if(current===request){request=null;el('estimate').disabled=false}
+    }
+  };
   function discover(){
     if(active)return;
     const preferred=wallets[el('provider').selectedIndex];
@@ -25,6 +74,8 @@ function start(){
     status(wallets.length?'Select your wallet and connect 45C4.':'Unlock Slush or enable its extension and refresh.');
   }
   function lock(message){
+    expires=0;
+    closeReview();
     el('adminTools').hidden=true;
     epoch++;
     clearTimeout(timer);
@@ -82,8 +133,9 @@ function start(){
       clearTimeout(timer);
       timer=setTimeout(()=>lock('Verification expired. Connect again.'),600000);
       el('verify').hidden=true;
+      expires=Date.now()+600000;
       el('adminTools').hidden=false;
-      status('Admin 45C4 verified. Choose a tool above. Each tool verifies its own access.');
+      status('Admin 45C4 verified. Choose a tool above. Inventory and reports require separate verification.');
     }catch{if(ticket===epoch)lock('Message cancelled, expired or unverifiable. Connect again.')}
   };
   registry.on('register',discover);

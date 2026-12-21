@@ -19,3 +19,14 @@ button:disabled{opacity:.55;cursor:default}
 main a { color: inherit; font-weight: bold; }
 nav[hidden]{display:none}
 nav{display:flex;gap:12px 20px;flex-wrap:wrap;margin-bottom:28px;color:#61eecb}
+[hidden]{display:none!important}
+#deployment h2{font-size:clamp(1.6rem,5vw,2.15rem);letter-spacing:-.04em}
+#deployment code{display:block;font-size:.88rem;margin:.5rem 0}
+#deployment p{font-size:.93rem;margin:.65rem 0}
+.quote{padding:1rem;background:#041218;border-radius:1rem;margin-top:1rem}
+#cost{display:block;font-size:2rem;line-height:1.2}
+#deployment h3{margin:1rem 0 .25rem}
+#deployment details{border-block:1px solid #274149;padding:.9rem 0;margin:1rem 0}
+#deployment summary{cursor:pointer;color:#61eecb;font-weight:700}
+#deployment .hold{color:#ffdf84}
+#closeReview{background:#153341;color:#effaff}

@@ -31,7 +31,7 @@ if(process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='h
     const win=new EventTarget();
     win.top=win;
     win.addEventListener('wallet-standard:app-ready',e=>e.detail.register(wallet));
-    const doc={getElementById:id=>controls[id]??={selectedIndex:0,replaceChildren(){}}};
+    const doc={getElementById:id=>controls[id]??={selectedIndex:0,focus(){},replaceChildren(){}}};
     // Execute only the locally compiled client. No browser, secrets or network required.
     new Function('window','document','location','Option',bundle)(win,doc,{origin:url},class {});
     return {controls,share:list=>{shared=list;changed?.({accounts:list})},signs:()=>signs};
@@ -53,6 +53,8 @@ if(process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='h
   assert.equal(app.signs(),1);
   assert.match(c.status.textContent,/unverifiable/);
   assert.equal(c.adminTools.hidden,true);
+  c.showReview.onclick({preventDefault(){}});
+  assert.equal(c.deployment.hidden,true);
   // Test a valid proof with a disposable key only in memory. Never write this variant.
   assert.ok(source.includes(projectAdmin));
   const demo=run(origin,source.replaceAll(projectAdmin,other));
@@ -60,7 +62,12 @@ if(process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='h
   await demo.controls.verify.onclick();
   assert.match(demo.controls.status.textContent,/verified/);
   assert.equal(demo.controls.adminTools.hidden,false);
+  demo.controls.showReview.onclick({preventDefault(){}});
+  assert.equal(demo.controls.deployment.hidden,false);
+  assert.equal(demo.controls.owner.textContent,other);
   demo.controls.lock.onclick();
+  assert.equal(demo.controls.deployment.hidden,true);
+  assert.equal(demo.controls.cost.textContent,'—');
   assert.equal(demo.controls.adminTools.hidden,true);
   assert.equal(demo.controls.verify.hidden,true);
   console.log('Admin access checks passed on the NFTree.net production builder');

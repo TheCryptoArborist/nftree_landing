@@ -1,0 +1,82 @@
+import {Transaction} from '@mysten/sui/transactions';
+import {bcs} from '@mysten/sui/bcs';
+import {fromBase64,toBase64,toHex} from '@mysten/sui/utils';
+import {projectAdmin} from '../public/marketplace/payout-proof.js';
+import moduleBytes from './primary-release.b64?raw';
+
+export const checksum='f7ae25f2db736d4a2421756ea56841e607add145bd048aa60b5384c072d10ab1';
+const chain='4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
+const collection='f6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT';
+const read='query ReleaseNetwork {chainIdentifier epoch{epochId referenceGasPrice} checkpoint{sequenceNumber timestamp}}';
+const simulate=`query ReleaseCheck($tx: JSON!){
+ simulateTransaction(transaction:$tx,checksEnabled:true,doGasSelection:true){
+  effects{transaction{effects{effectsBcs objectChanges(first:50){
+    pageInfo{hasNextPage}
+    nodes{address outputState{asMoveObject{contents{bcs type{repr}}}}}
+  }}}}
+ }
+}`;
+function check(ok){if(!ok)throw Error('Unverified simulation');}
+async function query(query,variables,signal){
+  const response=await fetch('https://graphql.mainnet.sui.io/graphql',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,variables}),
+    credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal
+  });
+  check(response.ok);
+  const {data,errors}=await response.json();
+  check(data && !errors?.length);
+  return data;
+}
+function verify(fx,epoch){
+  const result=bcs.TransactionEffects.parse(fromBase64(fx.effectsBcs)).V2;
+  check(result.status.$kind==='Success' && result.executedEpoch===String(epoch));
+  const changes=result.changedObjects;
+  const packages=changes.filter(([,x])=>x.outputState.PackageWrite);
+  const objects=changes.filter(([,x])=>x.outputState.ObjectWrite);
+  check(packages.length===1 && objects.length===3 && !fx.objectChanges.pageInfo.hasNextPage);
+  const pkg=packages[0][0];
+  const required=new Set([pkg+'::primary::Market',pkg+'::primary::AdminCap','0x'+'2'.padStart(64,'0')+'::package::UpgradeCap']);
+  for(const [id,x] of objects){
+    check(x.idOperation.$kind==='Created');
+    const owner=x.outputState.ObjectWrite[1];
+    const content=fx.objectChanges.nodes.find(n=>n.address===id).outputState.asMoveObject.contents;
+    const type=content.type.repr;
+    check(required.delete(type));
+    const raw=fromBase64(content.bcs);
+    check('0x'+toHex(raw.slice(0,32))===id);
+    if(type.endsWith('::Market')){
+      // Pinned Market layout: UID, type vector, pause flag, four tables, empty keys, generation, confirmations.
+      check(owner.Shared && raw.length===286 && raw[32]===collection.length &&
+        new TextDecoder().decode(raw.slice(33,114))===collection && raw[114]===1 &&
+        [147,187,227,267].every(i=>raw.slice(i,i+8).every(v=>!v)) && raw.slice(275).every(v=>!v));
+    }else{
+      check(owner.AddressOwner===projectAdmin);
+      if(type.endsWith('::UpgradeCap'))check('0x'+toHex(raw.slice(32,64))===pkg);
+    }
+  }
+  check(required.size===0);
+  const g=result.gasUsed;
+  const mist=BigInt(g.computationCost)+BigInt(g.storageCost)-BigInt(g.storageRebate);
+  check(mist>0n && mist<=2000000000n);
+  return mist;
+}
+// No wallet adapter, arbitrary transaction input, signing callback or execution endpoint.
+export async function reviewRelease(signal){
+  check(location.origin==='https://admin.nftree.net' && window.top===window);
+  check(toHex(new Uint8Array(await crypto.subtle.digest('SHA-256',fromBase64(moduleBytes))))===checksum);
+  const {chainIdentifier,epoch,checkpoint}=await query(read,{},signal);
+  check(chainIdentifier===chain && Math.abs(Date.now()-Date.parse(checkpoint.timestamp))<120000);
+  const tx=new Transaction();
+  tx.setSender(projectAdmin);
+  tx.setGasPayment([]);
+  tx.setGasPrice(epoch.referenceGasPrice);
+  tx.setGasBudget(2000000000);
+  tx.setExpiration({ValidDuring:{minEpoch:String(epoch.epochId),maxEpoch:String(BigInt(epoch.epochId)+1n),
+    minTimestamp:null,maxTimestamp:null,chain,nonce:crypto.getRandomValues(new Uint32Array(1))[0]}});
+  const [cap]=tx.publish({modules:[moduleBytes],dependencies:['0x1','0x2']});
+  tx.transferObjects([cap],projectAdmin);
+  const bytes=await tx.build();
+  const data=await query(simulate,{tx:{bcs:{value:toBase64(bytes)}}},signal);
+  const mist=verify(data.simulateTransaction.effects.transaction.effects,epoch.epochId);
+  return {cost:(Number(mist)/1e9).toFixed(9).replace(/\.?0+$/,'')+' SUI',checkpoint:checkpoint.sequenceNumber};
+}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src https://graphql.mainnet.sui.io; base-uri 'none'; form-action 'none'">
+<title>Payout rehearsal · NFTree</title>
+<link rel="stylesheet" href="/access.css?v=7">
+<script defer src="/marketplace/confirm.js?v=1"></script>
+</head><body>
+<header><strong>NFTree<span>.</span></strong><small>SUI MAINNET · PREVIEW</small></header>
+<main id="deployment">
+<small>MARKETPLACE · READ ONLY</small>
+<h1>Payout rehearsal<span>.</span></h1>
+<p>Review one payout address for free. No admin login, signature or payment is required.</p>
+<section>
+<label for="role">Payout wallet</label>
+<select id="role" disabled><option value="">Choose a role</option></select>
+<code id="address"></code>
+<p id="sharing" role="status"></p>
+<button id="connect" hidden>Connect Slush for an address check</button>
+<button id="simulate" disabled>Check status &amp; estimate gas</button>
+<p id="status" role="status"></p>
+<div id="review" hidden>
+<div class="quote"><small>ESTIMATED GAS</small><strong id="cost"></strong><p>Gas limit 0.01 SUI. This rehearsal costs nothing.</p></div>
+<details><summary>Contract details</summary>Market<code id="market"></code>Call<code id="target"></code></details>
+<b>Unsigned digest</b><code id="digest"></code>
+<label for="suffix">Enter the last six characters, matching case</label>
+<input id="suffix" maxlength="6" autocomplete="off" autocapitalize="none" spellcheck="false">
+<button id="rehearse" disabled>Rehearse confirmation</button>
+<p id="result" role="status"></p>
+<button disabled>Sign with Slush · Disabled</button>
+<button disabled>Submit confirmation · Disabled</button>
+</div>
+</section>
+<p>Only the designated wallet can confirm on-chain. Confirmation does not open sales or transfer NFTs.</p>
+</main></body></html>

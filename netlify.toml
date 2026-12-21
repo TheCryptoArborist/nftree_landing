@@ -15,6 +15,12 @@
 [functions."nftree-gallery"]
   included_files = ["public/index.html"]
 
+[[redirects]]
+  from = "https://admin.nftree.net/confirm"
+  to = "/admin-check/confirm.html"
+  status = 200
+  force = true
+
 # Dedicated alias. Do not send admin navigation to the public SPA.
 [[redirects]]
   from = "https://admin.nftree.net/"

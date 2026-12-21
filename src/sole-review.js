@@ -197,13 +197,14 @@ async function preview(state,epoch,i,signal){
   return {mist:Number(cost),digest,budgetMist};
 }
 
-export async function payoutReview(signal){
+export async function payoutReview(signal,onlyAddress){
+  if(onlyAddress!==undefined)check(destinations.includes(onlyAddress));
   const state=await loadMarket(release.digest,signal);
   const {epoch,chainIdentifier}=await query(read,{},signal);
   check(chainIdentifier===chain);
   const wallets=await Promise.all(destinations.map(async(address,i)=>{
     const row={address,role:roles[i],confirmed:Boolean(state.consents & (1<<i))};
-    if(!row.confirmed)Object.assign(row,await preview(state,epoch,i,signal));
+    if(!row.confirmed && (onlyAddress===undefined || address===onlyAddress))Object.assign(row,await preview(state,epoch,i,signal));
     return row;
   }));
   const latest=await loadMarket(release.digest,signal);

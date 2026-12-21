@@ -131,3 +131,12 @@ for(const ext of ['html','js','css']){
   const file='marketplace/rehearsal.'+ext;
   await copyFile('public/'+file,root+file);
 }
+
+// Only expose the read-only rehearsal bundle through the existing admin asset route.
+await build({configFile:false,publicDir:false,build:{
+  emptyOutDir:false,outDir:root+'marketplace',
+  lib:{entry:'src/payout-rehearsal.js',formats:['iife'],name:'PayoutReview',fileName:()=> 'confirm.js'}
+}});
+const rehearsal=await readFile(root+'marketplace/confirm.js','utf8');
+assert.ok(rehearsal.includes('confirm_payout'));
+assert.doesNotMatch(rehearsal,/sui:sign|executeTransaction|standard:disconnect|\bmutation\b/);

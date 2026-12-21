@@ -13,12 +13,15 @@ if(process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='h
   const page=await readFile('public/admin-check/index.html','utf8');
   assert.match(page,/<button id="signRelease" disabled>/);
   assert.match(page,/<button id="submitRelease" disabled>/);
-  assert.match(await readFile('src/primary-publication.js','utf8'),/export const permit=null;/);
-  assert.ok(!source.includes('mutation Publish('));
+  const digest='CkKpztuRFSiczx6KwrFJhPrRBJ9d1vq2VEG4f5sT8JKb';
+  assert.ok(source.includes(digest));
+  assert.ok(source.includes('2026-12-21T12:00:00Z'));
+  assert.ok(!source.includes('window.mock'));
+  assert.equal(source.split('mutation Publish(').length,2);
   for(const file of ['admin-access','primary-signing','primary-review']){
     const code=await readFile('src/'+file+'.js','utf8');
     assert.doesNotMatch(code,/signAndExecuteTransaction|executeTransaction|\bmutation\b/);
-    if(file==='primary-signing')assert.ok(code.includes('const signingApproved=false;'));
+    if(file==='primary-signing')assert.ok(code.includes('const signingApproved=true;'));
   }
   const origin='https://admin.nftree.net';
   const key=Ed25519Keypair.generate();

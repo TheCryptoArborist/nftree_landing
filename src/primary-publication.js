@@ -3,9 +3,11 @@ import {TransactionDataBuilder} from '@mysten/sui/transactions';
 import {isValidTransactionSignature} from '@mysten/sui/verify';
 import {projectAdmin} from '../public/marketplace/payout-proof.js';
 
-// A separately approved build must pin ONE digest, its nonce and a deadline.
+// One reviewed publication. Any replacement requires a separate approval.
 // Never derive permission from the browser, query parameters or a wallet response.
-export const permit=null;
+export const permit=Object.freeze({
+  digest:'CkKpztuRFSiczx6KwrFJhPrRBJ9d1vq2VEG4f5sT8JKb',nonce:1375718280,until:Date.parse('2026-12-21T12:00:00Z')
+});
 export function permitted(digest){
   return !!permit && digest===permit.digest && isValidTransactionDigest(digest) &&
     Date.now()<permit.until && location.origin==='https://admin.nftree.net' && window.top===window;

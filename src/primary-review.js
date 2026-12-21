@@ -70,6 +70,7 @@ export async function reviewRelease(signal){
   check(toHex(new Uint8Array(await crypto.subtle.digest('SHA-256',fromBase64(moduleBytes))))===checksum);
   const {chainIdentifier,epoch,checkpoint}=await query(read,{},signal);
   check(chainIdentifier===chain && Math.abs(Date.now()-Date.parse(checkpoint.timestamp))<120000);
+  check(Date.parse(checkpoint.timestamp)<permit.until && String(epoch.epochId)==='1348');
   const tx=new Transaction();
   tx.setSender(projectAdmin);
   tx.setGasPayment([]);
@@ -85,7 +86,7 @@ export async function reviewRelease(signal){
   if(permit)check(digest===permit.digest);
   const data=await query(simulate,{tx:{bcs:{value:toBase64(bytes)}}},signal);
   const {mist}=verify(data.simulateTransaction.effects.transaction.effects,epoch.epochId,digest);
-  const validUntil=Math.min(Date.now(),Date.parse(checkpoint.timestamp))+120000;
+  const validUntil=Math.min(permit.until,Math.min(Date.now(),Date.parse(checkpoint.timestamp))+120000);
   check(Date.now()<validUntil && !signal.aborted);
   return {digest,validUntil,sign:await prepareSigning(bytes,digest,validUntil),cost:(Number(mist)/1e9).toFixed(9).replace(/\.?0+$/,'')+' SUI',checkpoint:checkpoint.sequenceNumber};
 }
@@ -142,6 +143,7 @@ export async function verifyReceipt(digest,signal){
 }
 
 export async function beforePublication(digest,signal){
+  check(digest===permit.digest);
   const existing=await query('query PriorPublication($digest:String!){chainIdentifier transaction(digest:$digest){digest}}',{digest},signal);
   check(existing.chainIdentifier===chain && existing.transaction===null);
   const refreshed=await reviewRelease(signal);

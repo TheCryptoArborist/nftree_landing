@@ -54,12 +54,14 @@ function start(){
   }
   el('confirmCode').oninput=()=>{el('confirmReview').disabled=!matches()};
   el('confirmReview').onclick=()=>{
-    if(!matches())return;
+    if(!matches() || !permitted(proposal.result.digest))return;
     proposal.confirmed=proposal.result.digest;
     if(permitted(proposal.confirmed) && compatible(active,account) && navigator.locks && previous()===null)
       el('signRelease').disabled=false;
     el('confirmReview').disabled=el('confirmCode').disabled=true;
-    el('confirmed').textContent='Review confirmed for this digest only. Nothing signed or submitted.';
+    el('confirmed').textContent=el('signRelease').disabled
+      ? 'Signing unavailable. Check Slush, browser storage and publication history.'
+      : 'Nothing signed or submitted. Review the gas limit and wallet before signing.';
   };
   function clearReview(){
     el('confirmCode').value=el('confirmed').textContent='';
@@ -101,7 +103,10 @@ function start(){
     try{
       const saved=previous();
       if(saved)void recover(saved);
-      else if(permit)void recover(permit.digest);
+      else if(!permitted(permit.digest)){
+        void recover(permit.digest);
+        el('releaseState').textContent='Publication window closed. Receipt checks only.';
+      }
     }catch{
       el('releaseState').textContent='Publication history unavailable. Submission blocked.';
     }
@@ -116,11 +121,15 @@ function start(){
     el('estimate').disabled=true;
     el('releaseState').textContent='Checking bytecode, ownership and gas…';
     try{
+      if(previous()!==null || !permitted(permit.digest)){
+        void recover(previous() || permit.digest);
+        return;
+      }
       const result=await reviewRelease(current.signal);
       if(request!==current || !verified())return;
       if(current.signal.aborted || Date.now()>=result.validUntil)throw Error();
       el('cost').textContent=result.cost;
-      el('releaseState').textContent='Verified release, paused market and both owners. Network checkpoint '+result.checkpoint+' · '+new Date().toLocaleTimeString();
+      el('releaseState').textContent='Simulation passed. Paused market and both owners verified at checkpoint '+result.checkpoint+' · '+new Date().toLocaleTimeString();
       el('estimate').textContent='Refresh estimate';
       proposal={controller:current,result};
       el('digest').textContent=result.digest;
@@ -160,10 +169,12 @@ function start(){
       if(current===lookup){lookup=null;el('verifyReceipt').disabled=false}
     }
   }
-  el('signRelease').onclick=async()=>{
+  el('signRelease').onclick=async event=>{
+    if(!event?.isTrusted)return;
     const pending=proposal;
     if(!pending || !valid(pending) || pending.started || el('signRelease').disabled)return;
     pending.started=true;
+    el('confirmed').textContent='Rechecking the transaction before opening Slush…';
     el('signRelease').disabled=true;
     const signal=pending.controller.signal;
     try{
@@ -182,10 +193,16 @@ function start(){
       }
     }
   };
-  el('submitRelease').onclick=async()=>{
+  el('submitRelease').onclick=async event=>{
+    if(!event?.isTrusted)return;
     const pending=proposal;
     if(!pending?.signed || !valid(pending) || pending.sending || el('submitRelease').disabled)return;
     pending.sending=true;
+    if(!window.confirm('Publish the paused NFTree marketplace on Sui mainnet? Wallet 45C4 pays up to 2 SUI. This cannot be undone.\n\n'+pending.confirmed)){
+      pending.sending=false;
+      return;
+    }
+    if(!valid(pending))return;
     el('submitRelease').disabled=true;
     const {confirmed:digest,controller:{signal}}=pending;
     el('confirmed').textContent='Checking for a previous publication. Do not submit again.';

@@ -29,14 +29,14 @@ export function audit(bytes,moduleBytes,epoch,nonce){
 }
 
 export function compatible(wallet,account){
-  return account?.address===projectAdmin && account.chains.includes(network) &&
+  return /^Slush(?: |$)/i.test(wallet?.name) && account?.address===projectAdmin && account.chains.includes(network) &&
     wallet?.accounts?.some(a=>a.address===projectAdmin && a.chains.includes(network)) &&
     wallet.features['sui:signTransaction']?.version==='2.0.0' &&
     typeof wallet.features['sui:signTransaction'].signTransaction==='function';
 }
 
-// A future release must explicitly authorize signing. No URL, storage or UI override.
-const signingApproved=false;
+// Signing also requires the pinned digest and a live review. No URL, storage or UI override.
+const signingApproved=true;
 export async function prepareSigning(bytes,digest,validUntil){
   const encoded=toBase64(bytes);
   const json=await Transaction.from(fromBase64(encoded)).toJSON();

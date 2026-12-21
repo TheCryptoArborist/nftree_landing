@@ -4,19 +4,19 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src https://graphql.mainnet.sui.io; base-uri 'none'; form-action 'none'">
 <title>Admin wallet check · NFTree</title>
-<link rel="stylesheet" href="/access.css?v=6">
-<script defer src="/access.js?v=6"></script>
+<link rel="stylesheet" href="/access.css?v=7">
+<script defer src="/access.js?v=7"></script>
 </head><body>
 <header><strong>NFTree<span>.</span></strong><small>ADMIN &nbsp; / &nbsp; SUI MAINNET</small></header>
 <main>
 <nav id="adminTools" hidden aria-label="Admin tools"><a href="/marketplace/admin/">Inventory</a><a href="/marketplace/payouts/">Payout wallets</a><a href="/marketplace/settlements/">Settlements</a><a href="#deployment" id="showReview">Deployment review</a></nav>
 <section id="deployment" hidden aria-labelledby="releaseTitle">
-<small>PRIMARY MARKETPLACE · REVIEW ONLY</small>
+<small>PRIMARY MARKETPLACE · SUI MAINNET</small>
 <h2 id="releaseTitle">Deployment review</h2>
-<p>Check a simulated publication on Sui mainnet. No wallet transaction, NFT transfer or payment will be requested.</p>
+<p>Check the estimate for free. Signing authorizes a real mainnet transaction. Submitting spends SUI. No NFT will move.</p>
 <div class="quote"><small>ESTIMATED PUBLICATION GAS</small><strong id="cost">—</strong><p id="releaseState" role="status">Run a check for a fresh estimate.</p></div>
 <button id="estimate">Check release &amp; estimate gas</button>
-<p>2 SUI simulation limit. Setup, listing and purchase fees are separate.</p>
+<p>Maximum publication gas is 2 SUI. Setup, listing and purchase fees are separate.</p>
 <h3>Expected ownership</h3>
 <p>Both market administration and code upgrades would be controlled by <b>45C4</b>.</p>
 <code id="owner"></code>
@@ -29,18 +29,18 @@
 <p id="walletCheck"></p>
 <p>45C4 would pay gas and receive both controls. The only transfer command assigns the newly created upgrade capability to 45C4. No NFT or payment recipient is included.</p>
 <small>UNSIGNED TRANSACTION DIGEST</small><code id="digest"></code>
-<p>Refreshing creates a new transaction digest. Review expires within two minutes.</p>
+<p>This release is limited to one digest. Refreshing resets your confirmation. Review expires within two minutes.</p>
 <h3>Confirm review</h3>
-<p>Rehearsal only. One package would be published on Sui mainnet with a 2 SUI gas limit. The market would start paused and empty.</p>
+<p>One package. Up to 2 SUI from 45C4. The market starts paused and empty. Verify the full digest before continuing.</p>
 <label for="confirmCode">Enter the last six characters of this digest</label>
 <input id="confirmCode" maxlength="6" autocomplete="off" autocapitalize="none" spellcheck="false">
-<button id="confirmReview" disabled>Confirm review only</button>
+<button id="confirmReview" disabled>Confirm review</button>
 <p id="confirmed" role="status"></p>
-<button id="signRelease" disabled>Sign with Slush · Disabled</button>
-<button id="submitRelease" disabled>Submit to Sui · Disabled</button>
+<button id="signRelease" disabled>Sign with Slush</button>
+<button id="submitRelease" disabled>Submit to Sui mainnet · Up to 2 SUI</button>
 <p>Signing and submission are separate. After a submission attempt, only ownership checks retry automatically. If the status is uncertain, keep the digest and check it below.</p>
 </div>
-<p class="hold">Publishing is disabled. Reject any Slush transaction prompt during this review.</p>
+<p class="hold">Controls close December 21, 2026 at 12:00 UTC. Never share a signature. A signed transaction may remain valid after this window closes.</p>
 <details id="history"><summary>Verify a completed deployment</summary>
 <p>After publication, paste the transaction digest from Slush. This checks the original receipt and current ownership. If the result is uncertain, do not publish again.</p>
 <label for="receipt">Publication transaction digest</label>
@@ -63,6 +63,6 @@
 <p id="status" role="status">Available only at https://admin.nftree.net</p>
 
 </section>
-<p>Verification stays in this tab for up to 10 minutes. No gas, payments, transfers or private records. Never enter a recovery phrase.</p>
-<p>Each tool requests its own read-only signature. Open Settlements for referral and treasury reports. To bring over saved prices, use Import drafts with an existing NFTree-drafts.json export.</p>
+<p>Verification stays in this tab for up to 10 minutes. Login costs no gas. Deployment requires a separate signature. Never enter a recovery phrase.</p>
+<p>Inventory and reports require separate verification. Open Settlements for referral and treasury reports. To bring over saved prices, use Import drafts with an existing NFTree-drafts.json export.</p>
 </div><button id="lock" hidden>Lock this page</button></main></body></html>

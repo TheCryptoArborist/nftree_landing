@@ -1,6 +1,7 @@
-import {permit,permitted,previous,submitOnce,broadcast,verifyAfter} from './primary-publication.js';
 import {compatible} from './primary-signing.js';
-import {checksum,reviewRelease,verifyReceipt,beforePublication} from './primary-review.js';
+import {checksum,reviewRelease,verifyReceipt as verifySole} from './sole-review.js';
+import {verifyReceipt as verifyOriginal} from './primary-review.js';
+const originalDigest='CkKpztuRFSiczx6KwrFJhPrRBJ9d1vq2VEG4f5sT8JKb';
 import { getWallets } from '@mysten/wallet-standard';
 import { isValidPersonalMessageSignature } from '@mysten/sui/verify';
 import { projectAdmin } from '../public/marketplace/payout-proof.js';
@@ -36,7 +37,9 @@ function start(){
     el('verifyReceipt').disabled=true;
     el('receiptState').textContent='Checking the finalized transaction and current owners…';
     try{
-      const report=await verifyReceipt(digest,current.signal);
+      const original=digest===originalDigest;
+      const report=(original?'Original market · ':'Single-admin market · ')+
+        await (original?verifyOriginal:verifySole)(digest,current.signal);
       if(current!==lookup || !verified() || current.signal.aborted)return;
       el('receiptState').textContent=report;
       receiptExpiry=setTimeout(resetReceipt,120000);
@@ -54,21 +57,16 @@ function start(){
   }
   el('confirmCode').oninput=()=>{el('confirmReview').disabled=!matches()};
   el('confirmReview').onclick=()=>{
-    if(!matches() || !permitted(proposal.result.digest))return;
+    if(!matches())return;
     proposal.confirmed=proposal.result.digest;
-    if(permitted(proposal.confirmed) && compatible(active,account) && navigator.locks && previous()===null)
-      el('signRelease').disabled=false;
     el('confirmReview').disabled=el('confirmCode').disabled=true;
-    el('confirmed').textContent=el('signRelease').disabled
-      ? 'Signing unavailable. Check Slush, browser storage and publication history.'
-      : 'Nothing signed or submitted. Review the gas limit and wallet before signing.';
+    el('confirmed').textContent='Review confirmed for this digest only. Nothing signed or submitted.';
   };
   function clearReview(){
     el('confirmCode').value=el('confirmed').textContent='';
     el('confirmCode').disabled=false;
     el('confirmReview').disabled=true;
     el('submitRelease').disabled=true;
-    if(proposal)proposal.signed=null;
     clearTimeout(stale);
     proposal?.controller.abort();
     proposal=null;
@@ -100,16 +98,6 @@ function start(){
     el('loginBody').hidden=true;
     el('deployment').hidden=false;
     el('estimate').focus();
-    try{
-      const saved=previous();
-      if(saved)void recover(saved);
-      else if(!permitted(permit.digest)){
-        void recover(permit.digest);
-        el('releaseState').textContent='Publication window closed. Receipt checks only.';
-      }
-    }catch{
-      el('releaseState').textContent='Publication history unavailable. Submission blocked.';
-    }
   };
   el('closeReview').onclick=()=>{closeReview();el('showReview').focus()};
   el('estimate').onclick=async()=>{
@@ -121,15 +109,11 @@ function start(){
     el('estimate').disabled=true;
     el('releaseState').textContent='Checking bytecode, ownership and gas…';
     try{
-      if(previous()!==null || !permitted(permit.digest)){
-        void recover(previous() || permit.digest);
-        return;
-      }
       const result=await reviewRelease(current.signal);
       if(request!==current || !verified())return;
       if(current.signal.aborted || Date.now()>=result.validUntil)throw Error();
       el('cost').textContent=result.cost;
-      el('releaseState').textContent='Simulation passed. Paused market and both owners verified at checkpoint '+result.checkpoint+' · '+new Date().toLocaleTimeString();
+      el('releaseState').textContent='Paused and empty. No dual module found in '+result.inspected+' packages with upgrade rights held by 45C4. Checkpoint '+result.checkpoint+' · '+new Date().toLocaleTimeString();
       el('estimate').textContent='Refresh estimate';
       proposal={controller:current,result};
       el('digest').textContent=result.digest;
@@ -138,88 +122,14 @@ function start(){
         : 'Signing support for 45C4 could not be confirmed. Review only.';
       el('signing').hidden=false;
       stale=setTimeout(clearReview,result.validUntil-Date.now());
-    }catch{
-      if(current===request)el('releaseState').textContent='Could not verify the release and gas. Retry before proceeding. No transaction was sent.';
+    }catch(error){
+      if(current===request)el('releaseState').textContent=error.message==='duplicate'
+        ? 'A dual module already exists. Check ownership below before continuing.'
+        : error.message==='funding' ? '45C4 needs a 2 SUI address balance for this simulation. Nothing was spent.' :
+        'Could not verify the release and gas. Retry before proceeding. No transaction was sent.';
     }finally{
       clearTimeout(timeout);
       if(current===request){request=null;el('estimate').disabled=false}
-    }
-  };
-  function valid(pending){
-    return proposal===pending && verified() && pending.confirmed===pending.result.digest &&
-      permitted(pending.confirmed) && Date.now()<pending.result.validUntil &&
-      compatible(active,account) && !pending.controller.signal.aborted;
-  }
-  async function recover(digest){
-    clearReview();
-    resetReceipt();
-    el('receipt').value=digest;
-    el('history').open=true;
-    const current=lookup=new AbortController();
-    el('verifyReceipt').disabled=true;
-    el('receiptState').textContent='Checking finality and ownership. Do not submit again.';
-    try{
-      const report=await verifyAfter(digest,current.signal,verifyReceipt);
-      if(current!==lookup || !verified())return;
-      el('receiptState').textContent=report;
-      receiptExpiry=setTimeout(resetReceipt,120000);
-    }catch{
-      if(current===lookup)el('receiptState').textContent='Publication status uncertain. Keep this digest and check ownership later. Do not resubmit.';
-    }finally{
-      if(current===lookup){lookup=null;el('verifyReceipt').disabled=false}
-    }
-  }
-  el('signRelease').onclick=async event=>{
-    if(!event?.isTrusted)return;
-    const pending=proposal;
-    if(!pending || !valid(pending) || pending.started || el('signRelease').disabled)return;
-    pending.started=true;
-    el('confirmed').textContent='Rechecking the transaction before opening Slush…';
-    el('signRelease').disabled=true;
-    const signal=pending.controller.signal;
-    try{
-      if(previous()!==null || !navigator.locks)throw Error();
-      const cost=await beforePublication(pending.confirmed,AbortSignal.any([signal,AbortSignal.timeout(25000)]));
-      if(!valid(pending) || cost!==pending.result.cost || previous()!==null)throw Error();
-      const signed=await pending.result.sign(active,account,()=>valid(pending),signal);
-      if(!valid(pending))return;
-      pending.signed=signed;
-      el('confirmed').textContent='Signed in Slush. Nothing submitted yet. Check the digest and gas before submitting.';
-      el('submitRelease').disabled=false;
-    }catch{
-      if(pending===proposal){
-        clearReview();
-        el('releaseState').textContent='Signing stopped. Check for an existing publication before continuing.';
-      }
-    }
-  };
-  el('submitRelease').onclick=async event=>{
-    if(!event?.isTrusted)return;
-    const pending=proposal;
-    if(!pending?.signed || !valid(pending) || pending.sending || el('submitRelease').disabled)return;
-    pending.sending=true;
-    if(!window.confirm('Publish the paused NFTree marketplace on Sui mainnet? Wallet 45C4 pays up to 2 SUI. This cannot be undone.\n\n'+pending.confirmed)){
-      pending.sending=false;
-      return;
-    }
-    if(!valid(pending))return;
-    el('submitRelease').disabled=true;
-    const {confirmed:digest,controller:{signal}}=pending;
-    el('confirmed').textContent='Checking for a previous publication. Do not submit again.';
-    try{
-      await submitOnce({
-        digest,valid:()=>valid(pending),
-        preflight:async()=>{
-          const cost=await beforePublication(digest,AbortSignal.any([signal,AbortSignal.timeout(25000)]));
-          if(cost!==pending.result.cost)throw Error();
-        },
-        send:()=>broadcast(pending.signed,digest,signal,()=>valid(pending))
-      });
-    }catch{
-      // Even a failed response can follow a successful write. Only read from now on.
-    }finally{
-      pending.signed=null;
-      if(proposal===pending && verified())await recover(digest);
     }
   };
   window.addEventListener('focus',()=>{

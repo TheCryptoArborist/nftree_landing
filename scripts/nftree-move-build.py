@@ -1,4 +1,5 @@
 """One NFTree.net production build only. No HTTP endpoint or wallet."""
+import base64
 import ctypes
 import errno
 import hashlib
@@ -10,7 +11,7 @@ import subprocess
 import tarfile
 import tempfile
 
-MARKER = "Rehearse 46 NFTree primary marketplace tests on NFTree.net"
+MARKER = "Verify NFTree primary release bytecode on NFTree.net"
 SITE = "4d62f7a3-d5c0-4808-a01e-d00b6e232d88"
 TREE = "a5de1a5fad21dae9d64b79d070191b556bf7c5af"
 FRAMEWORK = "2177079a531428cdd05fc726d1fe539ea82ca34c"
@@ -127,6 +128,35 @@ def main():
                 "Test result: OK. Total tests: 46; passed: 46; failed: 0" in log,
                 "Incomplete or unexpected test results")
         print("NFTree.net | all 46 pinned Move tests passed in the isolated VM")
+
+        # Rebuild twice from the source-only input. Never distribute a test module.
+        results = []
+        for index in range(2):
+            release = tmp / f"release-{index}"
+            for name in ("Move.toml", "Move.lock", "sources/primary.move"):
+                dest = release / name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(subprocess.check_output(["git", "show", "HEAD:contracts/primary/"+name]))
+            subprocess.run([cli, "move", "build"], cwd=release, env=env,
+                           stdin=subprocess.DEVNULL, check=True, timeout=180,
+                           preexec_fn=offline, close_fds=True)
+            require((release / "Move.lock").read_bytes() == lock, "Release dependency change")
+            folder = release / "build/primary"
+            require("test_mode: false" in (folder / "BuildInfo.yaml").read_text(), "Not release mode")
+            modules = list((folder / "bytecode_modules").glob("*.mv"))
+            require([m.name for m in modules] == ["primary.mv"], "Unexpected modules")
+            code = modules[0].read_bytes()
+            require(code.startswith(bytes.fromhex("a11ceb0b")) and
+                    not any(tag in code for tag in (b"unit_test_poison", b"fixture", b"primary_tests")) and
+                    all(tag in code for tag in (b"approve_inventory", b"revoke_inventory", b"buy", b"confirm_keys")),
+                    "Unexpected primary bytecode")
+            results.append(code)
+        require(results[0] == results[1], "Release bytecode mismatch")
+        code = results[0]
+        print("NFTREE_RELEASE_SHA256", hashlib.sha256(code).hexdigest(), len(code), flush=True)
+        # Only the compiled public module goes to the build log, never site assets.
+        for offset in range(0, len(code), 240):
+            print("NFTREE_RELEASE_MV", offset, base64.b64encode(code[offset:offset+240]).decode(), flush=True)
 
 
 if __name__ == "__main__":

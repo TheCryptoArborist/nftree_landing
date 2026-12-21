@@ -82,7 +82,9 @@ async function loadArtwork(url, external = false) {
 
 export async function createSocialCard({ title, score, imageUrl, nftIdentity = null, mode = "Garden Bot" }) {
   if (nftIdentity && !nftIdentity.imageUrl) throw new Error("This NFTree's artwork is unavailable. You can use battle artwork instead.");
-  const image = await loadArtwork(nftIdentity?.imageUrl || imageUrl, !!nftIdentity);
+  const image = mode === "Garden Bot" && !nftIdentity
+    ? await loadArtwork("/battle/assets/garden-bot-duel.webp").catch(() => loadArtwork(imageUrl))
+    : await loadArtwork(nftIdentity?.imageUrl || imageUrl, !!nftIdentity);
   const canvas = drawSocialCard(document.createElement("canvas"), { title, score, image, nftName: nftIdentity?.name, mode });
   const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("The card could not be created. Please try again.");

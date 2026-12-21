@@ -12,6 +12,8 @@ import tarfile
 import tempfile
 
 MARKER = "Verify NFTree primary release bytecode on NFTree.net"
+DUAL_MARKER = "Verify paused NFTree dual marketplace with synthetic assets"
+DUAL_TREE = "06a1903ae1ebb294e616c3a011b9d9c678b9434f"
 SITE = "4d62f7a3-d5c0-4808-a01e-d00b6e232d88"
 TREE = "a5de1a5fad21dae9d64b79d070191b556bf7c5af"
 FRAMEWORK = "2177079a531428cdd05fc726d1fe539ea82ca34c"
@@ -88,14 +90,21 @@ def offline():
 
 
 def main():
-    if git("log", "-1", "--format=%s") != MARKER:
+    marker = git("log", "-1", "--format=%s")
+    if marker not in (MARKER, DUAL_MARKER):
         return
+    dual = marker == DUAL_MARKER
+    module = "dual" if dual else "primary"
+    tree = DUAL_TREE if dual else TREE
+    count = 41 if dual else 46
+    root = "HEAD:contracts/" + module
     expected = {"NETLIFY": "true", "CONTEXT": "production", "BRANCH": "main",
                 "SITE_ID": SITE, "COMMIT_REF": git("rev-parse", "HEAD")}
     require(all(os.environ.get(k) == v for k, v in expected.items())
             and os.environ.get("URL", "").rstrip("/") == "https://nftree.net",
             "Refusing to run outside the NFTree.net production build")
     require(git("rev-parse", "HEAD:contracts/primary") == TREE, "Unexpected package tree")
+    require(git("rev-parse", root) == tree, "Unexpected rehearsal package")
     with tempfile.TemporaryDirectory(prefix="nftree-primary-") as scratch:
         tmp = Path(scratch)
         env = {"PATH": "/usr/bin:/bin", "HOME": scratch, "TMPDIR": scratch,
@@ -103,15 +112,16 @@ def main():
                "NO_COLOR": "1", "RAYON_NUM_THREADS": "2"}
         package = tmp / "primary"
         # Only committed source files. No local caches or website secrets.
-        for name in ("Move.toml", "Move.lock", "sources/primary.move",
-                     "tests/primary_tests.move", "tests/vectors.move"):
+        sources = ["Move.toml", "Move.lock", f"sources/{module}.move"]
+        tests = [f"tests/{module}_tests.move"] + ([] if dual else ["tests/vectors.move"])
+        for name in sources + tests:
             dest = package / name
             dest.parent.mkdir(exist_ok=True, parents=True)
-            dest.write_bytes(subprocess.check_output(["git", "show", "HEAD:contracts/primary/"+name]))
-        source = (package / "tests/primary_tests.move").read_text()
+            dest.write_bytes(subprocess.check_output(["git", "show", root+"/"+name]))
+        source = (package / tests[0]).read_text()
         cases = set(re.findall(r"(?m)^#\[test(?:,.*)?\]\s*fun (\w+)\(", source))
-        require(len(cases) == 46, "Expected 46 distinct test declarations")
-        print("NFTree.net | Move package", TREE, "| preparing pinned CLI and framework", flush=True)
+        require(len(cases) == count, "Unexpected test count")
+        print("NFTree.net | Move package", tree, "| preparing pinned CLI and framework", flush=True)
         cli = tools(tmp, env)
         lock = (package / "Move.lock").read_bytes()
         env["GIT_ALLOW_PROTOCOL"] = "file"
@@ -123,20 +133,20 @@ def main():
         print(log, flush=True)
         require(run.returncode == 0, "Move verification failed, exit "+str(run.returncode))
         require((package / "Move.lock").read_bytes() == lock, "Dependency lock changed")
-        passed = re.findall(r"\[\s*PASS\s*\]\s+primary::primary_tests::(\w+)", log)
-        require(len(passed) == 46 and set(passed) == cases and
-                "Test result: OK. Total tests: 46; passed: 46; failed: 0" in log,
+        passed = re.findall(rf"\[\s*PASS\s*\]\s+primary::{module}_tests::(\w+)", log)
+        require(len(passed) == count and set(passed) == cases and
+                f"Test result: OK. Total tests: {count}; passed: {count}; failed: 0" in log,
                 "Incomplete or unexpected test results")
-        print("NFTree.net | all 46 pinned Move tests passed in the isolated VM")
+        print(f"NFTree.net | all {count} pinned Move tests passed in the isolated VM")
 
         # Rebuild twice from the source-only input. Never distribute a test module.
         results = []
         for index in range(2):
             release = tmp / f"release-{index}"
-            for name in ("Move.toml", "Move.lock", "sources/primary.move"):
+            for name in sources:
                 dest = release / name
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_bytes(subprocess.check_output(["git", "show", "HEAD:contracts/primary/"+name]))
+                dest.write_bytes(subprocess.check_output(["git", "show", root+"/"+name]))
             subprocess.run([cli, "move", "build"], cwd=release, env=env,
                            stdin=subprocess.DEVNULL, check=True, timeout=180,
                            preexec_fn=offline, close_fds=True)
@@ -144,15 +154,20 @@ def main():
             folder = release / "build/primary"
             require("test_mode: false" in (folder / "BuildInfo.yaml").read_text(), "Not release mode")
             modules = list((folder / "bytecode_modules").glob("*.mv"))
-            require([m.name for m in modules] == ["primary.mv"], "Unexpected modules")
+            require([m.name for m in modules] == [module+".mv"], "Unexpected modules")
             code = modules[0].read_bytes()
+            tags = ((b"propose", b"approve", b"confirm_member", b"confirm_payout", b"buy", b"pause")
+                    if dual else (b"approve_inventory", b"revoke_inventory", b"buy", b"confirm_keys"))
             require(code.startswith(bytes.fromhex("a11ceb0b")) and
-                    not any(tag in code for tag in (b"unit_test_poison", b"fixture", b"primary_tests")) and
-                    all(tag in code for tag in (b"approve_inventory", b"revoke_inventory", b"buy", b"confirm_keys")),
+                    not any(tag in code for tag in (b"unit_test_poison", b"fixture", b"primary_tests", b"dual_tests")) and
+                    all(tag in code for tag in tags),
                     "Unexpected primary bytecode")
             results.append(code)
         require(results[0] == results[1], "Release bytecode mismatch")
         code = results[0]
+        if dual:
+            print("NFTREE_DUAL_REHEARSAL_SHA256", hashlib.sha256(code).hexdigest(), len(code), flush=True)
+            return
         print("NFTREE_RELEASE_SHA256", hashlib.sha256(code).hexdigest(), len(code), flush=True)
         # Only the compiled public module goes to the build log, never site assets.
         for offset in range(0, len(code), 240):

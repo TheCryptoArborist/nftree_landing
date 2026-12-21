@@ -1,3 +1,4 @@
+import {release} from './inventory-release.js';
 import {bcs} from '@mysten/sui/bcs';
 import {fromBase64} from '@mysten/sui/utils';
 import {Transaction,TransactionDataBuilder} from '@mysten/sui/transactions';
@@ -88,11 +89,11 @@ async function recorded(shared,checkpoint,item,price,signal) {
   check(data.chainIdentifier===chain && tx.digest===digest &&
     BigInt(tx.effects.checkpoint.sequenceNumber)<=BigInt(checkpoint.sequenceNumber));
   const result=audit(fromBase64(tx.transactionBcs),digest,tx.effects,item,price);
-  check(BigInt(result.plan.expiry)>BigInt(Date.parse(checkpoint.timestamp)));
-  return {...result,recorded:true,cp:checkpoint.sequenceNumber};
+  const expired=BigInt(result.plan.expiry)<=BigInt(Date.parse(checkpoint.timestamp));
+  return {...result,expired,recorded:true,cp:checkpoint.sequenceNumber};
 }
 
-async function rehearse(item,price,signal,readOnly=false) {
+async function rehearse(item,price,signal,readOnly=false,prior=null) {
   const data=await query(snapshot,{id:item.id,market,admin},signal);
   const {epoch,checkpoint}=data;
   const {nft,market:shared}=checkpoint.query;
@@ -108,6 +109,15 @@ async function rehearse(item,price,signal,readOnly=false) {
     String(asset.json.number)===item.number && asset.json.rarity===item.rarity);
   if (state.serial==='1' && state.plans.size==='1') return recorded(shared,checkpoint,item,price,signal);
   check(state.serial==='0' && state.plans.size==='0');
+  const time=Date.parse(checkpoint.timestamp);
+  if (prior) {
+    check(time>=prior.time && time<Number(prior.plan.expiry) && Math.abs(Date.now()-time)<60000);
+    const again=await query(simulate,{tx:{bcs:{value:prior.value}}},signal);
+    const checked=audit(fromBase64(prior.value),prior.digest,again.simulateTransaction.effects.transaction.effects,item,price);
+    check(checked.gas===prior.gas && checked.plan.evidence===prior.plan.evidence &&
+      checked.plan.expiry===prior.plan.expiry);
+    return time;
+  }
   if (readOnly) return null;
   const evidence=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(
     JSON.stringify([chain,pkg,market,checkpoint.sequenceNumber,admin,item.id,nft.version,nft.digest,item.mint,price])));
@@ -126,7 +136,8 @@ async function rehearse(item,price,signal,readOnly=false) {
     minTimestamp:null,maxTimestamp:null,chain,nonce:crypto.getRandomValues(new Uint32Array(1))[0]}});
   const m=t.sharedObjectRef({objectId:market,initialSharedVersion:1,mutable:true});
   const id=t.pure.id(item.id);
-  const expiry=Date.parse(checkpoint.timestamp)+3600000;
+  const expiry=release?.open(time) && item===pilot[0] && price===pilotPrice
+    ? Math.min(time+3600000,release.closes) : time+3600000;
   const terms=[t.pure.u64(0),t.pure.u64(price),t.pure.bool(false),t.pure.address(hash),
     t.pure.u64(expiry),
     t.sharedObjectRef({objectId:'0x6',initialSharedVersion:1,mutable:false})];
@@ -141,17 +152,23 @@ async function rehearse(item,price,signal,readOnly=false) {
   const effects=result.simulateTransaction.effects.transaction.effects;
   const checked=audit(bytes,digest,effects,item,price);
   check(checked.plan.evidence===hash && checked.plan.expiry===String(expiry));
-  return {...checked,recorded:false,cp:checkpoint.sequenceNumber};
+  const reviewed={...checked,time,value};
+  return {...reviewed,recorded:false,cp:checkpoint.sequenceNumber,
+    recheck:s=>rehearse(item,price,s,false,reviewed),
+    verify:s=>rehearse(item,price,s,true)};
 }
 
-export function mount(panel,rows,drafts,save,valid,signal) {
+export function mount(panel,rows,drafts,save,valid,signal,wallet) {
   const add=(parent,tag,text='')=>{
     const el=document.createElement(tag);
     el.textContent=text;
     parent.append(el);
     return el;
   };
-  add(panel,'small','45C4 · Simulation only');
+  add(panel,'small',release?'45C4 · #2501 only':'45C4 · Simulation only');
+  add(panel,'p',release?'Window '+new Date(release.opens).toUTCString()+' to '+new Date(release.closes).toUTCString()+
+    '. The approval plan expires at window close. Signing authorizes a real approval. Submission costs gas. Never share a signature.':
+    'Approval window closed. Signing and submission are disabled.');
   add(panel,'h2','Review inventory');
   add(panel,'p','Edit each price independently. Saving a draft only updates this browser. Check private commitments before any future approval.');
   const grid=add(panel,'div');
@@ -235,14 +252,15 @@ export function mount(panel,rows,drafts,save,valid,signal) {
         }
         const {cp,gas,digest,recorded}=result;
         status.textContent=(recorded?'Approval verified':'Passed')+' at '+sui(price)+' SUI · Paused · 4/4 wallets · Checkpoint '+cp+
-          (recorded?'. Do not repeat.':'. No approval recorded.');
+          (recorded?(result.expired?'. Plan expired. Do not retry.':'. Do not repeat.'):'. No approval recorded.');
         add(details,'p',(recorded?'Gas paid · ':'Estimated gas · ')+gas+' SUI');
         const info=add(details,'details');
         add(info,'summary',recorded?'Verified receipt':'Unsigned transaction');
         add(info,'p','45C4 · Propose and approve #'+item.number+' only. Gas limit '+sui(String(budget))+' SUI. No deposit or sale.');
         add(info,'code',digest);
         if (!recorded && first && saved?.price===pilotPrice && price===pilotPrice) {
-          const confirm=add(details,'button','Confirm review only');
+          const offered=release?.open(result.time) && release.open(Date.now());
+          const confirm=add(details,'button',offered?'Review #2501 for signing':'Confirm review only');
           confirm.type='button';
           confirm.onclick=()=>{
             if (!valid() || run.signal.aborted || Date.now()>=deadline || priceMist(input.value)!==price) {
@@ -251,11 +269,15 @@ export function mount(panel,rows,drafts,save,valid,signal) {
               return;
             }
             confirm.disabled=true;
-            add(details,'p','Reviewed in this tab. Nothing signed or sent.');
+            if (offered) {
+              release.attach({item,price,wallet,result,signal:run.signal,details,add,status,
+                current:()=>valid() && pending===run && Date.now()<deadline &&
+                  saved?.price===pilotPrice && priceMist(input.value)===pilotPrice});
+            } else add(details,'p','Reviewed in this tab. Nothing signed or sent.');
           };
         }
-        const deadline=Date.now()+120000;
-        timer=setTimeout(()=>{clear();status.textContent='Review expired. Check status again.';},120000);
+        const deadline=Math.min(Date.now()+120000,release?.open(Date.now())?release.closes:Infinity);
+        timer=setTimeout(()=>{clear();status.textContent='Review expired. Check status again.';},deadline-Date.now());
       } catch {
         if (!run.signal.aborted) status.textContent='Review blocked. Check custody, existing approvals and market status. Do not resubmit.';
       } finally {
@@ -266,6 +288,8 @@ export function mount(panel,rows,drafts,save,valid,signal) {
     if (first && saved?.price===pilotPrice) reviewPrice(true);
   }
   add(panel,'p','Each simulation checks one proposed price against the paused market. No listing or NFT transfer.');
-  add(panel,'button','Approve with Slush · Disabled').disabled=true;
-  add(panel,'button','Submit · Disabled').disabled=true;
+  if (!release) {
+    add(panel,'button','Approve with Slush · Disabled').disabled=true;
+    add(panel,'button','Submit · Disabled').disabled=true;
+  }
 }

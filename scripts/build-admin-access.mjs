@@ -99,6 +99,14 @@ await build({configFile:false,publicDir:false,build:{
   emptyOutDir:false,outDir:root+'marketplace/admin',
   lib:{entry:'src/inventory-preview.js',formats:['es'],fileName:()=> 'inventory-preview.js'}
 }});
+// Only the reviewed first approval is permitted in this fixed interval.
+const pilotBundle=await readFile(root+'marketplace/admin/inventory-preview.js','utf8');
+for(const term of ['mutation ApproveOriginal','sui:signTransaction','2026-12-21T15:57:00Z','2026-12-21T16:57:00Z','Sign #2501 with Slush'])
+  assert.ok(pilotBundle.includes(term));
+assert.doesNotMatch(pilotBundle,/sui:signAndExecute|[.]signAndExecuteTransaction|::deposit|::buy|::request_open|::open|::reprice|::cancel|standard:disconnect/);
+const controller=await readFile('src/inventory-window.js','utf8');
+assert.ok(controller.includes("price==='25000000000'") && controller.includes("item.number==='2501'"));
+assert.doesNotMatch(controller,/signAndExecute|fixture|mock|window\.test/);
 const inventorySource=await readFile('src/inventory-preview.js','utf8');
 assert.doesNotMatch(inventorySource,/signTransaction|signAndExecute|executeTransaction|mutation |request_open|::deposit|::buy|standard:disconnect/);
 assert.match(inventorySource,/checksEnabled:true/);

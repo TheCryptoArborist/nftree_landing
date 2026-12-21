@@ -49,14 +49,14 @@ async function showPrices() {
   const valid=()=>!session.signal.aborted && !!review && !$('workspace').inert &&
     hasAdmin(activeWallet) && localStorage.getItem(storageKey)===stored;
   try {
-    const {mount}=await import('./inventory-preview.js?v=2');
+    const {mount}=await import('./inventory-preview.js?v=3');
     if (!valid()) return;
     mount(panel,rows,drafts,(row,price)=>{
       if (!valid() || row.locked || !rows.includes(row)) throw Error();
       persist({...drafts,[row.id]:draft(row,price)},true);
       reset();
       status('Saved #'+row.number+' at '+sui(price)+' SUI in this browser. Review marks for this item cleared.');
-    },valid,session.signal);
+    },valid,session.signal,activeWallet);
     panel.hidden=false;
   } catch {
     if (!session.signal.aborted) {

@@ -99,16 +99,13 @@ await build({configFile:false,publicDir:false,build:{
   emptyOutDir:false,outDir:root+'marketplace/admin',
   lib:{entry:'src/inventory-preview.js',formats:['es'],fileName:()=> 'inventory-preview.js'}
 }});
-// Only the reviewed first approval is permitted in this fixed interval.
+// The combined listing is strictly a simulation. Block all transaction transports.
 const pilotBundle=await readFile(root+'marketplace/admin/inventory-preview.js','utf8');
-for(const term of ['mutation ApproveOriginal','sui:signTransaction','2026-12-21T15:57:00Z','2026-12-21T16:57:00Z','Sign #2501 with Slush'])
+for(const term of ['::dual::deposit','Simulate approval + listing','Rehearse repricing #2501','Signing and submission are disabled.'])
   assert.ok(pilotBundle.includes(term));
-assert.doesNotMatch(pilotBundle,/sui:signAndExecute|[.]signAndExecuteTransaction|::deposit|::buy|::request_open|::open|::reprice|::cancel|standard:disconnect/);
-const controller=await readFile('src/inventory-window.js','utf8');
-assert.ok(controller.includes("price==='25000000000'") && controller.includes("item.number==='2501'"));
-assert.doesNotMatch(controller,/signAndExecute|fixture|mock|window\.test/);
+assert.doesNotMatch(pilotBundle,/mutation |sui:sign|[.]signAndExecuteTransaction|executeTransaction\(|::buy|::request_open|::open|::reprice|::cancel|standard:disconnect/);
 const inventorySource=await readFile('src/inventory-preview.js','utf8');
-assert.doesNotMatch(inventorySource,/signTransaction|signAndExecute|executeTransaction|mutation |request_open|::deposit|::buy|standard:disconnect/);
+assert.doesNotMatch(inventorySource,/signTransaction|signAndExecute|executeTransaction|mutation |request_open|::buy|standard:disconnect/);
 assert.match(inventorySource,/checksEnabled:true/);
 assert.match(inventorySource,/state.paused===true && state.consents===15/);
 for (const dir of ['assets','marketplace/admin','marketplace/payouts','marketplace/settlements']) await mkdir(root+dir,{recursive:true});

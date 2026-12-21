@@ -57,7 +57,7 @@ export async function exercise([root,linked,recipient]){
    async w=>member[w]??null,async()=>p,market,at);
  const pending={market:id(),...rows[1],generation:1,currentGeneration:1,serial:2,until:now+60000};
  for(const [label,changes,member] of [
-   ['absent root approval',{},{}],['redirect before second signature',{recipient:id()}],
+   ['absent root approval',{},{}],['redirect before confirmation',{recipient:id()}],
    ['stale proposal',{generation:2}],['expired proposal',{until:now}],['wrong market',{market:id()}]]){
    try{await confirm(rows[1],member??{[root]:rows[0]},{...pending,...changes},pending.market,now)}
    catch(e){if(e.message!=='Hold referral for review')throw e;rejected.push(label);continue}

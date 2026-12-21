@@ -43,7 +43,7 @@ async def run():
             return await pages[address].evaluate('args=>Dual.sign(...args)',[address,body])
         await model.expose_function('fixtureSign',sign)
         async def approve(address,step):
-            target=owner if step['action']=='nominate' else developer
+            target=owner
             assert pages[address]==target
             return await target.evaluate('args=>Dual.approvalSign(...args)',[address,step])
         async def personal(address,message):

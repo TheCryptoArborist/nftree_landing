@@ -1,4 +1,5 @@
-// Closed pilot. Only the test VM can create a configured market.
+// Single-admin candidate. Retain the dual module name for the existing test runner.
+// Payout consent never grants administration. Related calls can share one signed PTB.
 // This standalone package shares no types or authority with the published market.
 module primary::dual;
 
@@ -43,7 +44,7 @@ public struct Nomination has copy, drop, store {
     member: Member, generation: u64, serial: u64,
 }
 public struct Market has key {
-    id: UID, developer: address, accepted: vector<u8>, paused: bool,
+    id: UID, accepted: vector<u8>, paused: bool,
     generation: u64, serial: u64, consents: u8, resume_until: u64,
     plans: Table<ID, Plan>, admitted: Table<ID, bool>,
     pending: Table<address, Nomination>, members: Table<address, Member>,
@@ -62,14 +63,13 @@ public struct Decision has copy, drop {
 public struct Status has copy, drop { market: ID, paused: bool, generation: u64 }
 
 fun init(ctx: &mut TxContext) {
-    // No setter. A release must replace the sentinel after wallet verification.
-    create(@0x0, ORIGINAL, ctx);
+    owner(ctx);
+    create(ORIGINAL, ctx);
 }
 
-fun create(developer: address, accepted: vector<u8>, ctx: &mut TxContext) {
-    assert!(developer != ADMIN, ERole);
+fun create(accepted: vector<u8>, ctx: &mut TxContext) {
     transfer::share_object(Market {
-        id: object::new(ctx), developer, accepted, paused: true,
+        id: object::new(ctx), accepted, paused: true,
         generation: 1, serial: 0, consents: 0, resume_until: 0,
         plans: table::new(ctx), admitted: table::new(ctx),
         pending: table::new(ctx), members: table::new(ctx),
@@ -77,14 +77,11 @@ fun create(developer: address, accepted: vector<u8>, ctx: &mut TxContext) {
 }
 
 #[test_only]
-public fun fixture<T>(developer: address, ctx: &mut TxContext) {
-    create(developer, type_name::with_original_ids<T>().into_string().into_bytes(), ctx)
+public fun fixture<T>(ctx: &mut TxContext) {
+    create(type_name::with_original_ids<T>().into_string().into_bytes(), ctx)
 }
 
 fun owner(ctx: &TxContext) { assert!(ctx.sender() == ADMIN, ERole) }
-fun second(m: &Market, ctx: &TxContext) {
-    assert!(m.developer != @0x0 && ctx.sender() == m.developer, ERole)
-}
 fun window(clock: &Clock, expiry: u64) {
     let now = clock.timestamp_ms();
     assert!(now < expiry && expiry - now <= 86400000, ETime)
@@ -103,7 +100,7 @@ public fun confirm_payout(m: &mut Market, ctx: &TxContext) {
     m.consents = m.consents | bit;
 }
 public fun pause(m: &mut Market, ctx: &TxContext) {
-    if (ctx.sender() != ADMIN) { second(m, ctx) };
+    owner(ctx);
     m.paused = true;
     m.generation = m.generation + 1;
     m.resume_until = 0;
@@ -116,7 +113,7 @@ public fun request_open(m: &mut Market, expiry: u64, clock: &Clock, ctx: &TxCont
     m.resume_until = expiry;
 }
 public fun open(m: &mut Market, generation: u64, expiry: u64, clock: &Clock, ctx: &TxContext) {
-    second(m, ctx);
+    owner(ctx);
     assert!(m.paused && generation == m.generation && m.resume_until == expiry, ETerms);
     window(clock, expiry);
     assert!(m.consents == 15, EConsents);
@@ -164,7 +161,7 @@ public fun nominate(m: &mut Market, buyer: address, root: address, recipient: Op
 }
 public fun confirm_member(m: &mut Market, buyer: address, root: address, recipient: Option<address>,
     until: u64, serial: u64, clock: &Clock, ctx: &TxContext) {
-    second(m, ctx);
+    owner(ctx);
     assert!(m.pending.contains(buyer), EApproval);
     let n = m.pending.remove(buyer);
     window(clock, until);
@@ -195,7 +192,7 @@ public fun propose(m: &mut Market, original: ID, revision: u64, price: u64, fixe
 }
 public fun approve(m: &mut Market, original: ID, serial: u64, revision: u64, price: u64,
     fixed: bool, evidence: address, expiry: u64, clock: &Clock, ctx: &TxContext) {
-    second(m, ctx);
+    owner(ctx);
     window(clock, expiry);
     assert!(m.plans.contains(original), EApproval);
     let mut p = m.plans.remove(original);
@@ -207,7 +204,7 @@ public fun approve(m: &mut Market, original: ID, serial: u64, revision: u64, pri
     record(m, original, p)
 }
 public fun revoke(m: &mut Market, original: ID, serial: u64, ctx: &TxContext) {
-    if (ctx.sender() != ADMIN) { second(m, ctx) };
+    owner(ctx);
     assert!(m.plans.contains(original) && m.plans.borrow(original).serial == serial, EApproval);
     m.plans.remove(original);
 }

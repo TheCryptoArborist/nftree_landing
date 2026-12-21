@@ -41,8 +41,7 @@ export async function planMembers(db,client,buyer,readMember){
   return pending;
 }
 
-// Re-read the permanent proof and the pending on-chain terms for a second
-// operator. Returns a review record only. A live market reader is not wired.
+// Re-read the permanent proof and pending terms before admin confirmation. Returns a review record only. A live market reader is not wired.
 export async function reviewConfirmation(db,client,buyer,readMember,readNomination,market,now){
   requireValid(validWallet(market)&&Number.isSafeInteger(now)&&now>0);
   const plan=await planMembers(db,client,buyer,readMember);

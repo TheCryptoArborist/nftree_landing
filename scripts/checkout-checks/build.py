@@ -70,7 +70,7 @@ def logical_recovery(work, safe):
                     child.kill()
 
 
-dual_marker = 'Verify paused NFTree permanent referrals and linked wallets'
+dual_marker = 'Verify paused NFTree sole administrator and permanent referrals'
 transport_marker = 'Rehearse NFTree private order signers with payments disabled'
 
 

@@ -26,8 +26,8 @@ export async function sign(address,body){
  check(key&&body.domain==='NFTree simulated only','test key');
  return {address,body,signature:(await key.signTransaction(await bytes(address,body))).signature};
 }
-export function market({owner,dev,identities,items,registry,marketId,time}){
- check(owner!==dev,'distinct operators');
+export function market({owner,dev,singleAdmin=false,identities,items,registry,marketId,time}){
+ check(singleAdmin ? dev===undefined : owner!==dev,'operator configuration');
  let state={halted:true,epoch:0,used:{},rows:{},holders:Object.fromEntries(items.map(i=>[i,owner])),
    funds:Object.fromEntries(identities.map(k=>[k.address,'200000000000'])),sales:[]};
  const members=structuredClone(registry);
@@ -40,7 +40,7 @@ export function market({owner,dev,identities,items,registry,marketId,time}){
   check(b.until>time.now && b.until<=time.now+120000,'expiry');
   check(!d.used[b.nonce],'replay');
   d.used[b.nonce]=true;
-  const admin=sender===owner||sender===dev;
+  const admin=sender===owner||(!singleAdmin&&sender===dev);
   if(action==='pause'){
    check(admin,'operator');d.halted=true;d.epoch++;return;
   }
@@ -57,7 +57,8 @@ export function market({owner,dev,identities,items,registry,marketId,time}){
     }
     else check(row?.status==='open'&&x.revision===row.revision+1,'revision');
    }
-   // First signature records a proposal. The other operator must approve exactly that version.
+   // Preserve the earlier two-wallet model only for historical comparisons.
+   if(!singleAdmin){
    const slot=action==='resume'?'resume':x.id;
    const pending=d.pending??={};
    const prior=pending[slot];
@@ -67,6 +68,7 @@ export function market({owner,dev,identities,items,registry,marketId,time}){
    check(prior.sender!==sender,'duplicate operator');
    check(action===prior.action&&equal(prior.terms,x)&&prior.until===b.until,'different proposal');
    delete pending[slot];
+   }
    if(action==='resume'){d.halted=false;return}
    d.rows[x.id]={...x,status:action==='list'?'approved':'open',until:b.until,epoch:d.epoch};
    return;

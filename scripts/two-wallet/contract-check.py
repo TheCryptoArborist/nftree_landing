@@ -35,8 +35,18 @@ with sync_playwright() as pw:
         }
       }
       const cases=[...tests.matchAll(/^#\[test(?:,.*)?\]\s*fun (\w+)\(/gm)].map(x=>x[1]);
-      assert(cases.length===50&&new Set(cases).size===50,'suite');
-      return {origin:location.origin,scope:'Source comparisons only, no Move execution',addressesMatched:4,
+      assert(cases.length===56&&new Set(cases).size===56,'suite');
+      const admin='0x485953e2eadf4aa02af950cf8e914fbd2b67523385e73c36118341459d8d45c4';
+      assert(src.includes('const ADMIN: address = @'+admin+';')&&
+        src.includes('fun owner(ctx: &TxContext) { assert!(ctx.sender() == ADMIN, ERole) }'),'admin');
+      const gated=['init','pause','request_open','open','nominate','confirm_member','propose','approve','revoke','deposit','reprice','cancel'];
+      const funcs=src.split(/\n(?:public )?fun /);
+      for(const name of gated){
+        const fn=funcs.find(f=>f.startsWith(name+'(')||f.startsWith(name+'<'));
+        assert(fn&&/\)\s*(?:: u64 )?\s*\{\s*owner\(ctx\);/.test(fn),name);
+      }
+      assert(!src.includes('second(')&&!src.includes('developer: address'),'second role');
+      return {admin,gated,origin:location.origin,scope:'Source comparisons only, no Move execution',addressesMatched:4,
         legMappingsMatched:5,splitComparisons:samples,testDeclarations:cases};
     }""",[Path('contracts/dual/sources/dual.move').read_text(),Path('contracts/dual/tests/dual_tests.move').read_text()]),indent=2))
     b.close()

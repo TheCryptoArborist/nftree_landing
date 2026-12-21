@@ -23,7 +23,7 @@ public struct Fake has key, store { id: UID }
 
 fun start(): Scenario {
     let mut s = ts::begin(ADMIN);
-    dual::fixture<Tree>(DEV, s.ctx());
+    dual::fixture<Tree>(s.ctx());
     s
 }
 
@@ -61,7 +61,7 @@ fun enroll(s: &mut Scenario, buyer: address, root: address, recipient: Option<ad
     let mut m = s.take_shared<Market>();
     let n = dual::nominate(&mut m, buyer, root, recipient, END, clock::borrow(), s.ctx());
     ts::return_shared(m);
-    s.next_tx(DEV);
+    s.next_tx(ADMIN);
     let mut m = s.take_shared<Market>();
     dual::confirm_member(&mut m, buyer, root, recipient, END, n, clock::borrow(), s.ctx());
     ts::return_shared(m)
@@ -95,7 +95,7 @@ fun deposit(s: &mut Scenario, n: u64) {
 
 fun list(s: &mut Scenario, price: u64, fixed: bool): ID {
     let (id, n) = propose(s, price, fixed, END);
-    approve(s, DEV, id, n, price, fixed);
+    approve(s, ADMIN, id, n, price, fixed);
     deposit(s, n);
     id
 }
@@ -127,7 +127,7 @@ fun change(s: &mut Scenario, id: ID) {
     let mut m = s.take_shared<Market>();
     let n = dual::propose(&mut m, id, 1, 42000000000, false, @0xe, END, clock::borrow(), s.ctx());
     ts::return_shared(m);
-    s.next_tx(DEV);
+    s.next_tx(ADMIN);
     let mut m = s.take_shared<Market>();
     dual::approve(&mut m, id, n, 1, 42000000000, false, @0xe, END, clock::borrow(), s.ctx());
     ts::return_shared(m);
@@ -144,7 +144,7 @@ fun referred() {
     let mut s = start();
     let id = list(&mut s, PRICE, true);
     enroll(&mut s, BUYER, BUYER, option::some(REF));
-    opening(&mut s, true, DEV);
+    opening(&mut s, true, ADMIN);
     checkout(&mut s, BUYER, option::some(REF), PRICE, 1, 1);
     delivered(&mut s, BUYER, id);
     received(&s, BUYBACK, 20000000000);
@@ -160,7 +160,7 @@ fun direct() {
     let mut s = start();
     let id = list(&mut s, PRICE, true);
     enroll(&mut s, BUYER, BUYER, option::none());
-    opening(&mut s, true, DEV);
+    opening(&mut s, true, ADMIN);
     checkout(&mut s, BUYER, option::none(), PRICE, 1, 1);
     delivered(&mut s, BUYER, id);
     received(&s, BUYBACK, 20000000000);
@@ -176,7 +176,7 @@ fun linked_repriced() {
     let id = list(&mut s, PRICE, false);
     enroll(&mut s, BUYER, BUYER, option::some(REF));
     enroll(&mut s, LINK, BUYER, option::some(REF));
-    opening(&mut s, true, DEV);
+    opening(&mut s, true, ADMIN);
     change(&mut s, id);
     checkout(&mut s, LINK, option::some(REF), 42000000000, 2, 1);
     delivered(&mut s, LINK, id);
@@ -214,7 +214,7 @@ fun attempt(who: address, recipient: Option<address>, price: u64, revision: u64,
     let mut s = start();
     list(&mut s, PRICE, true);
     enroll(&mut s, BUYER, BUYER, option::some(REF));
-    opening(&mut s, true, DEV);
+    opening(&mut s, true, ADMIN);
     if (stop != @0x0) { halt(&mut s, stop) };
     checkout(&mut s, who, recipient, price, revision, generation);
     s.end();
@@ -251,8 +251,8 @@ fun old_generation() {
 fun owner_halt() {
     attempt(BUYER, option::some(REF), PRICE, 1, 1, ADMIN)
 }
-#[test, expected_failure(abort_code = 2, location = dual)]
-fun developer_halt() {
+#[test, expected_failure(abort_code = 1, location = dual)]
+fun developer_cannot_halt() {
     attempt(BUYER, option::some(REF), PRICE, 1, 1, DEV)
 }
 #[test, expected_failure(abort_code = 1, location = dual)]
@@ -262,13 +262,13 @@ fun unauthorized_halt() {
 #[test, expected_failure(abort_code = 11, location = dual)]
 fun missing_payout() {
     let mut s = start();
-    opening(&mut s, false, DEV);
+    opening(&mut s, false, ADMIN);
     s.end();
 }
 #[test, expected_failure(abort_code = 1, location = dual)]
-fun owner_alone_opens() {
+fun payout_cannot_open() {
     let mut s = start();
-    opening(&mut s, true, ADMIN);
+    opening(&mut s, true, DEV2);
     s.end();
 }
 #[test, expected_failure(abort_code = 1, location = dual)]
@@ -315,7 +315,7 @@ fun direct_adds_referral() {
     let mut s = start();
     enroll(&mut s, BUYER, BUYER, option::none());
     list(&mut s, PRICE, true);
-    opening(&mut s, true, DEV);
+    opening(&mut s, true, ADMIN);
     checkout(&mut s, BUYER, option::some(REF), PRICE, 1, 1);
     s.end();
 }
@@ -382,52 +382,52 @@ fun stale_reprice() {
     let mut s = start();
     let id = list(&mut s, PRICE, false);
     change(&mut s, id);
-    opening(&mut s, true, DEV);
+    opening(&mut s, true, ADMIN);
     checkout(&mut s, BUYER, option::none(), PRICE, 1, 1);
     s.end();
 }
 #[test, expected_failure(abort_code = 1, location = dual)]
-fun one_operator() {
+fun payout_cannot_approve() {
     let mut s = start();
     let (id, n) = propose(&mut s, PRICE, true, END);
-    approve(&mut s, ADMIN, id, n, PRICE, true);
+    approve(&mut s, DEV2, id, n, PRICE, true);
     s.end();
 }
 #[test, expected_failure(abort_code = 3, location = dual)]
 fun changed_price() {
     let mut s = start();
     let (id, n) = propose(&mut s, PRICE, true, END);
-    approve(&mut s, DEV, id, n, PRICE + 200, true);
+    approve(&mut s, ADMIN, id, n, PRICE + 200, true);
     s.end();
 }
 #[test, expected_failure(abort_code = 3, location = dual)]
 fun changed_mode() {
     let mut s = start();
     let (id, n) = propose(&mut s, PRICE, true, END);
-    approve(&mut s, DEV, id, n, PRICE, false);
+    approve(&mut s, ADMIN, id, n, PRICE, false);
     s.end();
 }
 #[test, expected_failure(abort_code = 3, location = dual)]
 fun changed_serial() {
     let mut s = start();
     let (id, n) = propose(&mut s, PRICE, true, END);
-    approve(&mut s, DEV, id, n + 1, PRICE, true);
+    approve(&mut s, ADMIN, id, n + 1, PRICE, true);
     s.end();
 }
 #[test, expected_failure(abort_code = 10, location = dual)]
 fun approval_replay() {
     let mut s = start();
     let (id, n) = propose(&mut s, PRICE, true, END);
-    approve(&mut s, DEV, id, n, PRICE, true);
-    approve(&mut s, DEV, id, n, PRICE, true);
+    approve(&mut s, ADMIN, id, n, PRICE, true);
+    approve(&mut s, ADMIN, id, n, PRICE, true);
     s.end();
 }
 #[test, expected_failure(abort_code = 5, location = dual)]
 fun halt_invalidates_approval() {
     let mut s = start();
     let (id, n) = propose(&mut s, PRICE, true, END);
-    approve(&mut s, DEV, id, n, PRICE, true);
-    halt(&mut s, DEV);
+    approve(&mut s, ADMIN, id, n, PRICE, true);
+    halt(&mut s, ADMIN);
     deposit(&mut s, n);
     s.end();
 }
@@ -435,8 +435,8 @@ fun halt_invalidates_approval() {
 fun revoked() {
     let mut s = start();
     let (id, n) = propose(&mut s, PRICE, true, END);
-    approve(&mut s, DEV, id, n, PRICE, true);
-    s.next_tx(DEV);
+    approve(&mut s, ADMIN, id, n, PRICE, true);
+    s.next_tx(ADMIN);
     let mut m = s.take_shared<Market>();
     dual::revoke(&mut m, id, n, s.ctx());
     ts::return_shared(m);
@@ -444,9 +444,13 @@ fun revoked() {
     s.end();
 }
 #[test, expected_failure(abort_code = 1, location = dual)]
-fun same_wallet() {
-    let mut s = ts::begin(ADMIN);
-    dual::fixture<Tree>(ADMIN, s.ctx());
+fun payout_cannot_revoke() {
+    let mut s = start();
+    let (id, n) = propose(&mut s, PRICE, true, END);
+    s.next_tx(DEV2);
+    let mut m = s.take_shared<Market>();
+    dual::revoke(&mut m, id, n, s.ctx());
+    ts::return_shared(m);
     s.end();
 }
 
@@ -465,7 +469,7 @@ fun durable(linked: bool) {
     let original = list(&mut s, PRICE, true);
     enroll(&mut s, BUYER, BUYER, option::some(REF));
     if (linked) { enroll(&mut s, LINK, BUYER, option::some(REF)) };
-    opening(&mut s, true, DEV);
+    opening(&mut s, true, ADMIN);
     later(&mut s);
     let buyer = if (linked) LINK else BUYER;
     checkout(&mut s, buyer, option::some(REF), PRICE, 1, 1);
@@ -483,7 +487,7 @@ fun expired_direct_cannot_bypass() {
     let mut s = start();
     list(&mut s, PRICE, true);
     enroll(&mut s, BUYER, BUYER, option::none());
-    opening(&mut s, true, DEV);
+    opening(&mut s, true, ADMIN);
     later(&mut s);
     checkout(&mut s, BUYER, option::none(), PRICE, 1, 1);
     s.end();
@@ -494,7 +498,7 @@ fun existing_direct_buyer_can_follow_referral() {
     list(&mut s, PRICE, true);
     enroll(&mut s, BUYER, BUYER, option::none());
     enroll(&mut s, BUYER, BUYER, option::some(REF));
-    opening(&mut s, true, DEV);
+    opening(&mut s, true, ADMIN);
     checkout(&mut s, BUYER, option::some(REF), PRICE, 1, 1);
     s.next_tx(BUYER);
     received(&s, REF, 1000000000);
@@ -512,7 +516,7 @@ fun pending_transition_blocks_direct_purchase() {
     let mut s = start();
     list(&mut s, PRICE, true);
     enroll(&mut s, BUYER, BUYER, option::none());
-    opening(&mut s, true, DEV);
+    opening(&mut s, true, ADMIN);
     s.next_tx(ADMIN);
     let mut m = s.take_shared<Market>();
     dual::nominate(&mut m, BUYER, BUYER, option::some(REF), END, clock::borrow(), s.ctx());
@@ -528,9 +532,80 @@ fun late_confirmation_blocked() {
     let n = dual::nominate(&mut m, BUYER, BUYER, option::some(REF), END, clock::borrow(), s.ctx());
     ts::return_shared(m);
     later(&mut s);
-    s.next_tx(DEV);
+    s.next_tx(ADMIN);
     let mut m = s.take_shared<Market>();
     dual::confirm_member(&mut m, BUYER, BUYER, option::some(REF), END, n, clock::borrow(), s.ctx());
     ts::return_shared(m);
+    s.end();
+}
+
+#[test, expected_failure(abort_code = 1, location = dual)]
+fun payout_cannot_confirm_referral() {
+    let mut s = start();
+    s.next_tx(ADMIN);
+    let mut m = s.take_shared<Market>();
+    let n = dual::nominate(&mut m, BUYER, BUYER, option::some(REF), END, clock::borrow(), s.ctx());
+    ts::return_shared(m);
+    s.next_tx(PETER);
+    let mut m = s.take_shared<Market>();
+    dual::confirm_member(&mut m, BUYER, BUYER, option::some(REF), END, n, clock::borrow(), s.ctx());
+    ts::return_shared(m);
+    s.end();
+}
+
+#[test]
+fun single_admin_batched_calls() {
+    let mut s = start();
+    consent(&mut s, BUYBACK);
+    consent(&mut s, FUND);
+    consent(&mut s, PETER);
+    consent(&mut s, DEV2);
+    s.next_tx(ADMIN);
+    let mut m = s.take_shared<Market>();
+    let item = Tree { id: object::new(s.ctx()), serial: 799 };
+    let id = object::id(&item);
+    let n = dual::propose(&mut m, id, 0, PRICE, true, @0xe, END, clock::borrow(), s.ctx());
+    dual::approve(&mut m, id, n, 0, PRICE, true, @0xe, END, clock::borrow(), s.ctx());
+    dual::deposit(&mut m, item, n, clock::borrow(), s.ctx());
+    let serial = dual::nominate(&mut m, BUYER, BUYER, option::some(REF), END, clock::borrow(), s.ctx());
+    dual::confirm_member(&mut m, BUYER, BUYER, option::some(REF), END, serial, clock::borrow(), s.ctx());
+    dual::request_open(&mut m, END, clock::borrow(), s.ctx());
+    dual::open(&mut m, 1, END, clock::borrow(), s.ctx());
+    ts::return_shared(m);
+    checkout(&mut s, BUYER, option::some(REF), PRICE, 1, 1);
+    delivered(&mut s, BUYER, id);
+    received(&s, REF, 1000000000);
+    s.end();
+}
+
+#[test, expected_failure(abort_code = 1, location = dual)]
+fun reject_pause_peter() {
+    let mut s = start();
+    consent(&mut s, PETER);
+    halt(&mut s, PETER);
+    s.end();
+}
+
+#[test, expected_failure(abort_code = 1, location = dual)]
+fun reject_pause_dev2() {
+    let mut s = start();
+    consent(&mut s, DEV2);
+    halt(&mut s, DEV2);
+    s.end();
+}
+
+#[test, expected_failure(abort_code = 1, location = dual)]
+fun reject_pause_buyback() {
+    let mut s = start();
+    consent(&mut s, BUYBACK);
+    halt(&mut s, BUYBACK);
+    s.end();
+}
+
+#[test, expected_failure(abort_code = 1, location = dual)]
+fun reject_pause_fund() {
+    let mut s = start();
+    consent(&mut s, FUND);
+    halt(&mut s, FUND);
     s.end();
 }

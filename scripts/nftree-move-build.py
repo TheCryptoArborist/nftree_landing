@@ -13,7 +13,7 @@ import tempfile
 
 MARKER = "Verify NFTree primary release bytecode on NFTree.net"
 DUAL_MARKER = "Verify paused NFTree permanent referrals and linked wallets"
-DUAL_TREE = "ef2a42881d227ec5feb3c0652024f4238a593668"
+DUAL_TREE = "591c514f5b4c42b8fab6a2bbfaa1bbb1218826e1"
 SITE = "4d62f7a3-d5c0-4808-a01e-d00b6e232d88"
 TREE = "a5de1a5fad21dae9d64b79d070191b556bf7c5af"
 FRAMEWORK = "2177079a531428cdd05fc726d1fe539ea82ca34c"

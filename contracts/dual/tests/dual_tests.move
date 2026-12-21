@@ -452,8 +452,12 @@ fun same_wallet() {
 
 // Advance well beyond the maximum operator approval window.
 fun later(s: &mut Scenario) {
-    let context = ts::set_clock_timestamp(ts::ctx_builder_from_sender(ADMIN), 3024000000);
+    // Preserve the current epoch and reference gas price. Only advance time.
+    let before = clock::borrow().timestamp_ms();
+    let elapsed = 35 * 86400000;
+    let context = ts::increment_clock_timestamp(ts::ctx_builder(s), elapsed);
     ts::next_with_context(s, context);
+    assert!(clock::borrow().timestamp_ms() == before + elapsed, 3500);
 }
 
 fun durable(linked: bool) {

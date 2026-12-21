@@ -1,5 +1,6 @@
+import {permit,permitted,previous,submitOnce,broadcast,verifyAfter} from './primary-publication.js';
 import {compatible} from './primary-signing.js';
-import {checksum,reviewRelease,verifyReceipt as verifySole} from './sole-review.js';
+import {checksum,reviewRelease,beforePublication,verifyReceipt as verifySole} from './sole-review.js';
 import {verifyReceipt as verifyOriginal} from './primary-review.js';
 const originalDigest='CkKpztuRFSiczx6KwrFJhPrRBJ9d1vq2VEG4f5sT8JKb';
 import { getWallets } from '@mysten/wallet-standard';
@@ -57,16 +58,21 @@ function start(){
   }
   el('confirmCode').oninput=()=>{el('confirmReview').disabled=!matches()};
   el('confirmReview').onclick=()=>{
-    if(!matches())return;
+    if(!matches() || !permitted(proposal.result.digest))return;
     proposal.confirmed=proposal.result.digest;
+    if(permitted(proposal.confirmed) && compatible(active,account) && navigator.locks && previous()===null)
+      el('signRelease').disabled=false;
     el('confirmReview').disabled=el('confirmCode').disabled=true;
-    el('confirmed').textContent='Review confirmed for this digest only. Nothing signed or submitted.';
+    el('confirmed').textContent=el('signRelease').disabled
+      ? 'Signing unavailable. Check Slush, browser storage and publication history.'
+      : 'Nothing signed or submitted. Review the gas limit and wallet before signing.';
   };
   function clearReview(){
     el('confirmCode').value=el('confirmed').textContent='';
     el('confirmCode').disabled=false;
     el('confirmReview').disabled=true;
     el('submitRelease').disabled=true;
+    if(proposal)proposal.signed=null;
     clearTimeout(stale);
     proposal?.controller.abort();
     proposal=null;
@@ -98,6 +104,10 @@ function start(){
     el('loginBody').hidden=true;
     el('deployment').hidden=false;
     el('estimate').focus();
+    try{
+      if(previous())void recover(permit.digest);
+      else if(!permitted(permit.digest))el('releaseState').textContent='Publication window closed. Receipt checks only.';
+    }catch{el('releaseState').textContent='Browser history unavailable. Signing blocked.'}
   };
   el('closeReview').onclick=()=>{closeReview();el('showReview').focus()};
   el('estimate').onclick=async()=>{
@@ -109,6 +119,11 @@ function start(){
     el('estimate').disabled=true;
     el('releaseState').textContent='Checking bytecode, ownership and gas…';
     try{
+      if(previous()){void recover(permit.digest);return}
+      if(!permitted(permit.digest)){
+        el('releaseState').textContent='Publication window closed. Receipt checks only.';
+        return;
+      }
       const result=await reviewRelease(current.signal);
       if(request!==current || !verified())return;
       if(current.signal.aborted || Date.now()>=result.validUntil)throw Error();
@@ -123,6 +138,7 @@ function start(){
       el('signing').hidden=false;
       stale=setTimeout(clearReview,result.validUntil-Date.now());
     }catch(error){
+      if(current===request && error.message==='published'){void recover(permit.digest);return}
       if(current===request)el('releaseState').textContent=error.message==='duplicate'
         ? 'A dual module already exists. Check ownership below before continuing.'
         : error.message==='funding' ? '45C4 needs a 2 SUI address balance for this simulation. Nothing was spent.' :
@@ -130,6 +146,85 @@ function start(){
     }finally{
       clearTimeout(timeout);
       if(current===request){request=null;el('estimate').disabled=false}
+    }
+  };
+  function valid(pending){
+    return proposal===pending && verified() && pending.confirmed===pending.result.digest &&
+      permitted(pending.confirmed) && Date.now()<pending.result.validUntil &&
+      compatible(active,account) && !pending.controller.signal.aborted;
+  }
+  async function recover(digest){
+    clearReview();
+    resetReceipt();
+    el('receipt').value=digest;
+    el('history').open=true;
+    const current=lookup=new AbortController();
+    el('verifyReceipt').disabled=true;
+    el('receiptState').textContent='Checking finality and ownership. Do not submit again.';
+    try{
+      const report=await verifyAfter(digest,current.signal,verifySole);
+      if(current!==lookup || !verified())return;
+      el('receiptState').textContent=report;
+      receiptExpiry=setTimeout(resetReceipt,120000);
+    }catch{
+      if(current===lookup)el('receiptState').textContent='Publication status uncertain. Keep this digest and check ownership later. Do not resubmit.';
+    }finally{
+      if(current===lookup){lookup=null;el('verifyReceipt').disabled=false}
+    }
+  }
+  el('signRelease').onclick=async event=>{
+    if(!event?.isTrusted)return;
+    const pending=proposal;
+    if(!pending || !valid(pending) || pending.started || el('signRelease').disabled)return;
+    pending.started=true;
+    el('confirmed').textContent='Rechecking the transaction before opening Slush…';
+    el('signRelease').disabled=true;
+    const signal=pending.controller.signal;
+    try{
+      if(previous()!==null || !navigator.locks)throw Error();
+      const cost=await beforePublication(pending.confirmed,AbortSignal.any([signal,AbortSignal.timeout(25000)]));
+      if(!valid(pending) || cost!==pending.result.cost || previous()!==null)throw Error();
+      const signed=await pending.result.sign(active,account,()=>valid(pending),signal);
+      if(!valid(pending))return;
+      pending.signed=signed;
+      el('confirmed').textContent='Signed in Slush. Nothing submitted yet. Check the digest and gas before submitting.';
+      el('submitRelease').disabled=false;
+    }catch{
+      if(pending===proposal){
+        clearReview();
+        el('releaseState').textContent='Signing stopped. Check for an existing publication before continuing.';
+      }
+    }
+  };
+  el('submitRelease').onclick=async event=>{
+    if(!event?.isTrusted)return;
+    const pending=proposal;
+    if(!pending?.signed || !valid(pending) || pending.sending || el('submitRelease').disabled)return;
+    pending.sending=true;
+    if(!window.confirm('Publish the paused NFTree marketplace on Sui mainnet? Wallet 45C4 pays up to 2 SUI. This cannot be undone.\n\n'+pending.confirmed)){
+      pending.sending=false;
+      return;
+    }
+    if(!valid(pending))return;
+    el('submitRelease').disabled=true;
+    const {confirmed:digest,controller:{signal}}=pending;
+    el('confirmed').textContent='Checking for a previous publication. Do not submit again.';
+    try{
+      await submitOnce({
+        digest,valid:()=>valid(pending),
+        preflight:async()=>{
+          const cost=await beforePublication(digest,AbortSignal.any([signal,AbortSignal.timeout(25000)]));
+          if(cost!==pending.result.cost)throw Error();
+        },
+        send:()=>broadcast(pending.signed,digest,signal,()=>valid(pending))
+      });
+    }catch{
+      // Even a failed response can follow a successful write. Only read from now on.
+    }finally{
+      pending.signed=null;
+      if(proposal===pending && verified()){
+        await recover(digest);
+      }
     }
   };
   window.addEventListener('focus',()=>{

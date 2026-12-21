@@ -6,16 +6,16 @@ import {projectAdmin} from '../public/marketplace/payout-proof.js';
 // One reviewed publication. Any replacement requires a separate approval.
 // Never derive permission from the browser, query parameters or a wallet response.
 export const permit=Object.freeze({
-  digest:'CkKpztuRFSiczx6KwrFJhPrRBJ9d1vq2VEG4f5sT8JKb',nonce:1375718280,until:Date.parse('2026-12-21T12:00:00Z')
+  digest:'DLM3q9TYkd35nwnHDGth4GeG5w4vpTvynynz5QzpSUK5',nonce:4174474609,until:Date.parse('2026-12-21T23:00:00Z')
 });
 export function permitted(digest){
   return !!permit && digest===permit.digest && isValidTransactionDigest(digest) &&
     Date.now()<permit.until && location.origin==='https://admin.nftree.net' && window.top===window;
 }
-const key='nftree:primary:mainnet:publication:v1';
+const key='nftree:sole:mainnet:publication:v1';
 export function previous(){
   const value=localStorage.getItem(key);
-  if(value!==null && !isValidTransactionDigest(value))throw Error('Invalid publication history');
+  if(value!==null && value!==permit.digest)throw Error('Invalid publication history');
   return value;
 }
 function check(ok){if(!ok)throw Error('Publication blocked')}

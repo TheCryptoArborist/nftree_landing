@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src https://graphql.mainnet.sui.io; base-uri 'none'; form-action 'none'">
 <title>Admin wallet check · NFTree</title>
 <link rel="stylesheet" href="/access.css?v=7">
-<script defer src="/access.js?v=8"></script>
+<script defer src="/access.js?v=9"></script>
 </head><body>
 <header><strong>NFTree<span>.</span></strong><small>ADMIN &nbsp; / &nbsp; SUI MAINNET</small></header>
 <main>
@@ -13,10 +13,10 @@
 <section id="deployment" hidden aria-labelledby="releaseTitle">
 <small>SINGLE ADMIN · SUI MAINNET</small>
 <h2 id="releaseTitle">Deployment review</h2>
-<p>Simulate a new marketplace for free. The original market stays separate. No SUI or NFTs will move.</p>
+<p>Checking gas is free. Signing authorizes a real publication. Submitting spends SUI. The original market stays separate. No NFTs move.</p>
 <div class="quote"><small>ESTIMATED PUBLICATION GAS</small><strong id="cost">—</strong><p id="releaseState" role="status">Run a check for a fresh estimate.</p></div>
 <button id="estimate">Check release &amp; estimate gas</button>
-<p>2 SUI simulation limit. Setup, listing and purchase fees are separate.</p>
+<p>Maximum publication gas is 2 SUI. Setup, listing and purchase fees are separate.</p>
 <h3>Expected ownership</h3>
 <p>Both market administration and code upgrades would be controlled by <b>45C4</b>.</p>
 <code id="owner"></code>
@@ -34,12 +34,12 @@
 <p>One package. Up to 2 SUI from 45C4. The market starts paused and empty. Verify the full digest before continuing.</p>
 <label for="confirmCode">Enter the last six characters of this digest</label>
 <input id="confirmCode" maxlength="6" autocomplete="off" autocapitalize="none" spellcheck="false">
-<button id="confirmReview" disabled>Confirm review only</button>
+<button id="confirmReview" disabled>Confirm review</button>
 <p id="confirmed" role="status"></p>
-<button id="signRelease" disabled>Sign with Slush · Disabled</button>
-<button id="submitRelease" disabled>Submit · Disabled</button>
+<button id="signRelease" disabled>Sign with Slush</button>
+<button id="submitRelease" disabled>Submit to Sui mainnet · Up to 2 SUI</button>
 </div>
-<p class="hold">Review only. Reject any transaction request. Nothing can be published here.</p>
+<p class="hold">One publication only. Controls close December 21, 2026 at 23:00 UTC. A signature may remain valid after that time. Never share it. If submission is uncertain, check ownership below. Do not submit again.</p>
 <details id="history"><summary>Verify a completed deployment</summary>
 <p>Paste the original or single-admin publication digest from Slush. This checks the original receipt and current ownership. If the result is uncertain, do not publish again.</p>
 <label for="receipt">Publication transaction digest</label>

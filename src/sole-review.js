@@ -1,3 +1,4 @@
+import {permit,permitted} from './primary-publication.js';
 import {Transaction} from '@mysten/sui/transactions';
 import {bcs} from '@mysten/sui/bcs';
 import {isValidTransactionDigest,fromBase64,toBase64,toHex} from '@mysten/sui/utils';
@@ -5,7 +6,7 @@ import {projectAdmin} from '../public/marketplace/payout-proof.js';
 import moduleBytes from './sole-release.b64?raw';
 
 export const checksum='5c32dba6ab90d1bb23903e66e4c2c0500be5ba41c4ddfbe1c0baa9362451e59b';
-import {chain,budget,audit} from './primary-signing.js';
+import {chain,budget,audit,prepareSigning} from './primary-signing.js';
 const collection='f6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT';
 const read='query ReleaseNetwork {chainIdentifier epoch{epochId referenceGasPrice} checkpoint{sequenceNumber timestamp}}';
 const simulate=`query ReleaseCheck($tx: JSON!){
@@ -70,13 +71,17 @@ export async function reviewRelease(signal){
   check(toHex(new Uint8Array(await crypto.subtle.digest('SHA-256',fromBase64(moduleBytes))))===checksum);
   const {chainIdentifier,epoch,checkpoint}=await query(read,{},signal);
   check(chainIdentifier===chain && Math.abs(Date.now()-Date.parse(checkpoint.timestamp))<120000);
+  check(permitted(permit.digest) && String(epoch.epochId)==='1348' && Date.parse(checkpoint.timestamp)<permit.until);
+  const prior=await query('query PriorPublication($digest:String!){chainIdentifier transaction(digest:$digest){digest}}',{digest:permit.digest},signal);
+  check(prior.chainIdentifier===chain);
+  if(prior.transaction!==null)throw Error('published');
   const inspected=await preflight(signal,checkpoint);
   const tx=new Transaction();
   tx.setSender(projectAdmin);
   tx.setGasPayment([]);
   tx.setGasPrice(epoch.referenceGasPrice);
   tx.setGasBudget(budget);
-  const nonce=crypto.getRandomValues(new Uint32Array(1))[0];
+  const nonce=permit.nonce;
   tx.setExpiration({ValidDuring:{minEpoch:String(epoch.epochId),maxEpoch:String(BigInt(epoch.epochId)+1n),
     minTimestamp:null,maxTimestamp:null,chain,nonce}});
   const [cap]=tx.publish({modules:[moduleBytes],dependencies:['0x1','0x2']});
@@ -84,11 +89,13 @@ export async function reviewRelease(signal){
   const bytes=await tx.build();
   const digest=audit(bytes,moduleBytes,epoch,nonce);
 
+  check(digest===permit.digest);
   const data=await query(simulate,{tx:{bcs:{value:toBase64(bytes)}}},signal);
   const {mist}=verify(data.simulateTransaction.effects.transaction.effects,epoch.epochId,digest);
-  const validUntil=Math.min(Date.now(),Date.parse(checkpoint.timestamp))+120000;
+  check(mist===1081726800n);
+  const validUntil=Math.min(permit.until,Math.min(Date.now(),Date.parse(checkpoint.timestamp))+120000);
   check(Date.now()<validUntil && !signal.aborted);
-  return {digest,validUntil,inspected,cost:(Number(mist)/1e9).toFixed(9).replace(/\.?0+$/,'')+' SUI',checkpoint:checkpoint.sequenceNumber};
+  return {digest,validUntil,inspected,sign:await prepareSigning(bytes,digest,validUntil),cost:(Number(mist)/1e9).toFixed(9).replace(/\.?0+$/,'')+' SUI',checkpoint:checkpoint.sequenceNumber};
 }
 
 // A receipt must be finalized, contain the exact release and still have its initial controls.
@@ -175,4 +182,11 @@ async function preflight(signal,checkpoint){
     });
   }
   return ids.length;
+}
+
+export async function beforePublication(digest,signal){
+  check(permitted(digest));
+  const fresh=await reviewRelease(signal);
+  check(fresh.digest===digest && permitted(digest));
+  return fresh.cost;
 }

@@ -16,10 +16,13 @@ if(process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='h
   const digest='CkKpztuRFSiczx6KwrFJhPrRBJ9d1vq2VEG4f5sT8JKb';
   assert.ok(source.includes(digest));
   assert.ok(source.includes('5c32dba6ab90d1bb23903e66e4c2c0500be5ba41c4ddfbe1c0baa9362451e59b'));
-  assert.doesNotMatch(source,/window\.mock|mutation Publish|mutation\s*\{|\.signTransaction\(\{account:/);
-  for(const file of ['admin-access','sole-review']){
+  assert.ok(source.includes('DLM3q9TYkd35nwnHDGth4GeG5w4vpTvynynz5QzpSUK5'));
+  assert.ok(source.includes('2026-12-21T23:00:00Z'));
+  assert.equal(source.split('mutation Publish(').length,2);
+  assert.ok(!source.includes('window.mock'));
+  for(const file of ['admin-access','sole-review','primary-signing']){
     const code=await readFile('src/'+file+'.js','utf8');
-    assert.doesNotMatch(code,/prepareSigning|submitOnce|broadcast|\bmutation\b|executeTransaction|signAndExecuteTransaction|\.signTransaction\s*\(/);
+    assert.doesNotMatch(code,/signAndExecuteTransaction|executeTransaction|\bmutation\b/);
   }
   const origin='https://admin.nftree.net';
   const key=Ed25519Keypair.generate();
@@ -79,8 +82,8 @@ if(process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='h
   assert.equal(demo.controls.signing.hidden,true);
   assert.equal(demo.controls.signRelease.disabled,true);
   assert.equal(demo.controls.submitRelease.disabled,true);
-  assert.equal(demo.controls.submitRelease.onclick,undefined);
-  assert.equal(demo.controls.signRelease.onclick,undefined);
+  await demo.controls.submitRelease.onclick();
+  await demo.controls.signRelease.onclick();
   assert.equal(demo.signs(),1);
   demo.controls.lock.onclick();
   assert.equal(demo.controls.deployment.hidden,true);

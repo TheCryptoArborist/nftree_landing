@@ -1,0 +1,180 @@
+import {Transaction} from '@mysten/sui/transactions';
+import {admin,priceMist,sui} from '../public/marketplace/admin/model.js';
+import {allocation} from '../public/marketplace/allocation.js';
+
+const market='0x161a421c6a2a1abde5ebde045c9f9c57c7b63dcc715b36e9f7cf311485b6798d';
+const pkg='0x32dbc1d663ebe44154a11109c10a906ffd4c27e07137ff70d515a7280a635db3';
+const chain='4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
+const collection='0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT';
+const pilot = [
+  {"id": "0xd9e8d79508193e4a1836171c40ca9a601a15101047fe5b1d041e3ed82d493f3e", "number": "2501", "rarity": "Common", "suggested": "25", "digest": "5XpkqnTpFxdNysQgDcRzJwc1o1HranRczVL8FNZkWBoG", "mint": "GcfshVT3bQXHvnR9vsofLAMt6JoxhjVToT4uCyRaXakG"},
+  {"id": "0xd963f2245cdc5266a4298810f4b8400f7f32aa25754877a3a8d4066a1f7a3c32", "number": "2500", "rarity": "Rare", "suggested": "30", "digest": "5ucAQSniwTX939vjnbzogXPjPGesbp5g7L5Jd2UUkMCX", "mint": "FCndHaea1JCY9xEPnKfFPY7UmK94tNynt2fA1uZjNDqJ"},
+  {"id": "0xbadc064217faf355158fc175d2a21879727c1decd4f310894baec3ae85982632", "number": "2506", "rarity": "Epic", "suggested": "40", "digest": "HRVeaadQmkztGDZoNMtxAjx5MRzWVKzaDa5BiULkWCmb", "mint": "Hx33PQKpnUV8ZV6rBuBDiNDNYUFQYxZ1yjF9Y6zjowWX"},
+];
+const check = ok => { if (!ok) throw Error('Review blocked'); };
+async function query(query,variables,signal) {
+  const response=await fetch('https://graphql.mainnet.sui.io/graphql',{
+    method:'POST',credentials:'omit',redirect:'error',cache:'no-store',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({query,variables}),
+    signal:AbortSignal.any([signal,AbortSignal.timeout(18000)])
+  });
+  check(response.ok);
+  const result=await response.json();
+  check(!result.errors && result.data);
+  return result.data;
+}
+const snapshot = `query InventorySnapshot($id:SuiAddress!,$market:SuiAddress!,$admin:SuiAddress!){
+ chainIdentifier epoch{epochId referenceGasPrice}
+ address(address:$admin){objects(first:50,filter:{type:"0x2::coin::Coin<0x2::sui::SUI>"}){nodes{address version digest contents{bcs}}}}
+ checkpoint{sequenceNumber timestamp query{
+  market:object(address:$market){asMoveObject{contents{type{repr} json}}}
+  nft:object(address:$id){address version digest owner{...on AddressOwner{address{address}}}
+   asMoveObject{contents{type{repr} json}} previousTransaction{digest effects{status}}}
+ }}
+}`;
+const simulate = `query InventorySimulation($tx:JSON!){
+ simulateTransaction(transaction:$tx,checksEnabled:true,doGasSelection:false){
+  effects{transaction{effects{status events(first:3){nodes{contents{json}}}}}}
+ }
+}`;
+
+async function rehearse(item,price,signal) {
+  const data=await query(snapshot,{id:item.id,market,admin},signal);
+  const {epoch,checkpoint}=data;
+  const {nft,market:shared}=checkpoint.query;
+  const contents=shared.asMoveObject.contents, state=contents.json;
+  check(data.chainIdentifier===chain && contents.type.repr===pkg+'::dual::Market' &&
+    state.id===market && state.paused===true && state.consents===15 &&
+    state.generation==='1' && state.resume_until==='0' && state.serial==='0' &&
+    ['admitted','plans','members','pending'].every(k=>state[k].size==='0'));
+  const asset=nft.asMoveObject.contents;
+  check(nft.address===item.id && nft.owner.address.address===admin &&
+    nft.digest===item.digest && nft.previousTransaction.digest===item.mint &&
+    nft.previousTransaction.effects.status==='SUCCESS' && asset.type.repr===collection &&
+    String(asset.json.number)===item.number && asset.json.rarity===item.rarity);
+  const evidence=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(
+    JSON.stringify([chain,pkg,market,checkpoint.sequenceNumber,admin,item.id,nft.version,nft.digest,item.mint,price])));
+  const hash='0x'+Array.from(new Uint8Array(evidence),b=>b.toString(16).padStart(2,'0')).join('');
+  const t=new Transaction();
+  t.setSender(admin);
+  t.setGasBudget(50000000);
+  t.setGasPrice(epoch.referenceGasPrice);
+  const coin=data.address.objects.nodes.find(x=>{
+    const bytes=Uint8Array.from(atob(x.contents.bcs),c=>c.charCodeAt(0));
+    return bytes.length===40 && new DataView(bytes.buffer).getBigUint64(32,true)>=50000000n;
+  });
+  t.setGasPayment(coin?[{objectId:coin.address,version:coin.version,digest:coin.digest}]:[]);
+  t.setExpiration({ValidDuring:{minEpoch:epoch.epochId,maxEpoch:String(BigInt(epoch.epochId)+1n),
+    minTimestamp:null,maxTimestamp:null,chain,nonce:crypto.getRandomValues(new Uint32Array(1))[0]}});
+  const m=t.sharedObjectRef({objectId:market,initialSharedVersion:1,mutable:true});
+  const id=t.pure.id(item.id);
+  const terms=[t.pure.u64(0),t.pure.u64(price),t.pure.bool(false),t.pure.address(hash),
+    t.pure.u64(Date.parse(checkpoint.timestamp)+3600000),
+    t.sharedObjectRef({objectId:'0x6',initialSharedVersion:1,mutable:false})];
+  const serial=t.moveCall({target:pkg+'::dual::propose',arguments:[m,id,...terms]});
+  t.moveCall({target:pkg+'::dual::approve',arguments:[m,id,serial,...terms]});
+  const value=btoa(String.fromCharCode(...await t.build()));
+  const result=await query(simulate,{tx:{bcs:{value}}},signal);
+  const effects=result.simulateTransaction.effects.transaction.effects;
+  check(effects.status==='SUCCESS' && effects.events.nodes.length===2);
+  effects.events.nodes.forEach(({contents:{json:e}},index)=>{
+    check(e.market===market && e.original===item.id && e.price===price && e.revision==='0' &&
+      e.serial==='1' && e.approved===(index===1));
+  });
+  return checkpoint.sequenceNumber;
+}
+
+export function mount(panel,rows,drafts,save,valid,signal) {
+  const add=(parent,tag,text='')=>{
+    const el=document.createElement(tag);
+    el.textContent=text;
+    parent.append(el);
+    return el;
+  };
+  add(panel,'small','45C4 · Simulation only');
+  add(panel,'h2','Review inventory');
+  add(panel,'p','Edit each price independently. Saving a draft only updates this browser. Check private commitments before any future approval.');
+  const grid=add(panel,'div');
+  grid.className='pilot-prices';
+  for(const item of pilot) {
+    const row=rows.find(x=>x.id===item.id);
+    const card=add(grid,'article');
+    add(card,'h3','#'+item.number+' · '+item.rarity);
+    const detail=add(card,'details');
+    add(detail,'summary','Original object ID');
+    add(detail,'code',item.id);
+    let saved=drafts[item.id];
+    if (!row || row.locked || row.source!=='Wallet' || String(row.number)!==item.number ||
+        row.rarity!==item.rarity || (saved && (saved.source!=='Wallet'||saved.ask!==row.ask))) {
+      add(card,'p','On hold. Refresh and check wallet inventory.');
+      continue;
+    }
+    const label=add(card,'label',saved?'Saved price in SUI':'Suggested price in SUI');
+    const input=add(label,'input');
+    input.inputMode='decimal';
+    input.maxLength=21;
+    input.value=saved?sui(saved.price):item.suggested;
+    input.setAttribute('aria-label','Price for #'+item.number+' in SUI');
+    const split=add(card,'p');
+    const store=add(card,'button','Save draft');
+    store.className='ghost';
+    const simulate=add(card,'button','Simulate approval');
+    const status=add(card,'p');
+    status.setAttribute('role','status');
+    let pending,timer;
+    const clear=()=>{
+      clearTimeout(timer);
+      pending?.abort();
+      pending=null;
+      status.textContent='';
+    };
+    signal.addEventListener('abort',clear,{once:true});
+    input.oninput=()=>{
+      clear();
+      try {
+        const price=priceMist(input.value);
+        const a=allocation(price,true);
+        split.textContent='4% referral · '+sui(a.referral)+' SUI';
+        store.disabled=saved?.price===price;
+        simulate.disabled=false;
+      } catch(error) {
+        split.textContent=error.message;
+        store.disabled=simulate.disabled=true;
+      }
+    };
+    input.oninput();
+    store.onclick=()=>{
+      try {
+        check(valid());
+        const price=priceMist(input.value);
+        save(row,price);
+        saved={price};
+        label.firstChild.textContent='Saved price in SUI';
+        input.oninput();
+        status.textContent='Draft saved in this browser.';
+      } catch { status.textContent='Save blocked. Refresh inventory and retry.'; }
+    };
+    simulate.onclick=async()=>{
+      clear();
+      const run=pending=new AbortController();
+      simulate.disabled=true;
+      status.textContent='Checking custody and simulating…';
+      try {
+        check(valid());
+        const price=priceMist(input.value);
+        const cp=await rehearse(item,price,run.signal);
+        if (run.signal.aborted) return;
+        check(valid() && priceMist(input.value)===price);
+        status.textContent='Passed at '+sui(price)+' SUI · Paused · 4/4 wallets · Checkpoint '+cp+'. No approval recorded.';
+        timer=setTimeout(()=>{status.textContent='Review expired. Simulate again.';},120000);
+      } catch {
+        if (!run.signal.aborted) status.textContent='Review blocked. Refresh and check custody, market status and wallet access.';
+      } finally {
+        if (!run.signal.aborted) simulate.disabled=false;
+      }
+    };
+  }
+  add(panel,'p','Each simulation checks one proposed price against the paused market. No listing or NFT transfer.');
+  add(panel,'button','Approve with Slush · Disabled').disabled=true;
+  add(panel,'button','Submit · Disabled').disabled=true;
+}

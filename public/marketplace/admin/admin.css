@@ -108,3 +108,15 @@ header .row{flex-wrap:wrap;padding:.8rem 0}
 #report td:first-child,#report th:first-child{text-align:left}
 #report table:first-child tr:last-child{font-weight:700}
 @media(max-width:520px){#report{padding:1rem}#report table{font-size:.77rem;table-layout:fixed}}
+
+#priceReview {margin:1rem 0; padding:clamp(1rem,3vw,2rem)}
+#priceReview h2,#priceReview h3 {margin:.35rem 0}
+#priceReview summary {cursor:pointer;color:#68ecd0}
+#priceReview code {overflow-wrap:anywhere}
+#priceReview button {margin:.3rem .4rem 0 0}
+.pilot-prices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:1rem}
+.pilot-prices article {min-width:0;padding:1rem;background:#07171d;border:1px solid #29515a;border-radius:16px}
+.pilot-prices label,.pilot-prices input {display:block;width:100%;margin-top:.6rem}
+.pilot-prices p {margin:.6rem 0}
+.pilot-prices [role=status] {color:#80eed7;font-size:.93rem}
+#priceReview .pilot-prices button {width:100%;margin-right:0}

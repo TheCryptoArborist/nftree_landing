@@ -34,7 +34,39 @@ function readDrafts() {
   drafts = data;
 }
 
+let pilotSession;
+function clearPrices() {
+  pilotSession?.abort();
+  pilotSession=null;
+  $('priceReview').hidden=true;
+  $('priceReview').replaceChildren();
+}
+async function showPrices() {
+  clearPrices();
+  if (location.origin!=='https://admin.nftree.net' || externalMode || !review || $('workspace').inert) return;
+  const session=pilotSession=new AbortController();
+  const panel=$('priceReview');
+  const valid=()=>!session.signal.aborted && !!review && !$('workspace').inert &&
+    hasAdmin(activeWallet) && localStorage.getItem(storageKey)===stored;
+  try {
+    const {mount}=await import('./inventory-preview.js?v=1');
+    if (!valid()) return;
+    mount(panel,rows,drafts,(row,price)=>{
+      if (!valid() || row.locked || !rows.includes(row)) throw Error();
+      persist({...drafts,[row.id]:draft(row,price)},true);
+      reset();
+      status('Saved #'+row.number+' at '+sui(price)+' SUI in this browser. Review marks for this item cleared.');
+    },valid,session.signal);
+    panel.hidden=false;
+  } catch {
+    if (!session.signal.aborted) {
+      panel.textContent='Approval preview unavailable. You can still edit drafts below.';
+      panel.hidden=false;
+    }
+  }
+}
 function lock() {
+  clearPrices();
   epoch++;
   externalMode = false;
   if ($('report').open) $('report').close();
@@ -219,6 +251,7 @@ const stamp = (grove,feed) => 'Sui scan '+new Date(grove.fetchedAt).toLocaleStri
   ' · Workspace locks after 30 minutes.';
 
 async function refresh() {
+  clearPrices();
   const attempt = epoch;
   selected.clear();
   $('adminBar').inert = $('workspace').inert = true;
@@ -245,6 +278,7 @@ async function refresh() {
     $('switchWallet').textContent = 'Switch wallet';
     status(requested && !feed?'TradePort unavailable. Showing Sui inventory. External drafts are preserved.':'');
     reset();
+    showPrices();
   } catch {
     if (attempt !== epoch) return;
     lock();
@@ -385,12 +419,13 @@ function reset() {
   page = 0;
   update();
 }
-function persist(next) {
+function persist(next,keepPrices=false) {
   if (localStorage.getItem(storageKey)!==stored) throw Error();
   const json = JSON.stringify(next);
   localStorage.setItem(storageKey,json);
   stored = json;
   drafts = next;
+  if (!keepPrices) queueMicrotask(showPrices);
 }
 async function importDrafts(file) {
   if (!review || $('workspace').inert) return;

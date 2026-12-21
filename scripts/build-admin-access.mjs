@@ -95,6 +95,14 @@ if(process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='h
 // Only these static resources are served under the admin host's asset routes.
 const {mkdir,copyFile,writeFile} = await import('node:fs/promises');
 const root = 'public/marketplace/isolated/';
+await build({configFile:false,publicDir:false,build:{
+  emptyOutDir:false,outDir:root+'marketplace/admin',
+  lib:{entry:'src/inventory-preview.js',formats:['es'],fileName:()=> 'inventory-preview.js'}
+}});
+const inventorySource=await readFile('src/inventory-preview.js','utf8');
+assert.doesNotMatch(inventorySource,/signTransaction|signAndExecute|executeTransaction|mutation |request_open|::deposit|::buy|standard:disconnect/);
+assert.match(inventorySource,/checksEnabled:true/);
+assert.match(inventorySource,/state.paused===true && state.consents===15/);
 for (const dir of ['assets','marketplace/admin','marketplace/payouts','marketplace/settlements']) await mkdir(root+dir,{recursive:true});
 for (const file of [
   'assets/nftree-admin-registry.js','assets/thickquidity-token-logo.jpg',
@@ -113,7 +121,7 @@ const page = (await readFile('public/marketplace/'+tool+'/index.html','utf8'))
   .replace('Verify your address with a personal message. No gas or payment is required. This does not activate sales.', 'Verify wallet control for this session only. No new verification dates are saved. Payments are disabled.')
   .replace('https://nftree.net/" class="brand"','/" class="brand"')
   .replace('<head>',`<head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self'; base-uri 'none'; form-action 'none'">`);
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self'${tool==='admin'?' https://graphql.mainnet.sui.io':''}; base-uri 'none'; form-action 'none'">`);
 assert.ok(page.includes('href="../admin/"')||tool==='admin');
 await writeFile(root+'marketplace/'+tool+'/index.html',page);
 }

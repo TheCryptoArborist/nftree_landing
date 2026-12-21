@@ -1,3 +1,4 @@
+import { pausedListing } from './paused-listing.js?v=1';
 import { catalogRows, checkChallenge, checkReview, selection } from './checkout.js?v=2';
 import { SUI_NETWORK, proofText, validWallet, orderConsent } from './protocol.js?v=5';
 import { allocation, poolPrice } from './allocation.js';
@@ -120,26 +121,26 @@ function breakdown(price,referred) {
   $('summary').append(ui('dt','Total before gas','total'),ui('dd',money(price),'total'));
 }
 
-function previewCheckout() {
+function previewCheckout(item = null) {
   generation++;
-  $('preview').replaceChildren();
-  $('channel').textContent = 'Example only · Sui';
-  $('title').textContent = 'Official checkout';
+  $('preview').replaceChildren(...(item ? [artwork(item,true)] : []));
+  $('channel').textContent = item ? 'NFTree.net · Sales paused' : 'Example only · Sui';
+  $('title').textContent = item ? item.name : 'Official checkout';
   $('result').textContent = '';
-  $('terms').textContent = 'The referral comes out of the sale price. Network gas is separate. This example uses no wallet or listing.';
+  $('terms').textContent = item ? 'Preview only. An eligible referral comes out of the price. No funds or NFTs will move.' : 'The referral comes out of the sale price. Network gas is separate. This example uses no wallet or listing.';
   const toggle = ui('input');
   toggle.type = 'checkbox';
-  toggle.checked = $('example').checked;
+  toggle.checked = true;
   const label = ui('label');
   label.append(toggle,'Include a confirmed referral');
   $('actions').replaceChildren(label);
   disabledPayment();
   toggle.onchange = () => {
     $('summary').replaceChildren();
-    breakdown(poolPrice,toggle.checked);
+    breakdown(item?.price ?? poolPrice,toggle.checked);
   };
   toggle.onchange();
-  $('detail').showModal();
+  if (!$('detail').open) $('detail').showModal();
 }
 
 let expiryTimer;
@@ -237,6 +238,7 @@ function officialReview(item) {
   };
 }
 function review(item) {
+  if (item.previewOnly) return previewCheckout(item);
   $('detail').showModal();
   $('preview').replaceChildren(artwork(item,true));
   $('title').textContent = item.name;
@@ -266,8 +268,9 @@ function card(item) {
   rarity.style.color = rarityStyle(item.rarity)?.color ?? '#c0cdd4';
   top.append(ui('span',names[item.source],'sourceBadge '+item.source),rarity);
   const bottom = ui('div',null,'row');
-  bottom.append(ui('strong',money(item.price)),ui('span',item.source === 'external' ? 'Details ↗' : 'Checkout →'));
+  bottom.append(ui('strong',money(item.price)),ui('span',item.previewOnly ? 'Preview →' : item.source === 'external' ? 'Details ↗' : 'Checkout →'));
   meta.append(top,ui('b',item.name),bottom);
+  if (item.previewOnly) meta.append(ui('small','Sales paused'));
   button.append(artwork(item),meta);
   button.onclick = () => { $('detail').dataset.id = item.id; review(item); };
   return button;
@@ -318,7 +321,7 @@ async function start() {
   sdk.onerror = () => { $('notice').textContent = 'Wallet connection unavailable.'; };
   document.head.append(sdk);
   $('wallet').onclick = () => chooseWallet();
-  $('previewCheckout').onclick = previewCheckout;
+  $('previewCheckout').onclick = () => previewCheckout();
   window.addEventListener('pagehide',()=>{ generation++; $('detail').close(); $('picker').close(); });
   $('detail').onclose = () => {
     if ($('detail').open) return;
@@ -363,6 +366,7 @@ async function start() {
     try {
       if (source === 'official') {
         const offers = catalogRows(await official({action:'official'}));
+        if (!offers.length) offers.push(await pausedListing());
         catalogs.official = offers.map(x=>({...x,source,name:'NFTree #'+x.number,
           image:media(x.image),rarity:x.rarity || 'Unranked'}));
       } else {

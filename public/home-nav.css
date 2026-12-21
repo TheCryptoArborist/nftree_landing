@@ -82,3 +82,76 @@
   #backToTopButton { position:static; margin:0 auto 22px }
   #backToTopButton:not([hidden]) { display:flex }
 }
+
+/* Referral links and statistics stay accessible at /#referrals. */
+#referrals:not(:target):not(.invite-open) { display:none }
+.back-shop { display:inline-block; margin-bottom:16px; color:#69f2d3 }
+.game-links a {
+  display:flex; align-items:center; justify-content:center; gap:9px;
+  color:#8bffcb; background:linear-gradient(105deg,#103932,#092327); border-color:#287560;
+}
+.game-links a:last-child {color:#ffda74; background:linear-gradient(105deg,#32291c,#1a1d24); border-color:#756135}
+.game-links svg { width:24px; flex:none; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round }
+#pausedArt:not([hidden]) {
+  display:flex; flex-wrap:wrap; align-items:center; gap:10px;
+  color:#effffc; margin:6px 0 12px; text-decoration:none;
+}
+#pausedArt img { border-radius:8px; object-fit:contain }
+#pausedArt b { color:#ffdb7d; background:#302717; border:1px solid #786027; border-radius:20px; padding:5px 10px; font-size:.88rem }
+#pausedArt:hover strong { text-decoration:underline }
+#mint .acquisition-card p,#marketMessage,#listingStatus,.listing-body .art-label { font-size:1rem; line-height:1.5 }
+#mint .stat-card span,#mint .sale-pool-summary span,.listing-meta,.listing-card .button,
+.shop-toolbar .filter-button,.pool-rarities,.market-sources button,#quickReferral small { font-size:.9rem }
+.market-sources button,.shop-toolbar .filter-button { min-height:42px }
+#listingGrid .art-label,#listingStatus:not(.error) { color:#bdd7dd }
+#listingGrid .art-label { margin:8px 0 }
+@media(min-width:1080px) {
+  #listingGrid { grid-template-columns:repeat(4,minmax(0,1fr)) }
+}
+@media(max-width:540px) {
+  .game-links a { flex-direction:column; gap:5px; min-height:74px }
+  #listingGrid .button { white-space:normal; line-height:1.3; padding:9px }
+}
+
+/* One referral offer with wallet tools attached when connected. */
+.invite-strip {
+  box-sizing:border-box; width:min(94%,1200px); margin:16px auto;
+  background:radial-gradient(ellipse 200px 130px at 4% 45%,#56431e75,transparent),
+    linear-gradient(105deg,#112027,#062a29 70%,#0a2127);
+  border:1px solid #a08c50; border-radius:15px; box-shadow:0 6px 20px #0003;
+}
+:is(.grove-route,.holders-route) .invite-strip {display:none}
+.invite-offer {
+  display:grid; grid-template-columns:auto 1fr auto auto; gap:12px 22px;
+  align-items:center; color:#f5ffff; text-decoration:none; border-radius:14px;
+  padding:14px 22px; line-height:1.2;
+}
+.invite-offer strong {
+  font-size:clamp(3rem,5vw,4rem); line-height:1; font-weight:950;
+  letter-spacing:-.055em; color:#ffdb59; text-shadow:0 0 22px #ffcb3d36;
+}
+.invite-copy {font-size:1.3rem; font-weight:800}
+.invite-copy small {display:block; font-size:1rem; font-weight:500; margin-top:5px; color:#d0e6e4}
+.invite-copy b {color:#69f5cd}
+.invite-status {color:#e0ece9; font-size:.93rem}
+.invite-details {
+  display:inline-flex; gap:10px; align-items:center; justify-content:center;
+  min-height:44px; padding:0 18px; background:#ffda57; color:#102127;
+  font-size:1rem; font-weight:800; border-radius:10px;
+}
+.invite-offer:hover .invite-details,.invite-offer:focus-visible .invite-details {background:#ffeb99}
+.invite-strip #quickReferral:not([hidden]) {
+  margin:0; width:100%; border:0; border-top:1px solid #385450; border-radius:0 0 14px 14px;
+}
+@media(max-width:850px) {
+  .invite-offer {grid-template-columns:auto 1fr auto; gap:5px 14px; padding:12px}
+  .invite-offer strong,.invite-details {grid-row:1 / 3}
+  .invite-details {grid-column:3}
+  .invite-status {grid-column:2; font-size:.85rem}
+}
+@media(max-width:600px) {
+  .invite-offer {grid-template-columns:auto 1fr; gap:6px 12px}
+  .invite-copy {font-size:1.05rem}
+  .invite-copy small {font-size:.9rem}
+  .invite-details {grid-column:1 / -1; grid-row:3; margin-top:4px}
+}

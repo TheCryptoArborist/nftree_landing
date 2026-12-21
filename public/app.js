@@ -38,6 +38,12 @@ const MINT_MESSAGES = Object.freeze({
 
 const fallbackListings = [
   {
+    name: "Tree NFT #231",
+    nftreeNumber: 231,
+    rarity: "Mythic",
+    imageUrl: "https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/231.jpg",
+  },
+  {
     name: "Tree NFT #301",
     nftreeNumber: 301,
     rarity: "Rare",
@@ -586,14 +592,14 @@ function renderListingCard(listing) {
           <span>${numberLabel}</span>
           <span>${rarity}</span>
         </div>
-        <p class="price-line">${priceLabel}</p>
+        ${listing.priceMist ? `<p class="price-line">${priceLabel}</p>
         <details class="market-details">
           <summary>Listing details</summary>
           <p>Seller · ${escapeHtml(listing.owner || "Unavailable")}</p>
           <p>Object ID · ${escapeHtml(listing.nftObjectId || "Unavailable")}</p>
           <p>External sale · No referral. Verify price and fees on TradePort.</p>
-        </details>
-        <a class="button button-secondary" href="${link}" rel="noreferrer" target="_blank">View on TradePort</a>
+        </details>` : '<p class="art-label">Featured artwork</p>'}
+        <a class="button button-secondary" href="${link}" rel="noreferrer" target="_blank">${listing.priceMist ? "View on TradePort" : "View collection"}</a>
       </div>
     </article>
   `;
@@ -683,13 +689,19 @@ function renderListings(expand = false) {
 function applyListings(payload) {
   const listings = Array.isArray(payload?.listings) ? payload.listings : [];
   state.listings = listings.length ? listings : fallbackListings;
+  for (const control of [marketMax, marketOrder]) {
+    control.disabled = !listings.length;
+    if (control.disabled) control.value = "";
+  }
   elements.tradeportCollection.href = payload?.collectionUrl || COLLECTION_URL;
 
   if (listings.length) {
     const when = payload.fetchedAt ? new Date(payload.fetchedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
     setStatus(`Showing ${listings.length} active TradePort listing${listings.length === 1 ? "" : "s"}${when ? ` refreshed at ${when}` : ""}.`);
   } else {
-    setStatus("Live listing data is not available here yet. Showing featured NFTrees with a direct TradePort path.", true);
+    setStatus(payload.unavailable
+      ? "Live prices unavailable. These are artwork previews. Check availability on TradePort."
+      : "No active listings returned. Explore featured artwork below.");
   }
 
   renderListings();
@@ -706,7 +718,7 @@ async function loadListings() {
     if (!response.ok || payload.error) throw new Error(payload.error || "Listing lookup failed.");
     applyListings(payload);
   } catch (error) {
-    applyListings({ listings: [] });
+    applyListings({ listings: [], unavailable: true });
     console.warn(error);
   } finally {
     elements.refreshListings.disabled = false;
@@ -788,6 +800,13 @@ function showSource() {
 let catalogRequest = 0;
 async function loadOfficial() {
   const request = ++catalogRequest;
+  const preview = document.getElementById("pausedArt");
+  preview.hidden = true;
+  document.getElementById("listingAvailability").hidden = false;
+  elements.listedCount.textContent = elements.floorPrice.textContent = "—";
+  officialStatus = "Checking official inventory…";
+  document.getElementById("listingAvailability").textContent = officialStatus;
+  showSource();
   try {
     const {catalogRows} = await import('/marketplace/checkout.js?v=2');
     const response = await fetch('/.netlify/functions/nftree-partners', {
@@ -797,17 +816,38 @@ async function loadOfficial() {
     if (!response.ok) throw Error();
     const offers = catalogRows(await response.json());
     if (request !== catalogRequest) return;
+    // Match the marketplace’s read-only custody check for an empty catalog.
+    let paused;
+    if (!offers.length) {
+      const {pausedListing} = await import("/marketplace/paused-listing.js?v=2");
+      paused = await pausedListing();
+      if (request !== catalogRequest) return;
+      offers.push(paused);
+    }
     const floor = offers.reduce((low,x)=>low===null || BigInt(x.price)<BigInt(low) ? x.price : low,null);
     elements.listedCount.textContent = String(offers.length);
     elements.floorPrice.textContent = suiPrice(floor) || "—";
-    officialStatus = offers.length ? "Browse official prices and artwork in the marketplace. Payments are disabled." :
-      "No individual project listings yet. The surprise mint uses a separate sales pool.";
+    officialStatus = "Browse official prices and artwork in the marketplace. Payments are disabled.";
+    if (paused) {
+      preview.querySelector("strong").textContent = `NFTree #${paused.number} · ${suiPrice(paused.price)}`;
+      const image = preview.querySelector("img");
+      const src = String(paused.image).replace("ipfs://", "https://gateway.pinata.cloud/ipfs/");
+      image.hidden = true;
+      if (/^https:\/\/(?:gateway\.pinata\.cloud|[a-z0-9-]+\.mypinata\.cloud|ipfs\.io)\/ipfs\/[a-zA-Z0-9]+\/2501\.jpg$/.test(src)) {
+        image.onload = () => { image.hidden = false; };
+        image.src = src;
+      }
+      preview.hidden = false;
+      officialStatus = "Sales paused. View NFTree #2501 in the marketplace.";
+    }
   } catch {
     if (request !== catalogRequest) return;
     elements.listedCount.textContent = elements.floorPrice.textContent = "—";
     officialStatus = "Official inventory unavailable. Refresh to retry.";
   }
-  document.getElementById('listingAvailability').textContent = officialStatus;
+  const availability = document.getElementById('listingAvailability');
+  availability.textContent = officialStatus;
+  availability.hidden = !preview.hidden;
   showSource();
 }
 for (const button of sources) button.addEventListener("click", () => {

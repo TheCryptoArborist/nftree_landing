@@ -67,13 +67,23 @@
       </div>
     </header>
 
+    <div class="invite-strip">
+      <a class="invite-offer" href="#referrals">
+        <strong>4%</strong>
+        <span class="invite-copy">Referral commission
+          <small><b>1 SUI</b> per eligible 25 SUI sale</small>
+        </span>
+        <span class="invite-status">Tracking and payouts off</span>
+        <span class="invite-details">How it works <span aria-hidden="true">→</span></span>
+      </a>
     <aside id="quickReferral" hidden aria-label="Your referral link">
-      <span><strong>My referral link</strong> <small id="quickWallet"></small><small class="quickRate">4% · 1 SUI per 25 SUI · Payouts off</small></span>
+      <span><strong>My referral link</strong> <small id="quickWallet"></small></span>
       <input id="quickUrl" readonly hidden aria-label="Personal referral link">
       <span id="quickNote" role="status"></span>
       <button type="button" id="quickAction"></button>
       <button type="button" id="quickShare" hidden>Share</button>
     </aside>
+    </div>
     <main>
       <section id="myGrove" class="grove" aria-labelledby="groveTitle">
         <div class="grove-intro">
@@ -147,8 +157,8 @@
             <a class="button button-secondary" id="heroMintNowButton" href="/mint#mint" data-mint-route-link>Surprise mint · 25 SUI</a>
           </div>
           <div class="game-links">
-            <a href="/battle">Garden Battles</a>
-            <a href="https://tree-token.xyz/play/" target="_blank" rel="noreferrer">TREE Arcade</a>
+            <a href="/battle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V10M12 15C5 15 3 11 3 7c6 0 9 3 9 8Zm0-5c0-5 4-8 9-8 0 5-3 8-9 8ZM6 21h12"/></svg>Garden Battles</a>
+            <a href="https://tree-token.xyz/play/" target="_blank" rel="noreferrer"> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6h10c3 0 4 4 5 11 0 3-3 3-6-1H8c-3 4-6 4-6 1C3 10 4 6 7 6ZM6 11h4m-2-2v4m7-1h.3m2-2h.3"/></svg>TREE Arcade</a>
           </div>
         </div>
 
@@ -168,6 +178,7 @@
 
       <section id="referrals" class="market-example" aria-label="Referral program">
     <div class="ref-intro">
+    <a class="back-shop" href="#nfts">Back to marketplace ↓</a>
     <h3 class="commissionTitle"><strong>4%</strong> referral commission</h3>
     <p class="commissionExample">25 SUI purchase <span>=</span> <strong>1 SUI commission</strong></p>
     <p class="refMode">Registration is open. Tracking and payouts are off.</p>
@@ -264,6 +275,10 @@
           <aside class="acquisition-card listing-path-card" aria-label="NFTree listing path">
             <span>Marketplace</span>
             <h3>Choose your NFTree</h3>
+            <a href="/marketplace/" id="pausedArt" hidden>
+              <img width="64" height="64" alt="" hidden>
+              <strong></strong><b>Sales paused</b>
+            </a>
             <p id="listingAvailability">Checking official inventory…</p>
             <div class="stats-grid compact listing-market-stats" aria-label="NFTree listing stats">
               <div class="stat-card">

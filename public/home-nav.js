@@ -11,3 +11,10 @@ document.addEventListener('keydown', event => {
     more.querySelector('summary').focus();
   }
 });
+
+// Preserve entry from an invitation, including links without a fragment.
+if (new URLSearchParams(location.search).has('via') && !location.hash) {
+  const panel = document.getElementById('referrals');
+  panel.classList.add('invite-open');
+  window.addEventListener('hashchange', () => panel.classList.remove('invite-open'), {once:true});
+}

@@ -13,7 +13,7 @@ import tempfile
 
 MARKER = "Verify NFTree primary release bytecode on NFTree.net"
 DUAL_MARKER = "Verify paused NFTree dual marketplace with synthetic assets"
-DUAL_TREE = "06a1903ae1ebb294e616c3a011b9d9c678b9434f"
+DUAL_TREE = "1db95e67da8734e848faf79c01af686be4a5a845"
 SITE = "4d62f7a3-d5c0-4808-a01e-d00b6e232d88"
 TREE = "a5de1a5fad21dae9d64b79d070191b556bf7c5af"
 FRAMEWORK = "2177079a531428cdd05fc726d1fe539ea82ca34c"
@@ -96,7 +96,7 @@ def main():
     dual = marker == DUAL_MARKER
     module = "dual" if dual else "primary"
     tree = DUAL_TREE if dual else TREE
-    count = 41 if dual else 46
+    count = 43 if dual else 46
     root = "HEAD:contracts/" + module
     expected = {"NETLIFY": "true", "CONTEXT": "production", "BRANCH": "main",
                 "SITE_ID": SITE, "COMMIT_REF": git("rev-parse", "HEAD")}
@@ -130,7 +130,12 @@ def main():
                              stderr=subprocess.STDOUT, text=True, timeout=180,
                              preexec_fn=offline, close_fds=True)
         log = re.sub(r"\x1b\[[0-9;]*m", "", run.stdout)
-        print(log, flush=True)
+        # Never print raw CLI output. First-run bootstrap can emit wallet material.
+        for result, name in re.findall(rf"\[\s*(PASS|FAIL)\s*\]\s+primary::{module}_tests::(\w+)", log):
+            if name in cases:
+                print(f"[{result}] primary::{module}_tests::{name}", flush=True)
+        for total, ok, failed in re.findall(r"Total tests: (\d+); passed: (\d+); failed: (\d+)", log):
+            print(f"Total tests: {total}; passed: {ok}; failed: {failed}", flush=True)
         require(run.returncode == 0, "Move verification failed, exit "+str(run.returncode))
         require((package / "Move.lock").read_bytes() == lock, "Dependency lock changed")
         passed = re.findall(rf"\[\s*PASS\s*\]\s+primary::{module}_tests::(\w+)", log)
@@ -148,7 +153,8 @@ def main():
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(subprocess.check_output(["git", "show", root+"/"+name]))
             subprocess.run([cli, "move", "build"], cwd=release, env=env,
-                           stdin=subprocess.DEVNULL, check=True, timeout=180,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, check=True, timeout=180,
                            preexec_fn=offline, close_fds=True)
             require((release / "Move.lock").read_bytes() == lock, "Release dependency change")
             folder = release / "build/primary"

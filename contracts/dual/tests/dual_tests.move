@@ -331,18 +331,28 @@ fun bad_split() {
     propose(&mut s, PRICE - 1, false, END);
     s.end();
 }
-#[test, expected_failure(abort_code = 4, location = dual)]
-fun expired() {
+// next_tx advances the scenario clock. Compute each offset in the transaction
+// that checks it so the two inclusive/exclusive boundaries remain exact.
+fun proposal_window(duration: u64) {
     let mut s = start();
-    propose(&mut s, PRICE, true, 0);
+    s.next_tx(ADMIN);
+    let mut m = s.take_shared<Market>();
+    let t = Tree { id: object::new(s.ctx()), serial: 799 };
+    let expiry = clock::borrow().timestamp_ms() + duration;
+    dual::propose(&mut m, object::id(&t), 0, PRICE, true, @0xe, expiry, clock::borrow(), s.ctx());
+    transfer::public_transfer(t, ADMIN);
+    ts::return_shared(m);
     s.end();
 }
+
 #[test, expected_failure(abort_code = 4, location = dual)]
-fun too_long() {
-    let mut s = start();
-    propose(&mut s, PRICE, true, 86400001);
-    s.end();
-}
+fun expired() { proposal_window(0) }
+#[test]
+fun minimum_window() { proposal_window(1) }
+#[test]
+fun maximum_window() { proposal_window(86400000) }
+#[test, expected_failure(abort_code = 4, location = dual)]
+fun too_long() { proposal_window(86400001) }
 #[test, expected_failure(abort_code = 5, location = dual)]
 fun unapproved() {
     let mut s = start();

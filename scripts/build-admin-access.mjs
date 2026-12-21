@@ -99,11 +99,14 @@ await build({configFile:false,publicDir:false,build:{
   emptyOutDir:false,outDir:root+'marketplace/admin',
   lib:{entry:'src/inventory-preview.js',formats:['es'],fileName:()=> 'inventory-preview.js'}
 }});
-// The combined listing is strictly a simulation. Block all transaction transports.
+// One sign-only wallet action and one explicit listing submission.
 const pilotBundle=await readFile(root+'marketplace/admin/inventory-preview.js','utf8');
-for(const term of ['::dual::deposit','Simulate approval + listing','Rehearse repricing #2501','Signing and submission are disabled.'])
+for(const term of ['::dual::deposit','Simulate approval + listing','Review #2501 for signing','sui:signTransaction','Submit listing','mutation ListOriginal','Verify a #2501 listing receipt'])
   assert.ok(pilotBundle.includes(term));
-assert.doesNotMatch(pilotBundle,/mutation |sui:sign|[.]signAndExecuteTransaction|executeTransaction\(|::buy|::request_open|::open|::reprice|::cancel|standard:disconnect/);
+assert.equal((pilotBundle.match(/mutation /g)||[]).length,1);
+assert.equal((pilotBundle.match(/{executeTransaction\(/g)||[]).length,1);
+assert.doesNotMatch(pilotBundle,/sui:signAndExecute|[.]signAndExecute|::buy|::request_open|::open|::reprice|::cancel|standard:disconnect/);
+assert.doesNotMatch(await readFile('src/inventory-window.js','utf8'),/signAndExecute|[.]executeTransaction|::open|::buy|::cancel/);
 const inventorySource=await readFile('src/inventory-preview.js','utf8');
 assert.doesNotMatch(inventorySource,/signTransaction|signAndExecute|executeTransaction|mutation |request_open|::buy|standard:disconnect/);
 assert.match(inventorySource,/checksEnabled:true/);

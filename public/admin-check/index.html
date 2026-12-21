@@ -5,41 +5,21 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src https://graphql.mainnet.sui.io; base-uri 'none'; form-action 'none'">
 <title>Admin wallet check · NFTree</title>
 <link rel="stylesheet" href="/access.css?v=7">
-<script defer src="/access.js?v=9"></script>
+<script defer src="/access.js?v=10"></script>
 </head><body>
 <header><strong>NFTree<span>.</span></strong><small>ADMIN &nbsp; / &nbsp; SUI MAINNET</small></header>
 <main>
-<nav id="adminTools" hidden aria-label="Admin tools"><a href="/marketplace/admin/">Inventory</a><a href="/marketplace/payouts/">Payout wallets</a><a href="/marketplace/settlements/">Settlements</a><a href="#deployment" id="showReview">Deployment review</a></nav>
+<nav id="adminTools" hidden aria-label="Admin tools"><a href="/marketplace/admin/">Inventory</a><a href="/marketplace/payouts/">Payout wallets</a><a href="/marketplace/settlements/">Settlements</a><a href="#deployment" id="showReview">Market setup</a></nav>
 <section id="deployment" hidden aria-labelledby="releaseTitle">
-<small>SINGLE ADMIN · SUI MAINNET</small>
-<h2 id="releaseTitle">Deployment review</h2>
-<p>Checking gas is free. Signing authorizes a real publication. Submitting spends SUI. The original market stays separate. No NFTs move.</p>
-<div class="quote"><small>ESTIMATED PUBLICATION GAS</small><strong id="cost">—</strong><p id="releaseState" role="status">Run a check for a fresh estimate.</p></div>
-<button id="estimate">Check release &amp; estimate gas</button>
-<p>Maximum publication gas is 2 SUI. Setup, listing and purchase fees are separate.</p>
-<h3>Expected ownership</h3>
-<p>Both market administration and code upgrades would be controlled by <b>45C4</b>.</p>
-<code id="owner"></code>
-<details><summary>Release and transaction details</summary>
-<p>One module (dual). Only 45C4 can administer the market and would receive the upgrade capability. The market starts paused and empty. The four payout wallets must confirm before opening. Eligible referrals earn 4%.</p>
-<small>MODULE SHA-256</small><code id="checksum"></code>
-<p>Release fb9eff2 · Sui dependencies 0x1 and 0x2</p></details>
-<div id="signing" hidden>
-<h3>Slush signing review</h3>
-<p id="walletCheck"></p>
-<p>45C4 would pay gas. Only the new upgrade capability goes to 45C4. No payment or NFT transfer is included.</p>
-<small>UNSIGNED TRANSACTION DIGEST</small><code id="digest"></code>
-<p>Refreshing resets your confirmation. This estimate expires within two minutes.</p>
-<h3>Confirm review</h3>
-<p>One package. Up to 2 SUI from 45C4. The market starts paused and empty. Verify the full digest before continuing.</p>
-<label for="confirmCode">Enter the last six characters of this digest</label>
-<input id="confirmCode" maxlength="6" autocomplete="off" autocapitalize="none" spellcheck="false">
-<button id="confirmReview" disabled>Confirm review</button>
-<p id="confirmed" role="status"></p>
-<button id="signRelease" disabled>Sign with Slush</button>
-<button id="submitRelease" disabled>Submit to Sui mainnet · Up to 2 SUI</button>
-</div>
-<p class="hold">One publication only. Controls close December 21, 2026 at 23:00 UTC. A signature may remain valid after that time. Never share it. If submission is uncertain, check ownership below. Do not submit again.</p>
+<small>SUI MAINNET · READ ONLY</small>
+<h2 id="releaseTitle">Market setup</h2>
+<p>The single-admin contract is deployed. Each payout wallet must confirm its own address once before opening.</p>
+<div class="quote"><small>ON-CHAIN PAYOUT CONFIRMATIONS</small><strong id="cost">—</strong><p id="releaseState" role="status">Check the contract for current confirmations.</p></div>
+<button id="estimate">Check wallets &amp; estimate gas</button>
+<div id="rows"></div>
+<p>This free preview requests no signatures. The separate Payout wallets page verifies ownership by message only.</p>
+<p>Eligible referrals earn 4% of the sale price. Confirming an address does not open sales or transfer an NFT.</p>
+<details><summary>Administrator and upgrade owner · 45C4</summary><code id="owner"></code></details>
 <details id="history"><summary>Verify a completed deployment</summary>
 <p>Paste the original or single-admin publication digest from Slush. This checks the original receipt and current ownership. If the result is uncertain, do not publish again.</p>
 <label for="receipt">Publication transaction digest</label>

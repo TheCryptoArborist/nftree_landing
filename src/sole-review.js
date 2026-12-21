@@ -1,4 +1,3 @@
-import {permit,permitted} from './primary-publication.js';
 import {Transaction} from '@mysten/sui/transactions';
 import {bcs} from '@mysten/sui/bcs';
 import {isValidTransactionDigest,fromBase64,toBase64,toHex} from '@mysten/sui/utils';
@@ -6,8 +5,15 @@ import {projectAdmin} from '../public/marketplace/payout-proof.js';
 import moduleBytes from './sole-release.b64?raw';
 
 export const checksum='5c32dba6ab90d1bb23903e66e4c2c0500be5ba41c4ddfbe1c0baa9362451e59b';
-import {chain,budget,audit,prepareSigning} from './primary-signing.js';
+import {chain,budget,audit} from './primary-signing.js';
 const collection='f6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT';
+import {roles,destinations} from '../public/marketplace/payout-proof.js';
+export const release=Object.freeze({
+  "digest": "DLM3q9TYkd35nwnHDGth4GeG5w4vpTvynynz5QzpSUK5",
+  "pkg": "0x32dbc1d663ebe44154a11109c10a906ffd4c27e07137ff70d515a7280a635db3",
+  "market": "0x161a421c6a2a1abde5ebde045c9f9c57c7b63dcc715b36e9f7cf311485b6798d",
+  "upgrade": "0x391c1e49b6438a82fcc5691d5e55348c43cd83d7251a413359db6fcda29ccc00"
+});
 const read='query ReleaseNetwork {chainIdentifier epoch{epochId referenceGasPrice} checkpoint{sequenceNumber timestamp}}';
 const simulate=`query ReleaseCheck($tx: JSON!){
  simulateTransaction(transaction:$tx,checksEnabled:true,doGasSelection:false){
@@ -63,41 +69,8 @@ function verify(fx,epoch,digest){
   const g=result.gasUsed;
   const mist=BigInt(g.computationCost)+BigInt(g.storageCost)-BigInt(g.storageRebate);
   check(mist>0n && mist<=BigInt(budget));
-  return {mist,pkg,created};
+  return {mist,pkg,created,version:result.lamportVersion};
 }
-// Review builds a fixed transaction and simulates it without requesting wallet access.
-export async function reviewRelease(signal){
-  check(location.origin==='https://admin.nftree.net' && window.top===window);
-  check(toHex(new Uint8Array(await crypto.subtle.digest('SHA-256',fromBase64(moduleBytes))))===checksum);
-  const {chainIdentifier,epoch,checkpoint}=await query(read,{},signal);
-  check(chainIdentifier===chain && Math.abs(Date.now()-Date.parse(checkpoint.timestamp))<120000);
-  check(permitted(permit.digest) && String(epoch.epochId)==='1348' && Date.parse(checkpoint.timestamp)<permit.until);
-  const prior=await query('query PriorPublication($digest:String!){chainIdentifier transaction(digest:$digest){digest}}',{digest:permit.digest},signal);
-  check(prior.chainIdentifier===chain);
-  if(prior.transaction!==null)throw Error('published');
-  const inspected=await preflight(signal,checkpoint);
-  const tx=new Transaction();
-  tx.setSender(projectAdmin);
-  tx.setGasPayment([]);
-  tx.setGasPrice(epoch.referenceGasPrice);
-  tx.setGasBudget(budget);
-  const nonce=permit.nonce;
-  tx.setExpiration({ValidDuring:{minEpoch:String(epoch.epochId),maxEpoch:String(BigInt(epoch.epochId)+1n),
-    minTimestamp:null,maxTimestamp:null,chain,nonce}});
-  const [cap]=tx.publish({modules:[moduleBytes],dependencies:['0x1','0x2']});
-  tx.transferObjects([cap],projectAdmin);
-  const bytes=await tx.build();
-  const digest=audit(bytes,moduleBytes,epoch,nonce);
-
-  check(digest===permit.digest);
-  const data=await query(simulate,{tx:{bcs:{value:toBase64(bytes)}}},signal);
-  const {mist}=verify(data.simulateTransaction.effects.transaction.effects,epoch.epochId,digest);
-  check(mist===1081726800n);
-  const validUntil=Math.min(permit.until,Math.min(Date.now(),Date.parse(checkpoint.timestamp))+120000);
-  check(Date.now()<validUntil && !signal.aborted);
-  return {digest,validUntil,inspected,sign:await prepareSigning(bytes,digest,validUntil),cost:(Number(mist)/1e9).toFixed(9).replace(/\.?0+$/,'')+' SUI',checkpoint:checkpoint.sequenceNumber};
-}
-
 // A receipt must be finalized, contain the exact release and still have its initial controls.
 const receiptQuery=`query PublicationReceipt($digest:String!){
  chainIdentifier
@@ -120,7 +93,8 @@ fragment Control on Object{
  address owner{__typename ... on AddressOwner{address{address}}}
  asMoveObject{contents{bcs type{repr}}}
 }`;
-export async function verifyReceipt(digest,signal){
+async function loadMarket(digest,signal){
+  check(digest===release.digest);
   check(location.origin==='https://admin.nftree.net' && window.top===window && isValidTransactionDigest(digest));
   const {chainIdentifier,transaction:t}=await query(receiptQuery,{digest},signal);
   check(chainIdentifier===chain && t?.digest===digest && t.effects.checkpoint?.sequenceNumber!=null);
@@ -130,63 +104,106 @@ export async function verifyReceipt(digest,signal){
   const {epochId,referenceGasPrice}=t.effects.epoch;
   check(BigInt(epochId)>=BigInt(v.minEpoch) && BigInt(epochId)<=BigInt(v.maxEpoch));
   check(audit(bytes,moduleBytes,{epochId:v.minEpoch,referenceGasPrice},v.nonce)===digest);
-  const {pkg,created,mist}=verify(t.effects,epochId,digest);
+  const {pkg,created,mist,version}=verify(t.effects,epochId,digest);
+  check(pkg===release.pkg && created.Market.id===release.market && created.UpgradeCap.id===release.upgrade);
   const current=await query(ownersQuery,{
     market:created.Market.id,upgrade:created.UpgradeCap.id
   },signal);
   check(current.chainIdentifier===chain && BigInt(current.checkpoint.sequenceNumber)>=BigInt(t.effects.checkpoint.sequenceNumber)
     && Math.abs(Date.now()-Date.parse(current.checkpoint.timestamp))<120000);
+  const market=fromBase64(current.Market.asMoveObject.contents.bcs);
+  const consents=market[131]; // UID, collection, paused, generation, serial, consents
+  check(market.length===300 && consents<=15);
   for(const [key,{id,content}] of Object.entries(created)){
     const obj=current[key];
     check(obj.address===id && obj.asMoveObject.contents.type.repr===content.type.repr &&
-      obj.asMoveObject.contents.bcs===content.bcs);
+      (key==='Market' ? sameExceptConsent(market,fromBase64(content.bcs)) : obj.asMoveObject.contents.bcs===content.bcs));
     check(key==='Market' ? obj.owner.__typename==='Shared' :
       obj.owner.__typename==='AddressOwner' && obj.owner.address.address===projectAdmin);
   }
   check(!signal.aborted);
-  return ['Verified at checkpoint '+current.checkpoint.sequenceNumber+' · Market paused · 45C4 controls administration and upgrades',
+  return {market,version,consents,checkpoint:current.checkpoint,report:['Verified at checkpoint '+current.checkpoint.sequenceNumber+' · Market paused · 45C4 controls administration and upgrades',
     'Publication gas '+Number(mist)/1e9+' SUI','Package '+pkg,'Market '+created.Market.id,
-    'UpgradeCap '+created.UpgradeCap.id].join('\n');
+    'UpgradeCap '+created.UpgradeCap.id].join('\n')};
 }
 
 
-// Limited to packages whose upgrade capability is directly held by the admin.
-async function preflight(signal,checkpoint){
-  const data=await query(`query Funding($a:SuiAddress!){
-    chainIdentifier checkpoint{sequenceNumber timestamp}
-    address(address:$a){
+
+function sameExceptConsent(a,b){
+  return a.length===b.length && a.every((v,i)=>i===131 || v===b[i]);
+}
+export async function verifyReceipt(digest,signal){
+  return (await loadMarket(digest,signal)).report;
+}
+
+function balance(encoded){
+  const raw=fromBase64(encoded);
+  check(raw.length===40);
+  return new DataView(raw.buffer,raw.byteOffset,raw.byteLength).getBigUint64(32,true);
+}
+
+// Construct only unsigned, single-call simulations. Discard all transaction bytes.
+async function preview(state,epoch,i,signal){
+  const sender=destinations[i], bit=1<<i;
+  const tx=new Transaction();
+  tx.setSender(sender);
+  const funding=await query(`query Gas($a:SuiAddress!){
+    chainIdentifier address(address:$a){
       balance(coinType:"0x2::sui::SUI"){addressBalance}
-      objects(first:50,filter:{type:"0x2::package::UpgradeCap"}){
-        pageInfo{hasNextPage} nodes{contents{bcs}}
-      }
+      objects(first:50,filter:{type:"0x2::coin::Coin<0x2::sui::SUI>"}){nodes{address version digest contents{bcs}}}
     }
-  }`,{a:projectAdmin},signal);
-  check(data.chainIdentifier===chain && BigInt(data.checkpoint.sequenceNumber)>=BigInt(checkpoint.sequenceNumber));
-  const {balance,objects}=data.address;
-  check(!objects.pageInfo.hasNextPage);
-  if(BigInt(balance.addressBalance)<BigInt(budget))throw Error('funding');
-  const ids=objects.nodes.map(n=>{
-    const raw=fromBase64(n.contents.bcs);
-    check(raw.length===73);
-    return '0x'+toHex(raw.slice(32,64));
-  });
-  for(let i=0;i<ids.length;i+=5){
-    const batch=ids.slice(i,i+5);
-    const fields=batch.map((id,j)=>'p'+j+':package(address:"'+id+'"){address modules(first:50){pageInfo{hasNextPage} nodes{name}}}').join(' ');
-    const packages=await query('query Packages {chainIdentifier '+fields+'}',{},signal);
-    check(packages.chainIdentifier===chain);
-    batch.forEach((id,j)=>{
-      const pkg=packages['p'+j];
-      check(pkg.address===id && !pkg.modules.pageInfo.hasNextPage && pkg.modules.nodes.length>0);
-      if(pkg.modules.nodes.some(m=>m.name==='dual'))throw Error('duplicate');
-    });
+  }`,{a:sender},signal);
+  check(funding.chainIdentifier===chain);
+  const coin=BigInt(funding.address.balance.addressBalance)>=10000000n ? null :
+    funding.address.objects.nodes.find(n=>balance(n.contents.bcs)>=10000000n);
+  check(coin!==undefined);
+  tx.setGasPayment(coin?[{objectId:coin.address,version:coin.version,digest:coin.digest}]:[]);
+  tx.setGasBudget(10000000);
+  tx.setGasPrice(epoch.referenceGasPrice);
+  tx.setExpiration({ValidDuring:{minEpoch:String(epoch.epochId),maxEpoch:String(BigInt(epoch.epochId)+1n),
+    minTimestamp:null,maxTimestamp:null,chain,nonce:crypto.getRandomValues(new Uint32Array(1))[0]}});
+  tx.moveCall({target:release.pkg+'::dual::confirm_payout',arguments:[
+    tx.sharedObjectRef({objectId:release.market,initialSharedVersion:state.version,mutable:true})
+  ]});
+  const bytes=await tx.build();
+  const data=await query(simulate,{tx:{bcs:{value:toBase64(bytes)}}},signal);
+  const fx=data.simulateTransaction.effects.transaction.effects;
+  const result=bcs.TransactionEffects.parse(fromBase64(fx.effectsBcs)).V2;
+  check(result.status.$kind==='Success' && result.transactionDigest===await tx.getDigest() &&
+    result.changedObjects.length===2 &&
+    result.changedObjects.find(([id])=>id===release.market)[1].outputState.ObjectWrite[1].Shared && !fx.objectChanges.pageInfo.hasNextPage);
+  const content=fx.objectChanges.nodes.find(x=>x.address===release.market).outputState.asMoveObject.contents;
+  const after=fromBase64(content.bcs);
+  check(content.type.repr===release.pkg+'::dual::Market' && sameExceptConsent(after,state.market) &&
+    after[131]===(state.consents|bit));
+  const gas=result.gasUsed;
+  const cost=BigInt(gas.computationCost)+BigInt(gas.storageCost)-BigInt(gas.storageRebate);
+  check(cost>=0n && cost<=10000000n);
+  const [id,fee]=result.changedObjects.find(([key])=>key!==release.market);
+  const sui='0x'+'2'.padStart(64,'0');
+  if(coin){
+    const gasCoin=fx.objectChanges.nodes.find(n=>n.address===id).outputState.asMoveObject.contents;
+    check(id===coin.address && fee.outputState.ObjectWrite[1].AddressOwner===sender &&
+      gasCoin.type.repr===sui+'::coin::Coin<'+sui+'::sui::SUI>' &&
+      balance(coin.contents.bcs)-balance(gasCoin.bcs)===cost);
+  }else{
+    const debit=fee.outputState.AccumulatorWriteV1;
+    check(debit.address.address===sender && debit.address.ty===sui+'::balance::Balance<'+sui+'::sui::SUI>' &&
+      debit.operation.Split && BigInt(debit.value.Integer)===cost);
   }
-  return ids.length;
+  return Number(cost);
 }
 
-export async function beforePublication(digest,signal){
-  check(permitted(digest));
-  const fresh=await reviewRelease(signal);
-  check(fresh.digest===digest && permitted(digest));
-  return fresh.cost;
+export async function payoutReview(signal){
+  const state=await loadMarket(release.digest,signal);
+  const {epoch,chainIdentifier}=await query(read,{},signal);
+  check(chainIdentifier===chain);
+  const wallets=await Promise.all(destinations.map(async(address,i)=>{
+    const row={address,role:roles[i],confirmed:Boolean(state.consents & (1<<i))};
+    if(!row.confirmed)row.mist=await preview(state,epoch,i,signal);
+    return row;
+  }));
+  const latest=await loadMarket(release.digest,signal);
+  check(latest.consents===state.consents && BigInt(latest.checkpoint.sequenceNumber)>=BigInt(state.checkpoint.sequenceNumber));
+  return {wallets,checkpoint:latest.checkpoint.sequenceNumber};
 }

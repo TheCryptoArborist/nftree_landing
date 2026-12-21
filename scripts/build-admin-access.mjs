@@ -11,18 +11,17 @@ await build({configFile:false,publicDir:false,build:{
 if(process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='https://nftree.net'){
   const source=await readFile('public/admin-check/login.js','utf8');
   const page=await readFile('public/admin-check/index.html','utf8');
-  assert.match(page,/<button id="signRelease" disabled>/);
-  assert.match(page,/<button id="submitRelease" disabled>/);
+  assert.match(page,/id="showReview">Market setup/);
+  assert.doesNotMatch(page,/signRelease|submitRelease/);
   const digest='CkKpztuRFSiczx6KwrFJhPrRBJ9d1vq2VEG4f5sT8JKb';
   assert.ok(source.includes(digest));
   assert.ok(source.includes('5c32dba6ab90d1bb23903e66e4c2c0500be5ba41c4ddfbe1c0baa9362451e59b'));
   assert.ok(source.includes('DLM3q9TYkd35nwnHDGth4GeG5w4vpTvynynz5QzpSUK5'));
-  assert.ok(source.includes('2026-12-21T23:00:00Z'));
-  assert.equal(source.split('mutation Publish(').length,2);
-  assert.ok(!source.includes('window.mock'));
-  for(const file of ['admin-access','sole-review','primary-signing']){
+  assert.ok(source.includes('confirm_payout'));
+  assert.doesNotMatch(source,/mutation Publish|window\.mock/);
+  for(const file of ['admin-access','sole-review']){
     const code=await readFile('src/'+file+'.js','utf8');
-    assert.doesNotMatch(code,/signAndExecuteTransaction|executeTransaction|\bmutation\b/);
+    assert.doesNotMatch(code,/signAndExecuteTransaction|executeTransaction|prepareSigning|broadcast|submitOnce|\bmutation\b/);
   }
   const origin='https://admin.nftree.net';
   const key=Ed25519Keypair.generate();
@@ -79,11 +78,9 @@ if(process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='h
   demo.controls.showReview.onclick({preventDefault(){}});
   assert.equal(demo.controls.deployment.hidden,false);
   assert.equal(demo.controls.owner.textContent,other);
-  assert.equal(demo.controls.signing.hidden,true);
-  assert.equal(demo.controls.signRelease.disabled,true);
-  assert.equal(demo.controls.submitRelease.disabled,true);
-  await demo.controls.submitRelease.onclick();
-  await demo.controls.signRelease.onclick();
+  assert.equal(demo.controls.signRelease,undefined);
+  assert.equal(demo.controls.submitRelease,undefined);
+  assert.equal(demo.controls.estimate.disabled,false);
   assert.equal(demo.signs(),1);
   demo.controls.lock.onclick();
   assert.equal(demo.controls.deployment.hidden,true);

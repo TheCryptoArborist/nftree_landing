@@ -5,15 +5,16 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src https://graphql.mainnet.sui.io; base-uri 'none'; form-action 'none'">
-<title>Payout rehearsal · NFTree</title>
+<title>Payout confirmation · NFTree</title>
 <link rel="stylesheet" href="/access.css?v=7">
-<script defer src="/marketplace/confirm.js?v=1"></script>
+<script defer src="/marketplace/confirm.js?v=3"></script>
 </head><body>
-<header><strong>NFTree<span>.</span></strong><small>SUI MAINNET · PREVIEW</small></header>
+<header><strong>NFTree<span>.</span></strong><small>SUI MAINNET</small></header>
 <main id="deployment">
-<small>MARKETPLACE · READ ONLY</small>
-<h1>Payout rehearsal<span>.</span></h1>
-<p>Review one payout address for free. No admin login, signature or payment is required.</p>
+<small>MARKETPLACE · PAUSED</small>
+<h1>Payout confirmation<span>.</span></h1>
+<p>Check status for free. Signing authorizes a real confirmation. Submitting spends gas from the selected wallet. Treasury E77F must confirm first.</p>
+<p class="hold" id="window">Signing unavailable until verified.</p>
 <section>
 <label for="role">Payout wallet</label>
 <select id="role" disabled><option value="">Choose a role</option></select>
@@ -23,15 +24,15 @@
 <button id="simulate" disabled>Check status &amp; estimate gas</button>
 <p id="status" role="status"></p>
 <div id="review" hidden>
-<div class="quote"><small>ESTIMATED GAS</small><strong id="cost"></strong><p>Gas limit 0.01 SUI. This rehearsal costs nothing.</p></div>
+<div class="quote"><small>ESTIMATED GAS</small><strong id="cost"></strong><p>Gas limit 0.01 SUI. Only submission costs gas.</p></div>
 <details><summary>Contract details</summary>Market<code id="market"></code>Call<code id="target"></code></details>
 <b>Unsigned digest</b><code id="digest"></code>
 <label for="suffix">Enter the last six characters, matching case</label>
 <input id="suffix" maxlength="6" autocomplete="off" autocapitalize="none" spellcheck="false">
-<button id="rehearse" disabled>Rehearse confirmation</button>
+<button id="rehearse" disabled>Confirm review</button>
 <p id="result" role="status"></p>
-<button disabled>Sign with Slush · Disabled</button>
-<button disabled>Submit confirmation · Disabled</button>
+<button id="sign" disabled>Sign with Slush · Disabled</button>
+<button id="submit" disabled>Submit confirmation · Disabled</button>
 </div>
 </section>
 <p>Only the designated wallet can confirm on-chain. Confirmation does not open sales or transfer NFTs.</p>

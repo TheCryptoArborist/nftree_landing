@@ -1,4 +1,4 @@
-import {Transaction} from '@mysten/sui/transactions';
+import {Transaction,TransactionDataBuilder} from '@mysten/sui/transactions';
 import {bcs} from '@mysten/sui/bcs';
 import {isValidTransactionDigest,fromBase64,toBase64,toHex} from '@mysten/sui/utils';
 import {projectAdmin} from '../public/marketplace/payout-proof.js';
@@ -142,8 +142,30 @@ function balance(encoded){
   return new DataView(raw.buffer,raw.byteOffset,raw.byteLength).getBigUint64(32,true);
 }
 
+// Check the encoded transaction independently of the builder and simulated effects.
+function auditPayout(bytes,i,state,coin,epoch,nonce){
+  const {sender,gasData,expiration,kind}=bcs.TransactionData.parse(bytes).V1;
+  check(sender===destinations[i] && gasData.owner===sender && gasData.budget==='10000000' &&
+    gasData.price===String(epoch.referenceGasPrice) && BigInt(gasData.price)>0n);
+  const [payment]=gasData.payment;
+  check(coin ? gasData.payment.length===1 && payment.objectId===coin.address &&
+    payment.version===String(coin.version) && payment.digest===coin.digest : gasData.payment.length===0);
+  const valid=expiration.ValidDuring;
+  check(valid.chain===chain && valid.nonce===nonce && valid.minEpoch===String(epoch.epochId) &&
+    valid.maxEpoch===String(BigInt(epoch.epochId)+1n) && valid.minTimestamp==null && valid.maxTimestamp==null);
+  const {inputs,commands}=kind.ProgrammableTransaction;
+  check(inputs.length===1 && commands.length===1);
+  const shared=inputs[0].Object.SharedObject;
+  check(shared.objectId===release.market && shared.mutable===true &&
+    shared.initialSharedVersion===String(state.version));
+  const call=commands[0].MoveCall;
+  check(call.package===release.pkg && call.module==='dual' && call.function==='confirm_payout' &&
+    call.typeArguments.length===0 && call.arguments.length===1 && call.arguments[0].Input===0);
+  return TransactionDataBuilder.getDigestFromBytes(bytes);
+}
+
 // Construct only unsigned, single-call simulations. Discard all transaction bytes.
-async function preview(state,epoch,i,signal){
+async function preview(state,epoch,i,signal,prepare){
   const sender=destinations[i], bit=1<<i;
   check(i>=0 && i<4 && !(state.consents & bit));
   const tx=new Transaction();
@@ -162,49 +184,79 @@ async function preview(state,epoch,i,signal){
   const budgetMist=10000000;
   tx.setGasBudget(budgetMist);
   tx.setGasPrice(epoch.referenceGasPrice);
+  const nonce=crypto.getRandomValues(new Uint32Array(1))[0];
   tx.setExpiration({ValidDuring:{minEpoch:String(epoch.epochId),maxEpoch:String(BigInt(epoch.epochId)+1n),
-    minTimestamp:null,maxTimestamp:null,chain,nonce:crypto.getRandomValues(new Uint32Array(1))[0]}});
+    minTimestamp:null,maxTimestamp:null,chain,nonce}});
   tx.moveCall({target:release.pkg+'::dual::confirm_payout',arguments:[
     tx.sharedObjectRef({objectId:release.market,initialSharedVersion:state.version,mutable:true})
   ]});
   const bytes=await tx.build();
-  const digest=await tx.getDigest();
-  const data=await query(simulate,{tx:{bcs:{value:toBase64(bytes)}}},signal);
-  const fx=data.simulateTransaction.effects.transaction.effects;
-  const result=bcs.TransactionEffects.parse(fromBase64(fx.effectsBcs)).V2;
-  check(result.status.$kind==='Success' && result.transactionDigest===digest &&
-    result.changedObjects.length===2 &&
-    result.changedObjects.find(([id])=>id===release.market)[1].outputState.ObjectWrite[1].Shared && !fx.objectChanges.pageInfo.hasNextPage);
-  const content=fx.objectChanges.nodes.find(x=>x.address===release.market).outputState.asMoveObject.contents;
-  const after=fromBase64(content.bcs);
-  check(content.type.repr===release.pkg+'::dual::Market' && sameExceptConsent(after,state.market) &&
-    after[131]===(state.consents|bit));
-  const gas=result.gasUsed;
-  const cost=BigInt(gas.computationCost)+BigInt(gas.storageCost)-BigInt(gas.storageRebate);
-  check(cost>=0n && cost<=BigInt(budgetMist));
-  const [id,fee]=result.changedObjects.find(([key])=>key!==release.market);
-  const sui='0x'+'2'.padStart(64,'0');
-  if(coin){
-    const gasCoin=fx.objectChanges.nodes.find(n=>n.address===id).outputState.asMoveObject.contents;
-    check(id===coin.address && fee.outputState.ObjectWrite[1].AddressOwner===sender &&
-      gasCoin.type.repr===sui+'::coin::Coin<'+sui+'::sui::SUI>' &&
-      balance(coin.contents.bcs)-balance(gasCoin.bcs)===cost);
-  }else{
-    const debit=fee.outputState.AccumulatorWriteV1;
-    check(debit.address.address===sender && debit.address.ty===sui+'::balance::Balance<'+sui+'::sui::SUI>' &&
-      debit.operation.Split && BigInt(debit.value.Integer)===cost);
+  const digest=auditPayout(bytes,i,state,coin,epoch,nonce);
+  check(digest===await tx.getDigest());
+  const encoded=toBase64(bytes);
+  const mist=await simulateExact(signal);
+  const row={mist,digest,budgetMist};
+  if(prepare && (i===0 || (state.consents & 1)===1)){
+    row.action=await prepare({sender,digest,encoded,checkpointTime:state.checkpoint.timestamp,checkPending:async signal=>{
+      const latest=await loadMarket(release.digest,signal);
+      check(latest.consents===state.consents &&
+        BigInt(latest.checkpoint.sequenceNumber)>=BigInt(state.checkpoint.sequenceNumber));
+      check(await simulateExact(signal)===mist);
+      return latest.checkpoint.timestamp;
+    },verify:async signal=>{
+      const {transaction:t,chainIdentifier}=await query(receiptQuery,{digest},signal);
+      check(chainIdentifier===chain && t?.digest===digest && t.transactionBcs===encoded &&
+        t.effects.checkpoint?.sequenceNumber!=null);
+      const result=bcs.TransactionEffects.parse(fromBase64(t.effects.effectsBcs)).V2;
+      check(result.status.$kind==='Success' && result.transactionDigest===digest);
+      const latest=await loadMarket(release.digest,signal);
+      check((latest.consents & bit)!==0 &&
+        BigInt(latest.checkpoint.sequenceNumber)>=BigInt(t.effects.checkpoint.sequenceNumber));
+      return latest.checkpoint.sequenceNumber;
+    }});
   }
-  return {mist:Number(cost),digest,budgetMist};
+  return row;
+
+  async function simulateExact(signal){
+    check(auditPayout(bytes,i,state,coin,epoch,nonce)===digest);
+    const data=await query(simulate,{tx:{bcs:{value:toBase64(bytes)}}},signal);
+    const fx=data.simulateTransaction.effects.transaction.effects;
+    const result=bcs.TransactionEffects.parse(fromBase64(fx.effectsBcs)).V2;
+    check(result.status.$kind==='Success' && result.transactionDigest===digest &&
+      result.changedObjects.length===2 &&
+      result.changedObjects.find(([id])=>id===release.market)[1].outputState.ObjectWrite[1].Shared && !fx.objectChanges.pageInfo.hasNextPage);
+    const content=fx.objectChanges.nodes.find(x=>x.address===release.market).outputState.asMoveObject.contents;
+    const after=fromBase64(content.bcs);
+    check(content.type.repr===release.pkg+'::dual::Market' && sameExceptConsent(after,state.market) &&
+      after[131]===(state.consents|bit));
+    const gas=result.gasUsed;
+    const cost=BigInt(gas.computationCost)+BigInt(gas.storageCost)-BigInt(gas.storageRebate);
+    check(cost>=0n && cost<=BigInt(budgetMist));
+    const [id,fee]=result.changedObjects.find(([key])=>key!==release.market);
+    const sui='0x'+'2'.padStart(64,'0');
+    if(coin){
+      const gasCoin=fx.objectChanges.nodes.find(n=>n.address===id).outputState.asMoveObject.contents;
+      check(id===coin.address && fee.outputState.ObjectWrite[1].AddressOwner===sender &&
+        gasCoin.type.repr===sui+'::coin::Coin<'+sui+'::sui::SUI>' &&
+        balance(coin.contents.bcs)-balance(gasCoin.bcs)===cost);
+    }else{
+      const debit=fee.outputState.AccumulatorWriteV1;
+      check(debit.address.address===sender && debit.address.ty===sui+'::balance::Balance<'+sui+'::sui::SUI>' &&
+        debit.operation.Split && BigInt(debit.value.Integer)===cost);
+    }
+    return Number(cost);
+  }
 }
 
-export async function payoutReview(signal,onlyAddress){
+export async function payoutReview(signal,onlyAddress,prepare){
+  if(prepare)check(destinations.includes(onlyAddress));
   if(onlyAddress!==undefined)check(destinations.includes(onlyAddress));
   const state=await loadMarket(release.digest,signal);
   const {epoch,chainIdentifier}=await query(read,{},signal);
   check(chainIdentifier===chain);
   const wallets=await Promise.all(destinations.map(async(address,i)=>{
     const row={address,role:roles[i],confirmed:Boolean(state.consents & (1<<i))};
-    if(!row.confirmed && (onlyAddress===undefined || address===onlyAddress))Object.assign(row,await preview(state,epoch,i,signal));
+    if(!row.confirmed && (!prepare || i===0 || (state.consents & 1)) && (onlyAddress===undefined || address===onlyAddress))Object.assign(row,await preview(state,epoch,i,signal,prepare));
     return row;
   }));
   const latest=await loadMarket(release.digest,signal);

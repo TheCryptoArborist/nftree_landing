@@ -365,6 +365,14 @@ fun inventory_case(mode: u8) {
     primary::approve_inventory(&cap,&mut m,target,mode != 3,if (mode == 4) @0x2 else @0x1,
         1,0,if (mode == 5) 86400001 else 60000,a,if (mode == 6) a else b,clock::borrow(),s.ctx());
     assert!(primary::next_sequence(&m,original) == 2, 95);
+    if (mode == 14 || mode == 15) {
+        primary::revoke_inventory(&cap,&mut m,original,1,s.ctx());
+        if (mode == 15) {
+            let (c,d) = vectors::grant2();
+            primary::approve_inventory(&cap,&mut m,original,true,@0x1,2,0,60000,c,d,clock::borrow(),s.ctx());
+            assert!(primary::next_sequence(&m,original) == 3, 96);
+        };
+    };
     if (mode == 7) grant_one(&mut m,&cap,original,s.ctx());
     if (mode == 8 || mode == 9 || mode == 10) {
         primary::revoke_inventory(&cap,&mut m,original,1,s.ctx());
@@ -380,6 +388,18 @@ fun inventory_case(mode: u8) {
     primary::list(&cap,&mut m,item,PRICE,true,clock::borrow(),s.ctx());
     ts::return_shared(m);
     s.return_to_sender(cap);
+    if (mode == 15) {
+        checkout(&mut s, PRICE, option::some(REF));
+        s.next_tx(BUYER);
+        let purchased = s.take_from_sender<Tree>();
+        assert!(object::id(&purchased).to_address() == original && purchased.serial == 42, 97);
+        s.return_to_sender(purchased);
+        received(&s, @0x6f1020c2fd6c91129f7cb5e0d651295e87f7245f96b7d090715c89b38197e77f, 20000000000);
+        received(&s, @0x956624f2fbbdf16bb5e334b550efd975ff7677e34bbd4e18cb6f485756af6c08, 1250000000);
+        received(&s, @0x18d72fc2a3df6d92d0806da3b04d92be056e2d6d35882a56c16ddb25f48d35d6, 1375000000);
+        received(&s, @0x0de00c55730739622b2f7acc92ca571d3c344b219e7c0d63a3660d58774c83f1, 1375000000);
+        received(&s, REF, 1000000000);
+    };
     if (mode == 12) checkout(&mut s, PRICE, option::none());
     if (mode == 12 || mode == 13) {
         s.next_tx(ADMIN);
@@ -430,3 +450,8 @@ fun stale_after_pause() { inventory_case(11) }
 fun sold_stays_blocked() { inventory_case(12) }
 #[test]
 fun relist_with_fresh_approval() { inventory_case(13) }
+
+#[test, expected_failure(abort_code = 5, location = primary)]
+fun revoked_grant_cannot_list() { inventory_case(14) }
+#[test]
+fun reapproved_referred_purchase() { inventory_case(15) }

@@ -38,13 +38,26 @@ export async function preparePayout({sender,digest,encoded,checkpointTime,checkP
     const adapter=wallet?.features['sui:signTransaction'];
     const key='nftree:confirm:'+sender;
     let phase='review',signature;
-    const safe=()=>withinWindow() && current() && !signal.aborted && location.origin==='https://admin.nftree.net' &&
-      window.top===window && location.pathname==='/confirm' && /^Slush\b/i.test(wallet?.name) &&
-      account && wallet.accounts.some(a=>a.address===sender && a.chains.includes(network)) &&
-      wallet.features['sui:signTransaction']===adapter && adapter?.version==='2.0.0' &&
-      typeof adapter.signTransaction==='function' && !!navigator.locks;
-    if(!withinWindow())return report("Confirmation window closed.");
-    if(!safe())return report('This role requires the matching Slush mainnet account and separate signing.');
+    // Wallet Standard getters may return a new feature object on every read.
+    // Pin the original adapter for signing and recheck live capabilities and sender.
+    const supported=feature=>feature?.version==='2.0.0' && typeof feature.signTransaction==='function';
+    function issue(){
+      if(!withinWindow())return 'Confirmation window closed.';
+      if(!current() || signal.aborted)return 'Review expired or changed. Check status again.';
+      if(location.origin!=='https://admin.nftree.net' || window.top!==window || location.pathname!=='/confirm')
+        return 'Open https://admin.nftree.net/confirm directly.';
+      if(!/^Slush\b/i.test(wallet?.name) || !account || account.address!==sender ||
+        !wallet.accounts.some(a=>a.address===sender && a.chains?.includes(network)))
+        return 'Share the selected payout address with Slush on Sui mainnet, then check status again.';
+      if(!supported(adapter) || !supported(wallet.features['sui:signTransaction']))
+        return 'Slush does not report separate transaction signing v2. Update Slush and check again.';
+      if(typeof navigator.locks?.request!=='function')
+        return 'This browser lacks Web Locks for duplicate protection. Try the Slush desktop extension in a current browser.';
+      return '';
+    }
+    const safe=()=>!issue();
+    const reason=issue();
+    if(reason)return report(reason);
     function stop(){
       signature=undefined;
       phase='closed';

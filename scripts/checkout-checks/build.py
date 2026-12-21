@@ -70,7 +70,10 @@ def logical_recovery(work, safe):
                     child.kill()
 
 
-def run(work,recovery=False):
+transport_marker = 'Rehearse NFTree private order signers with payments disabled'
+
+
+def run(work,recovery=False,transport=False):
     safe = dict(HOME=str(work),TMPDIR=str(work),PATH='/usr/bin:/bin',LANG='C',LC_ALL='C')
     def command(*args, isolated=True, timeout=60):
         subprocess.run(args, cwd=work, env=safe, check=True, timeout=timeout,
@@ -133,6 +136,16 @@ def run(work,recovery=False):
     replace(fn,"const client = new SuiGrpcClient({network:'mainnet',baseUrl:process.env.SUI_GRPC_URL || 'https://fullnode.mainnet.sui.io:443'});",
             'const client = globalThis.fixture.client;')
     replace(fn,'const orderSigners = null;', 'const orderSigners = globalThis.fixture.signers;')
+    if transport:
+        if recovery:
+            raise RuntimeError('Synthetic checkout only')
+        safe['NFTREE_PRIVATE_SIGNERS']='1'
+        shutil.copyfile(here/'private-signers.mjs',work/'private-signers.mjs')
+        # Keep the same TLS stack, URL hostname verification and certificate pins.
+        # Route the test copy over AF_UNIX so seccomp still denies all IP sockets.
+        replace('marketplace/order-service.mjs','request(endpoint,{...config,agent:false,',
+                "request(endpoint,{...config,agent:false,servername:endpoint.hostname,"
+                "socketPath:process.cwd()+'/'+endpoint.hostname+'.sock',")
     archive=work/'pg.tgz'
     command('curl','-q','-fsSL','--proto','=https','--retry','1','-o',archive,url,isolated=False)
     if hashlib.sha512(archive.read_bytes()).digest()!=base64.b64decode(integrity):
@@ -173,6 +186,12 @@ def run(work,recovery=False):
                            stdin=subprocess.DEVNULL,stdout=log,preexec_fn=guard,timeout=90,check=True)
             log.seek(0)
             output=log.read()
+        if transport:
+            for line in ('AUTH PASS private TLS, two restricted readers, certificate pins and offline signers',
+                         'AUTH PASS either outage leaves an unsigned reservation and no credit',
+                         'AUTH PASS four paired authorizations and signed-order replay blocked'):
+                if output.splitlines().count(line)!=1:
+                    raise RuntimeError('Missing private signer evidence')
         print(output,flush=True)
         for evidence in ('POOL PASS wrong pair rolled back before submission',
                          'POOL PASS exhausted recovery remains visible for manual review',
@@ -214,7 +233,7 @@ if __name__=='__main__':
         if 'NFTree read-only production checks passed and transaction rolled back' not in result.stdout.splitlines():
             raise RuntimeError('No confirmed read-only preflight result')
         print('NFTree read-only production checks passed and transaction rolled back',flush=True)
-    elif git('log','-1','--format=%s') in (marker,recovery_marker,
+    elif git('log','-1','--format=%s') in (marker,recovery_marker,transport_marker,
             'Simplify NFTree homepage and referral panels',
             'Load official NFTree inventory independently of TradePort',
             'Release NFTree creator names with payments disabled','Rehearse creator names and future referrals in isolation','Rehearse pool receipt capture with live tracking disabled',
@@ -223,6 +242,7 @@ if __name__=='__main__':
             'Rehearse one-buyer tracking pilot with live capture disabled',
             'Rehearse validator recovery with tracking and payments disabled',
             'Rehearse paired pool admission and recovery with tracking disabled'):
+        transport=git('log','-1','--format=%s')==transport_marker
         recovery=git('log','-1','--format=%s')==recovery_marker
         expected={'NETLIFY':'true','CONTEXT':'production','BRANCH':'main','SITE_ID':site,
                   'COMMIT_REF':git('rev-parse','HEAD')}
@@ -233,7 +253,11 @@ if __name__=='__main__':
                          git('rev-parse','HEAD:marketplace')!='5986ed4a2191faa1d029fba580c22661f9421d00'):
             raise SystemExit('Recovery input mismatch')
         with tempfile.TemporaryDirectory(prefix='nftree-orders-',dir='/tmp') as tmp:
-            run(Path(tmp),recovery)
+            run(Path(tmp),recovery,transport)
+        if transport:
+            if os.path.lexists(tmp):
+                raise RuntimeError('Temporary signer cleanup incomplete')
+            print('NFTree disposable signer and PostgreSQL cleanup passed')
         if recovery:
             if os.path.lexists(tmp):
                 raise RuntimeError('Temporary database cleanup incomplete')

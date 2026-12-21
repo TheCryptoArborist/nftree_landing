@@ -16,7 +16,9 @@ const id=()=> '0x'+randomBytes(32).toString('hex');
 const pub=k=>Buffer.from(k.getPublicKey().toRawBytes()).toString('hex');
 const sign=async (k,text)=>(await k.signPersonalMessage(new TextEncoder().encode(text))).signature;
 const a=key(), b=key(), ref=key(), buyer=key(), direct=key();
-const listings=Array.from({length:6},(_,i)=>({item:id(),listing:id(),fixed:i===0,evidenceHash:id().slice(2)}));
+const transport=process.env.NFTREE_PRIVATE_SIGNERS==='1';
+let pair;
+const listings=Array.from({length:transport?8:6},(_,i)=>({item:id(),listing:id(),fixed:i===0,evidenceHash:id().slice(2)}));
 const config={chainIdentifier:'synthetic-only',packageId:id(),marketId:id(),generation:'1',
   publicKey:pub(a),verifier:pub(b),listings};
 const type=config.packageId+'::primary::';
@@ -56,7 +58,7 @@ async function signed(walletKey,purpose,fields={}){
 }
 const review=async(k,i)=>(await signed(k,'review',{selection:(await checkout.catalog(client))[i]})).data.order;
 const signer=k=>async nonce=>k.sign(await checkout.authorizedBytes(pool,client,nonce));
-const issue=(order,proof,x=signer(a),y=signer(b))=>
+const issue=(order,proof,x=pair?.clients.issuer??signer(a),y=pair?.clients.verifier??signer(b))=>
   checkout.issueReviewedOrder(pool,client,order.nonce,proof,x,y,order.buyer);
 const count=async()=>Number((await pool.query('SELECT count(*) FROM nftree_referral_commissions')).rows[0].count);
 const checks=[];
@@ -148,6 +150,11 @@ try {
       signature:await sign(controllers[3],payoutMessage(fresh))});
     await assert.rejects(services.issuer('a'.repeat(64)),/Missing reservation/);
     pass('Independent signer checks stored proofs and requires a reservation');
+    if(transport){
+      const {startPair}=await import('./private-signers.mjs');
+      pair=await startPair(pool,client,[a,b]);
+      Object.assign(services,pair.clients);
+    }
   }
   {
     const many=Array.from({length:209},()=>({...listings[0],listing:id(),item:id()}));
@@ -272,6 +279,29 @@ try {
   await assert.rejects(issue(broken,brokenProof,async()=>{throw Error('signer offline')},signer(b)),/signer offline/);
   await assert.rejects(issue(broken,brokenProof),/Duplicate or overlapping/);
   pass('Signer outage cannot silently retry or credit commissions');
+  if(pair){
+    for(const [i,role] of ['issuer','verifier'].entries()){
+      const k=key(),draft=await review(k,6+i),proof=await sign(k,orderConsent(draft));
+      // Wait for the surviving response even on failure so no request outlives its test.
+      const calls=[];
+      const invoke=name=>nonce=>{
+        const result=(name===role?pair.offline[name]:pair.clients[name])(nonce);
+        calls.push(result);
+        return result;
+      };
+      await assert.rejects(issue(draft,proof,invoke('issuer'),invoke('verifier')),{code:'ENOENT'});
+      const states=await Promise.allSettled(calls);
+      assert.equal(states.length,2);
+      assert.equal(states[1-i].status,'fulfilled');
+      assert.equal(states[i].status,'rejected');
+      assert.deepEqual((await pool.query('SELECT signature,counter_signature FROM nftree_primary_orders WHERE nonce=$1',
+        [draft.nonce])).rows,[{signature:null,counter_signature:null}]);
+      await assert.rejects(issue(draft,proof),/Duplicate or overlapping/);
+      assert.equal(await count(),0);
+    }
+    assert.deepEqual(pair.counts,[1,1]);
+    console.log('AUTH PASS either outage leaves an unsigned reservation and no credit');
+  }
   const concurrent=await Promise.allSettled([issue(order,consent),issue(order,consent)]);
   assert.equal(concurrent.filter(x=>x.status==='fulfilled').length,1);
   assert.match(concurrent.find(x=>x.status==='rejected').reason.message,/Duplicate or overlapping/);
@@ -347,6 +377,22 @@ try {
   const linkedAuthorization=await issue(secondOrder,await sign(secondary,orderConsent(secondOrder)));
   assert.equal(linkedAuthorization.transaction.sender,secondary.toSuiAddress());
   pass('Both enrollment signatures reverified before authorizing a linked buyer');
+  if(pair){
+    // One surviving call per outage, then four successful orders per role.
+    assert.deepEqual(pair.counts,[5,5]);
+    for(const draft of [order,q,ordinary,secondOrder]){
+      const saved=await pool.query('SELECT signature,counter_signature FROM nftree_primary_orders WHERE nonce=$1',[draft.nonce]);
+      assert.equal(saved.rows.length,1);
+      const {signature,counter_signature}=saved.rows[0];
+      assert.ok(/^[a-f0-9]{128}$/.test(signature));
+      assert.ok(/^[a-f0-9]{128}$/.test(counter_signature));
+      assert.ok(signature!==counter_signature);
+      for(const role of ['issuer','verifier'])
+        await assert.rejects(pair.clients[role](draft.nonce),/Order unavailable/);
+    }
+    assert.deepEqual(pair.counts,[5,5]);
+    console.log('AUTH PASS four paired authorizations and signed-order replay blocked');
+  }
   const forged=key(), forgedBuyer=forged.toSuiAddress(), fakeNonce=id().slice(2);
   const fakeMessage=proofText({wallet:forgedBuyer,code,purpose:'bind',nonce:fakeNonce,
     recipient:ref.toSuiAddress(),expires:new Date(Date.now()+300000).toISOString()});
@@ -476,4 +522,4 @@ try {
   assert.equal(await count(),beforeNames);
   console.log('NAMES PASS unique claims, signed ownership, past sale unchanged and future 4 percent');
   console.log('NFTree.net checkout suite complete',checks.length);
-} finally {await pool.end()}
+} finally {try {await pair?.close()} finally {await pool.end()}}

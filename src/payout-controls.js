@@ -1,5 +1,5 @@
 import {Transaction,TransactionDataBuilder} from '@mysten/sui/transactions';
-import {isValidTransactionSignature} from '@mysten/sui/verify';
+import {checkLocal,checkProof} from './payout-verification.js';
 import {fromBase64,toBase64} from '@mysten/sui/utils';
 import {destinations} from '../public/marketplace/payout-proof.js';
 
@@ -37,7 +37,7 @@ export async function preparePayout({sender,digest,encoded,checkpointTime,checkP
     const account=wallet?.accounts?.find(a=>a.address===sender && a.chains.includes(network));
     const adapter=wallet?.features['sui:signTransaction'];
     const key='nftree:confirm:'+sender;
-    let phase='review',signature;
+    let phase='review',signature,needsProof=false;
     // Wallet Standard getters may return a new feature object on every read.
     // Pin the original adapter for signing and recheck live capabilities and sender.
     const supported=feature=>feature?.version==='2.0.0' && typeof feature.signTransaction==='function';
@@ -76,33 +76,45 @@ export async function preparePayout({sender,digest,encoded,checkpointTime,checkP
       if(phase!=='review')return;
       phase='signing';
       sign.disabled=true;
+      let failure='The market or gas check failed. Check status again.';
       try{
         requireSafe(safe() && !localStorage.getItem(key));
         requireSafe(withinWindow(Date.parse(await checkPending(AbortSignal.any([signal,AbortSignal.timeout(20000)])))));
         requireSafe(safe() && !localStorage.getItem(key));
+        failure='Slush did not return a signed transaction. Check the wallet prompt.';
         const signed=await adapter.signTransaction({account,chain:network,signal,
           transaction:{toJSON:async()=>{requireSafe(safe());return json}}});
-        requireSafe(safe() && signed.bytes===encoded &&
-          await isValidTransactionSignature(bytes,signed.signature,{address:sender}) && safe());
+        failure='Slush returned different transaction bytes. Stop and review the transaction.';
+        requireSafe(signed.bytes===encoded);
+        failure='Could not verify the wallet address or transaction signature. Check your Slush session.';
+        needsProof=await checkLocal(bytes,signed.signature,sender);
+        requireSafe(safe());
         signature=signed.signature;
         phase='signed';
         submit.disabled=false;
-        report('Signed only. Check the digest and gas before submitting.');
+        report(needsProof?'Signed only. Submit sends the signature to Sui for zkLogin verification before execution. Check the digest and gas.':
+          'Signed only. Check the digest and gas before submitting.');
       }catch{
         stop();
-        if(!signal.aborted)report('Signing stopped. Nothing submitted. Refresh the review.');
+        if(!signal.aborted)complete('Nothing submitted. '+(issue() || failure));
       }
     };
     submit.onclick=async()=>{
       if(phase!=='signed')return;
       phase='checking';
       submit.disabled=true;
-      let attempted=false;
+      let attempted=false,checkingProof=false;
       try{
         await navigator.locks.request(key,{ifAvailable:true},async lock=>{
           requireSafe(lock && safe() && !localStorage.getItem(key));
           requireSafe(withinWindow(Date.parse(await checkPending(AbortSignal.any([signal,AbortSignal.timeout(20000)])))));
           requireSafe(safe() && signature && !localStorage.getItem(key));
+          if(needsProof){
+            checkingProof=true;
+            await checkProof(encoded,signature,sender,AbortSignal.any([signal,AbortSignal.timeout(12000)]));
+            checkingProof=false;
+            requireSafe(safe() && !localStorage.getItem(key));
+          }
           localStorage.setItem(key,digest);
           requireSafe(localStorage.getItem(key)===digest);
           attempted=true;
@@ -123,7 +135,7 @@ export async function preparePayout({sender,digest,encoded,checkpointTime,checkP
           throw Error('Uncertain');
         });
       }catch{
-        if(!signal.aborted)report(attempted?'Uncertain. Do not resubmit. Check '+digest:
+        if(!signal.aborted)complete(checkingProof?'Sui could not verify the zkLogin proof. No execution requested. Check your Slush session.':attempted?'Uncertain. Do not resubmit. Check '+digest:
           'Submission blocked. Check wallet status and prior attempts.');
       }finally{stop()}
     };

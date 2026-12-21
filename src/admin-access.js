@@ -94,6 +94,7 @@ function start(){
       el('cost').textContent=(4-pending.length)+' of 4 confirmed';
       el('releaseState').textContent='Paused and empty · Checkpoint '+checkpoint+
         (pending.length?' · Estimated gas for remaining confirmations '+sui(pending.reduce((n,w)=>n+w.mist,0)):'');
+      const deadline=Date.now()+120000;
       for(const w of wallets){
         const box=document.createElement('details');
         const title=document.createElement('summary');
@@ -104,7 +105,58 @@ function start(){
         if(!w.confirmed){
           const note=document.createElement('p');
           note.textContent='Estimated gas '+sui(w.mist)+' from this wallet.';
-          box.append(note);
+          box.name='payout-review';
+          const shared=active.accounts?.some(a=>a.address===w.address && a.chains?.includes('sui:mainnet'));
+          const ready=shared && typeof active.features['sui:signTransaction']?.signTransaction==='function';
+          const hint=document.createElement('p');
+          hint.className='hold';
+          hint.textContent=!shared ? 'This address is not shared with this tab. Keep 45C4 connected. You can still rehearse the review.' :
+            ready ? 'Address shared. Your wallet supports separate signing.' : 'Separate signing unavailable in this wallet.';
+          const action=document.createElement('p');
+          action.textContent='Simulation only · Confirm '+w.role+' on Sui mainnet. Gas limit '+sui(w.budgetMist)+'. No sale, payment or NFT transfer.';
+          const target=document.createElement('code');
+          target.textContent=release.pkg+'::dual::confirm_payout';
+          const market=document.createElement('code');
+          market.textContent='Market '+release.market;
+          const digest=document.createElement('code');
+          digest.textContent=w.digest;
+          const label=document.createElement('label');
+          label.textContent='Enter the last six characters of this unsigned digest to rehearse';
+          const input=document.createElement('input');
+          input.maxLength=6;
+          input.autocomplete='off';
+          input.autocapitalize='none';
+          input.spellcheck=false;
+          label.append(input);
+          const review=document.createElement('button');
+          review.textContent='Rehearse confirmation';
+          review.disabled=true;
+          const result=document.createElement('p');
+          result.setAttribute('role','status');
+          function reset(){
+            input.value='';
+            review.disabled=true;
+            result.textContent='';
+          }
+          box.ontoggle=()=>{if(!box.open)reset()};
+          const valid=()=>verified() && box.isConnected && box.open && Date.now()<deadline &&
+            input.value===w.digest.slice(-6);
+          input.oninput=()=>{
+            review.disabled=!valid();
+            result.textContent=input.value.length===6 && review.disabled?'Digest does not match. Check capitalization.':'';
+          };
+          review.onclick=()=>{
+            if(!valid()){reset();return}
+            reset();
+            result.textContent='Rehearsal complete for '+w.role+'. Still pending. Nothing signed or sent.';
+          };
+          box.append(note,hint,action,target,market,digest,label,review,result);
+          for(const caption of ['Sign with Slush','Submit confirmation']){
+            const control=document.createElement('button');
+            control.disabled=true;
+            control.textContent=caption+' · Disabled';
+            box.append(control);
+          }
         }
         el('rows').append(box);
       }
@@ -159,6 +211,7 @@ function start(){
         if(ticket!==epoch||!Array.isArray(event.accounts))return;
         latest=event.accounts;
         if(account&&!match(latest))lock('Admin account access changed. Connect again.');
+        else if(account)clearReview();
       });
       const result=match(w.accounts)?null:await w.features['standard:connect'].connect({silent:false});
       if(ticket!==epoch)return;

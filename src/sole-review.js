@@ -145,6 +145,7 @@ function balance(encoded){
 // Construct only unsigned, single-call simulations. Discard all transaction bytes.
 async function preview(state,epoch,i,signal){
   const sender=destinations[i], bit=1<<i;
+  check(i>=0 && i<4 && !(state.consents & bit));
   const tx=new Transaction();
   tx.setSender(sender);
   const funding=await query(`query Gas($a:SuiAddress!){
@@ -158,7 +159,8 @@ async function preview(state,epoch,i,signal){
     funding.address.objects.nodes.find(n=>balance(n.contents.bcs)>=10000000n);
   check(coin!==undefined);
   tx.setGasPayment(coin?[{objectId:coin.address,version:coin.version,digest:coin.digest}]:[]);
-  tx.setGasBudget(10000000);
+  const budgetMist=10000000;
+  tx.setGasBudget(budgetMist);
   tx.setGasPrice(epoch.referenceGasPrice);
   tx.setExpiration({ValidDuring:{minEpoch:String(epoch.epochId),maxEpoch:String(BigInt(epoch.epochId)+1n),
     minTimestamp:null,maxTimestamp:null,chain,nonce:crypto.getRandomValues(new Uint32Array(1))[0]}});
@@ -166,10 +168,11 @@ async function preview(state,epoch,i,signal){
     tx.sharedObjectRef({objectId:release.market,initialSharedVersion:state.version,mutable:true})
   ]});
   const bytes=await tx.build();
+  const digest=await tx.getDigest();
   const data=await query(simulate,{tx:{bcs:{value:toBase64(bytes)}}},signal);
   const fx=data.simulateTransaction.effects.transaction.effects;
   const result=bcs.TransactionEffects.parse(fromBase64(fx.effectsBcs)).V2;
-  check(result.status.$kind==='Success' && result.transactionDigest===await tx.getDigest() &&
+  check(result.status.$kind==='Success' && result.transactionDigest===digest &&
     result.changedObjects.length===2 &&
     result.changedObjects.find(([id])=>id===release.market)[1].outputState.ObjectWrite[1].Shared && !fx.objectChanges.pageInfo.hasNextPage);
   const content=fx.objectChanges.nodes.find(x=>x.address===release.market).outputState.asMoveObject.contents;
@@ -178,7 +181,7 @@ async function preview(state,epoch,i,signal){
     after[131]===(state.consents|bit));
   const gas=result.gasUsed;
   const cost=BigInt(gas.computationCost)+BigInt(gas.storageCost)-BigInt(gas.storageRebate);
-  check(cost>=0n && cost<=10000000n);
+  check(cost>=0n && cost<=BigInt(budgetMist));
   const [id,fee]=result.changedObjects.find(([key])=>key!==release.market);
   const sui='0x'+'2'.padStart(64,'0');
   if(coin){
@@ -191,7 +194,7 @@ async function preview(state,epoch,i,signal){
     check(debit.address.address===sender && debit.address.ty===sui+'::balance::Balance<'+sui+'::sui::SUI>' &&
       debit.operation.Split && BigInt(debit.value.Integer)===cost);
   }
-  return Number(cost);
+  return {mist:Number(cost),digest,budgetMist};
 }
 
 export async function payoutReview(signal){
@@ -200,7 +203,7 @@ export async function payoutReview(signal){
   check(chainIdentifier===chain);
   const wallets=await Promise.all(destinations.map(async(address,i)=>{
     const row={address,role:roles[i],confirmed:Boolean(state.consents & (1<<i))};
-    if(!row.confirmed)row.mist=await preview(state,epoch,i,signal);
+    if(!row.confirmed)Object.assign(row,await preview(state,epoch,i,signal));
     return row;
   }));
   const latest=await loadMarket(release.digest,signal);

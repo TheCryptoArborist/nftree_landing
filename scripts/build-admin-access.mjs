@@ -18,10 +18,12 @@ if(process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='h
   assert.ok(source.includes('5c32dba6ab90d1bb23903e66e4c2c0500be5ba41c4ddfbe1c0baa9362451e59b'));
   assert.ok(source.includes('DLM3q9TYkd35nwnHDGth4GeG5w4vpTvynynz5QzpSUK5'));
   assert.ok(source.includes('confirm_payout'));
+  assert.ok(source.includes('Rehearse confirmation'));
+  assert.match(page,/access\.js\?v=11/);
   assert.doesNotMatch(source,/mutation Publish|window\.mock/);
   for(const file of ['admin-access','sole-review']){
     const code=await readFile('src/'+file+'.js','utf8');
-    assert.doesNotMatch(code,/signAndExecuteTransaction|executeTransaction|prepareSigning|broadcast|submitOnce|\bmutation\b/);
+    assert.doesNotMatch(code,/signAndExecuteTransaction|executeTransaction|signTransaction\s*\(|prepareSigning|broadcast|submitOnce|\bmutation\b/);
   }
   const origin='https://admin.nftree.net';
   const key=Ed25519Keypair.generate();

@@ -97,3 +97,6 @@ header .shopping{flex-wrap:wrap;gap:.25rem 1rem}
 .sourceBadge.official{color:#78f6d7;background:#09332e;border-color:#237968}
 .sourceBadge.external{color:#d9c5ff;background:#271f40;border-color:#64538f}
 #feedStatus:not(:empty){margin:.75rem 0;color:var(--gold);font-size:.9rem}
+#actions input[readonly]{width:100%;min-width:0;font-family:monospace}
+#actions .consent-address{font-family:monospace;overflow-wrap:anywhere;color:var(--text);font-size:.84rem}
+#actions details p{white-space:pre-line}

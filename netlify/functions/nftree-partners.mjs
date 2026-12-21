@@ -1,3 +1,4 @@
+import {offer,issue,inspect,loadEnrollment} from '../../marketplace/enrollment-review.mjs';
 import {buyerReview} from '../../marketplace/buyer-review.mjs';
 import {nameMessage,nameIssue} from '../../public/marketplace/referral-name.js';
 import {poolReaders,capturePool} from '../../marketplace/pool-capture.mjs';
@@ -92,7 +93,9 @@ async function dashboard(sql,network,wallet) {
 }
 
 export default async function partners(request, context) {
-  if (new URL(request.url).origin !== origin || request.headers.get('origin') !== origin)
+  const host=new URL(request.url).origin;
+  const adminReview=host==='https://admin.nftree.net';
+  if ((!adminReview && host!==origin) || request.headers.get('origin')!==host)
     return fail('Use NFTree.net to manage referrals.',403);
   if (request.method !== 'POST' || !request.headers.get('content-type')?.startsWith('application/json'))
     return fail('Use a JSON POST request.',405);
@@ -104,10 +107,18 @@ export default async function partners(request, context) {
     const { network = SUI_NETWORK, action, wallet, purpose, code=null, nonce, signature } = input;
     const adapter = adapters.get(network);
     if (!adapter) return fail('Unsupported referral network.');
+    if(adminReview || action==='enrollmentConsent' || action==='inspectEnrollment'){
+      if(network!==SUI_NETWORK || action!==(adminReview?'inspectEnrollment':'enrollmentConsent') ||
+        !allowReview(context?.ip))return fail('Review unavailable.',403);
+      try {
+        const load=loadEnrollment(()=>getDatabase().pool,client);
+        return reply(await (adminReview?inspect:issue)(input,adapter.verify,load));
+      } catch {return fail('Consent or referral could not be verified.',403);}
+    }
     if (action==='buyer2501'){
       if(network!==SUI_NETWORK || !allowReview(context?.ip))return fail('Review unavailable.',429);
       try {
-        return reply(await buyerReview(input,adapter.verify,()=>getDatabase().pool,client));
+        return reply(await buyerReview(input,adapter.verify,()=>getDatabase().pool,client,offer));
       } catch {return fail('Unable to verify buyer eligibility.',403);}
     }
     if (action === 'official') return reply({network,offers:await catalog(client),payments:false});

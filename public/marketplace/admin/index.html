@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Project inventory · NFTree</title>
 <link rel="stylesheet" href="../market.css">
-<link rel="stylesheet" href="admin.css?v=10">
+<link rel="stylesheet" href="admin.css?v=11">
 </head>
 <body>
 <header><div class="wrap row">
@@ -67,6 +67,7 @@
 <div class="tools inventory-actions"><strong id="counts"></strong><button class="ghost" id="refresh">Refresh inventory</button><button id="pilot" disabled>Check pilot batch</button><button class="ghost" id="export">Export drafts</button><button id="importDrafts" class="ghost" hidden>Import drafts</button><input id="draftFile" type="file" accept=".json" hidden></div>
 <p id="pilotHint"></p><button class="ghost" id="clearPilot" hidden>Clear pilot marks</button>
 <p id="stamp"></p>
+<details class="panel" id="buyerEnrollment" hidden></details>
 <section class="panel" id="priceReview" hidden></section>
 <section id="tradePlan" class="panel" hidden>
 <small>TradePort · Copy prices into drafts</small>
@@ -118,5 +119,5 @@
 <p id="custodyNote">All listings remain on TradePort. Unsold history, release from custody and owner approval still need separate review.</p>
 <button id="saveReport">Download review JSON</button>
 </dialog>
-<script type="module" src="admin.js?v=18"></script>
+<script type="module" src="admin.js?v=19"></script>
 </body></html>

@@ -117,8 +117,8 @@ for (const file of [
   'marketplace/admin-report.js','marketplace/payout-proof.js','marketplace/pool-read.js',
   'marketplace/payouts/payouts.css','marketplace/payouts/payouts.js','marketplace/payouts/shared-accounts.js',
   'marketplace/settlements/manual-review.js','marketplace/settlements/distributions.js','marketplace/settlements/ledger.css','marketplace/settlements/ledger.js',
-  'marketplace/protocol.js','marketplace/allocation.js','marketplace/market.css',
-  ...['admin.css','admin.js','session.js','model.js','pilot.js','wallet-pilot.js','draft-import.js'].map(f=>'marketplace/admin/'+f)
+  'marketplace/enrollment-message.js','marketplace/paused-listing.js','marketplace/protocol.js','marketplace/allocation.js','marketplace/market.css',
+  ...['admin.css','admin.js','enrollment.js','session.js','model.js','pilot.js','wallet-pilot.js','draft-import.js'].map(f=>'marketplace/admin/'+f)
 ]) await copyFile('public/'+file,root+file);
 for(const tool of ['admin','settlements','payouts']){
 const page = (await readFile('public/marketplace/'+tool+'/index.html','utf8'))

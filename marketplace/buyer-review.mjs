@@ -49,10 +49,10 @@ export async function snapshot(buyer,proof){
       (value.recipient===null || validWallet(value.recipient)))));
     rows[alias]=value;
   }
-  return {rows,item,time:Date.parse(cp.timestamp),checkpoint:cp.sequenceNumber};
+  return {state,rows,item,time:Date.parse(cp.timestamp),checkpoint:cp.sequenceNumber};
 }
 
-async function referral(pool,client,buyer){
+export async function referral(pool,client,buyer){
   const db=await pool.connect();
   try{
     await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -67,12 +67,13 @@ async function referral(pool,client,buyer){
   }
 }
 
-export async function buyerReview(input,verify,getPool,client){
+export async function buyerReview(input,verify,getPool,client,offer){
   const {wallet,nonce,signature}=input;
   requireValid(typeof signature==='string' && signature.length<=10000 &&
     await verify(reviewMessage(input),signature,wallet));
   const proof=await referral(getPool(),client,wallet);
-  const {rows,item,time,checkpoint}=await snapshot(wallet,proof);
+  const view=await snapshot(wallet,proof);
+  const {rows,item,time,checkpoint}=view;
   let status='hold', recipient=null, expires=Math.min(input.expires,time+60000);
   const member=rows.buyer;
   if(!member)status=proof?'referralPending':'pending';
@@ -89,6 +90,6 @@ export async function buyerReview(input,verify,getPool,client){
   }
   requireValid(expires>Date.now());
   return {network:SUI_NETWORK,market,listing,id:item.id,price:item.price,revision:'1',generation:'1',
-    buyer:wallet,nonce,expires,checkpoint,paused:true,payments:false,status,recipient,
+    buyer:wallet,nonce,expires,checkpoint,offer:status==="referralPending"?offer?.(wallet,proof,view):null,paused:true,payments:false,status,recipient,
     split:['direct','referred'].includes(status)?allocation(item.price,status==='referred'):null};
 }

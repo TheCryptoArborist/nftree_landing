@@ -1,3 +1,4 @@
+import {consentText,adminText} from './enrollment-message.js';
 import {reviewMessage,checkBuyerReview} from './buyer-review.js';
 import { pausedListing } from './paused-listing.js?v=2';
 import { catalogRows, checkChallenge, checkReview, selection } from './checkout.js?v=2';
@@ -208,6 +209,45 @@ function buyerPanel(item){
         pending:'Marketplace enrollment is pending. No commission has been assigned.',
         hold:'Referral needs review. Checkout is blocked.'
       }[quote.status];
+      if(quote.status==='referralPending' && quote.offer){
+        const policy=quote.offer;
+        if(policy.buyer!==buyer||policy.mode!=='referred')throw Error();
+        const message=consentText(policy);
+        const terms=ui('details');
+        terms.append(ui('summary','Review enrollment terms'),ui('p',message));
+        const consent=ui('button','Sign enrollment consent only');
+        $('terms').textContent='Enrollment would be public across the marketplace. Your permanent referrer would earn 1 SUI (4%) on this sale.';
+        actions.prepend(ui('strong','Permanent referrer'),ui('div',policy.recipient,'consent-address'),terms,consent);
+        result.textContent='Signing creates a private receipt only. No payment or enrollment.';
+        consent.onclick=async()=>{
+          if(!current())return;
+          consent.disabled=true;
+          try{
+            if(Date.now()>=quote.expires)throw Error();
+            const signed=await sdk.signInventoryReview({...connected,message});
+            if(!current()||Date.now()>=quote.expires)return;
+            const response=await official({action:'enrollmentConsent',wallet:buyer,nonce:policy.nonce,until:policy.until,signature:signed.signature});
+            if(!current())return;
+            if(response.payments!==false||typeof response.receipt!=='string'||
+              !response.receipt.startsWith('NFT2501.'+policy.until+'.'+policy.nonce+'.'))throw Error();
+            adminText(response.receipt,Date.now());
+            clearTimeout(timer);
+            timer=setTimeout(()=>finish('Receipt expired.'),policy.until-Date.now());
+            const code=ui('input');
+            code.readOnly=true;code.value=response.receipt;
+            code.setAttribute('aria-label','Private consent receipt');
+            const copy=ui('button','Copy private receipt');
+            copy.onclick=async()=>{
+              try{await navigator.clipboard.writeText(code.value);copy.textContent='Copied';}
+              catch{code.select();}
+            };
+            actions.replaceChildren(code,copy);
+            $('terms').textContent='Consent verified. Your receipt is ready.';
+            disabledPayment();
+            result.textContent='Send only this receipt privately to the NFTree administrator before '+new Date(policy.until).toLocaleTimeString()+'. No enrollment or payment occurred.';
+          }catch{finish('Consent could not be verified. No enrollment occurred.');}
+        };
+      }
     } catch {finish('Could not verify eligibility. No changes made.');}
   }
   if(account) return select(account.walletName);

@@ -122,3 +122,16 @@ header .row{flex-wrap:wrap;padding:.8rem 0}
 #priceReview .pilot-prices button {width:100%;margin-right:0}
 .pilot-prices fieldset {min-width:0;margin:1rem 0 0;padding:.85rem;border:1px solid #29515a;border-radius:12px}
 .pilot-prices legend {padding:0 .3rem;color:#80eed7;font-weight:700}
+#buyerEnrollment{margin:1rem 0;padding:1rem 1.3rem;overflow-wrap:anywhere}
+#buyerEnrollment summary{cursor:pointer;font-size:1.12rem;font-weight:750;color:#63ebce}
+#buyerEnrollment[open] summary{margin-bottom:1rem}
+#buyerEnrollment input{display:block;margin-top:.45rem;width:100%;max-width:48rem}
+#buyerEnrollment p{max-width:70ch;margin:.7rem 0}
+#buyerEnrollment dd{margin:0 0 .8rem;font-family:monospace}
+#buyerEnrollment dt{font-weight:bold;color:#6aefd1}
+#buyerEnrollment dl{max-width:48rem;grid-template-columns:auto minmax(0,1fr)}
+#buyerEnrollment dl:empty{display:none}
+@media(max-width:620px){
+ #buyerEnrollment dl{grid-template-columns:minmax(0,1fr);gap:.18rem}
+ #buyerEnrollment dd{text-align:left}
+}

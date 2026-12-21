@@ -77,6 +77,12 @@
   force = true
 
 [[redirects]]
+  from = "https://admin.nftree.net/enrollment-review"
+  to = "/.netlify/functions/nftree-partners"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "https://admin.nftree.net/review"
   to = "/.netlify/functions/nftree-inventory-review"
   status = 200

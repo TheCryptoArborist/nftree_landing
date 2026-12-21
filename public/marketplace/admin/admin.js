@@ -1,3 +1,4 @@
+import {mountEnrollment} from './enrollment.js';
 import { walletRows, walletMarks, walletReport } from './wallet-pilot.js';
 import { markedIds, pilotReport, clearMarks } from './pilot.js';
 import { admin, inventory, priceMist, sui, tradePortPlan, checkSnapshot, copyBatch, draft } from './model.js?v=6';
@@ -49,6 +50,7 @@ async function showPrices() {
   const valid=()=>!session.signal.aborted && !!review && !$('workspace').inert &&
     hasAdmin(activeWallet) && localStorage.getItem(storageKey)===stored;
   try {
+    mountEnrollment($('buyerEnrollment'),activeWallet,valid,session.signal);
     const {mount}=await import('./inventory-preview.js?v=7');
     if (!valid()) return;
     mount(panel,rows,drafts,(row,price)=>{

@@ -1,6 +1,6 @@
 import {Transaction} from '@mysten/sui/transactions';
 import {bcs} from '@mysten/sui/bcs';
-import {fromBase64,toBase64,toHex} from '@mysten/sui/utils';
+import {isValidTransactionDigest,fromBase64,toBase64,toHex} from '@mysten/sui/utils';
 import {projectAdmin} from '../public/marketplace/payout-proof.js';
 import moduleBytes from './primary-release.b64?raw';
 
@@ -36,6 +36,7 @@ function verify(fx,epoch,digest){
   const objects=changes.filter(([,x])=>x.outputState.ObjectWrite);
   check(packages.length===1 && objects.length===3 && !fx.objectChanges.pageInfo.hasNextPage);
   const pkg=packages[0][0];
+  const created={};
   const required=new Set([pkg+'::primary::Market',pkg+'::primary::AdminCap','0x'+'2'.padStart(64,'0')+'::package::UpgradeCap']);
   for(const [id,x] of objects){
     check(x.idOperation.$kind==='Created');
@@ -43,6 +44,7 @@ function verify(fx,epoch,digest){
     const content=fx.objectChanges.nodes.find(n=>n.address===id).outputState.asMoveObject.contents;
     const type=content.type.repr;
     check(required.delete(type));
+    created[type.split('::').pop()]={id,content};
     const raw=fromBase64(content.bcs);
     check('0x'+toHex(raw.slice(0,32))===id);
     if(type.endsWith('::Market')){
@@ -59,7 +61,7 @@ function verify(fx,epoch,digest){
   const g=result.gasUsed;
   const mist=BigInt(g.computationCost)+BigInt(g.storageCost)-BigInt(g.storageRebate);
   check(mist>0n && mist<=BigInt(budget));
-  return mist;
+  return {mist,pkg,created};
 }
 // Review builds a fixed transaction and simulates it without requesting wallet access.
 export async function reviewRelease(signal){
@@ -80,8 +82,59 @@ export async function reviewRelease(signal){
   const bytes=await tx.build();
   const digest=audit(bytes,moduleBytes,epoch,nonce);
   const data=await query(simulate,{tx:{bcs:{value:toBase64(bytes)}}},signal);
-  const mist=verify(data.simulateTransaction.effects.transaction.effects,epoch.epochId,digest);
+  const {mist}=verify(data.simulateTransaction.effects.transaction.effects,epoch.epochId,digest);
   const validUntil=Math.min(Date.now(),Date.parse(checkpoint.timestamp))+120000;
   check(Date.now()<validUntil && !signal.aborted);
   return {digest,validUntil,sign:await prepareSigning(bytes,digest,validUntil),cost:(Number(mist)/1e9).toFixed(9).replace(/\.?0+$/,'')+' SUI',checkpoint:checkpoint.sequenceNumber};
+}
+
+// A receipt must be finalized, contain the exact release and still have its initial controls.
+const receiptQuery=`query PublicationReceipt($digest:String!){
+ chainIdentifier
+ transaction(digest:$digest){
+  digest transactionBcs
+  effects{effectsBcs epoch{epochId referenceGasPrice} checkpoint{sequenceNumber}
+   objectChanges(first:50){pageInfo{hasNextPage}
+    nodes{address outputState{asMoveObject{contents{bcs type{repr}}}}}
+   }
+  }
+ }
+}`;
+const ownersQuery=`query CurrentControls($market:SuiAddress!,$admin:SuiAddress!,$upgrade:SuiAddress!){
+ chainIdentifier checkpoint{sequenceNumber timestamp}
+ Market:object(address:$market){...Control}
+ AdminCap:object(address:$admin){...Control}
+ UpgradeCap:object(address:$upgrade){...Control}
+}
+fragment Control on Object{
+ address owner{__typename ... on AddressOwner{address{address}}}
+ asMoveObject{contents{bcs type{repr}}}
+}`;
+export async function verifyReceipt(digest,signal){
+  check(location.origin==='https://admin.nftree.net' && window.top===window && isValidTransactionDigest(digest));
+  const {chainIdentifier,transaction:t}=await query(receiptQuery,{digest},signal);
+  check(chainIdentifier===chain && t?.digest===digest && t.effects.checkpoint?.sequenceNumber!=null);
+  const bytes=fromBase64(t.transactionBcs);
+  const v=bcs.TransactionData.parse(bytes).V1.expiration.ValidDuring;
+  check(toHex(new Uint8Array(await crypto.subtle.digest('SHA-256',fromBase64(moduleBytes))))===checksum);
+  const {epochId,referenceGasPrice}=t.effects.epoch;
+  check(BigInt(epochId)>=BigInt(v.minEpoch) && BigInt(epochId)<=BigInt(v.maxEpoch));
+  check(audit(bytes,moduleBytes,{epochId:v.minEpoch,referenceGasPrice},v.nonce)===digest);
+  const {pkg,created,mist}=verify(t.effects,epochId,digest);
+  const current=await query(ownersQuery,{
+    market:created.Market.id,admin:created.AdminCap.id,upgrade:created.UpgradeCap.id
+  },signal);
+  check(current.chainIdentifier===chain && BigInt(current.checkpoint.sequenceNumber)>=BigInt(t.effects.checkpoint.sequenceNumber)
+    && Math.abs(Date.now()-Date.parse(current.checkpoint.timestamp))<120000);
+  for(const [key,{id,content}] of Object.entries(created)){
+    const obj=current[key];
+    check(obj.address===id && obj.asMoveObject.contents.type.repr===content.type.repr &&
+      obj.asMoveObject.contents.bcs===content.bcs);
+    check(key==='Market' ? obj.owner.__typename==='Shared' :
+      obj.owner.__typename==='AddressOwner' && obj.owner.address.address===projectAdmin);
+  }
+  check(!signal.aborted);
+  return ['Verified at checkpoint '+current.checkpoint.sequenceNumber+' · Market paused · Both controls held by 45C4',
+    'Publication gas '+Number(mist)/1e9+' SUI','Package '+pkg,'Market '+created.Market.id,
+    'AdminCap '+created.AdminCap.id,'UpgradeCap '+created.UpgradeCap.id].join('\n');
 }

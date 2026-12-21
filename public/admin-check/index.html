@@ -4,8 +4,8 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src https://graphql.mainnet.sui.io; base-uri 'none'; form-action 'none'">
 <title>Admin wallet check · NFTree</title>
-<link rel="stylesheet" href="/access.css?v=4">
-<script defer src="/access.js?v=4"></script>
+<link rel="stylesheet" href="/access.css?v=5">
+<script defer src="/access.js?v=5"></script>
 </head><body>
 <header><strong>NFTree<span>.</span></strong><small>ADMIN &nbsp; / &nbsp; SUI MAINNET</small></header>
 <main>
@@ -30,9 +30,22 @@
 <p>45C4 would pay gas and receive both controls. The only transfer command assigns the newly created upgrade capability to 45C4. No NFT or payment recipient is included.</p>
 <small>UNSIGNED TRANSACTION DIGEST</small><code id="digest"></code>
 <p>Refreshing creates a new transaction digest. Review expires within two minutes.</p>
+<h3>Confirm review</h3>
+<p>Rehearsal only. One package would be published on Sui mainnet with a 2 SUI gas limit. The market would start paused and empty.</p>
+<label for="confirmCode">Enter the last six characters of this digest</label>
+<input id="confirmCode" maxlength="6" autocomplete="off" autocapitalize="none" spellcheck="false">
+<button id="confirmReview" disabled>Confirm review only</button>
+<p id="confirmed" role="status"></p>
 <button id="signRelease" disabled>Sign with Slush · Disabled</button>
 </div>
 <p class="hold">Publishing is disabled. Reject any Slush transaction prompt during this review.</p>
+<details><summary>Verify a completed deployment</summary>
+<p>After publication, paste the transaction digest from Slush. This checks the original receipt and current ownership. If the result is uncertain, do not publish again.</p>
+<label for="receipt">Publication transaction digest</label>
+<input id="receipt" maxlength="44" autocomplete="off" autocapitalize="none" spellcheck="false">
+<button id="verifyReceipt">Check ownership</button>
+<code id="receiptState" role="status"></code>
+</details>
 <button id="closeReview">Back to admin</button>
 </section>
 <div id="loginBody">

@@ -30,3 +30,6 @@ nav{display:flex;gap:12px 20px;flex-wrap:wrap;margin-bottom:28px;color:#61eecb}
 #deployment summary{cursor:pointer;color:#61eecb;font-weight:700}
 #deployment .hold{color:#ffdf84}
 #closeReview{background:#153341;color:#effaff}
+#deployment input{width:100%;border-radius:.6rem;background:#07151c;color:#effaff;font:1rem monospace;padding:.8rem;border:1px solid #477578}
+#receiptState{display:block;white-space:pre-line;margin-top:.8rem}
+#confirmed{color:#61eecb}

@@ -1,5 +1,5 @@
 import {compatible} from './primary-signing.js';
-import {checksum,reviewRelease} from './primary-review.js';
+import {checksum,reviewRelease,verifyReceipt} from './primary-review.js';
 import { getWallets } from '@mysten/wallet-standard';
 import { isValidPersonalMessageSignature } from '@mysten/sui/verify';
 import { projectAdmin } from '../public/marketplace/payout-proof.js';
@@ -16,7 +16,52 @@ function start(){
   el('address').textContent=projectAdmin;
 
   let expires=0, request, stale, proposal;
+  let lookup,receiptExpiry;
+  function resetReceipt(){
+    lookup?.abort();
+    lookup=null;
+    clearTimeout(receiptExpiry);
+    el('receiptState').textContent='';
+    el('verifyReceipt').disabled=false;
+  }
+  el('receipt').oninput=resetReceipt;
+  el('verifyReceipt').onclick=async()=>{
+    if(!verified() || el('deployment').hidden || lookup)return;
+    clearReview();
+    resetReceipt();
+    const digest=el('receipt').value.trim();
+    const current=lookup=new AbortController();
+    const timeout=setTimeout(()=>current.abort(),25000);
+    el('verifyReceipt').disabled=true;
+    el('receiptState').textContent='Checking the finalized transaction and current owners…';
+    try{
+      const report=await verifyReceipt(digest,current.signal);
+      if(current!==lookup || !verified() || current.signal.aborted)return;
+      el('receiptState').textContent=report;
+      receiptExpiry=setTimeout(resetReceipt,120000);
+    }catch{
+      if(current===lookup)el('receiptState').textContent='Unverified. Check the digest and finality before retrying this lookup. Do not publish again.';
+    }finally{
+      clearTimeout(timeout);
+      if(current===lookup){lookup=null;el('verifyReceipt').disabled=false}
+    }
+  };
+  function matches(){
+    return verified() && proposal && Date.now()<proposal.result.validUntil &&
+      !proposal.confirmed && el('digest').textContent===proposal.result.digest &&
+      el('confirmCode').value===proposal.result.digest.slice(-6);
+  }
+  el('confirmCode').oninput=()=>{el('confirmReview').disabled=!matches()};
+  el('confirmReview').onclick=()=>{
+    if(!matches())return;
+    proposal.confirmed=proposal.result.digest;
+    el('confirmReview').disabled=el('confirmCode').disabled=true;
+    el('confirmed').textContent='Review confirmed for this digest only. Nothing signed or submitted.';
+  };
   function clearReview(){
+    el('confirmCode').value=el('confirmed').textContent='';
+    el('confirmCode').disabled=false;
+    el('confirmReview').disabled=true;
     clearTimeout(stale);
     proposal?.controller.abort();
     proposal=null;
@@ -31,6 +76,8 @@ function start(){
     el('releaseState').textContent='Run a check for a fresh estimate.';
   }
   function closeReview(){
+    resetReceipt();
+    el('receipt').value='';
     clearReview();
     el('deployment').hidden=true;
     el('loginBody').hidden=false;
@@ -51,6 +98,7 @@ function start(){
   el('estimate').onclick=async()=>{
     if(!verified() || el('deployment').hidden || request)return;
     clearReview();
+    resetReceipt();
     const current=request=new AbortController();
     const timeout=setTimeout(()=>current.abort(),25000);
     el('estimate').disabled=true;
@@ -77,7 +125,7 @@ function start(){
     }
   };
   el('signRelease').onclick=async()=>{
-    if(!proposal || !verified() || el('signRelease').disabled)return;
+    if(!proposal || proposal.confirmed!==proposal.result.digest || !verified() || el('signRelease').disabled)return;
     const pending=proposal;
     el('signRelease').disabled=true;
     try{

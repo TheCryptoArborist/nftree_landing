@@ -70,6 +70,7 @@ def logical_recovery(work, safe):
                     child.kill()
 
 
+dual_marker = 'Verify paused NFTree permanent referrals and linked wallets'
 transport_marker = 'Rehearse NFTree private order signers with payments disabled'
 
 
@@ -85,7 +86,7 @@ def run(work,recovery=False,transport=False):
     shutil.copyfile(root/'netlify/database/migrations/20261220231500_creator_names.sql',work/'referral-names.sql')
     for name in ['public/marketplace/referral-name.js','marketplace/pool-validator-reader.mjs','marketplace/pool-record.mjs',
                  'marketplace/pool-certificate.mjs','marketplace/pool-evidence.mjs','marketplace/pool-admission.mjs','public/marketplace/pool-pilot.js','marketplace/pool-recovery.mjs','marketplace/pool-recovery-job.mjs','marketplace/pool-capture.mjs','public/marketplace/pool-capture.js','marketplace/pool-dashboard.mjs','src/pool-referral.js','marketplace/pool-consent.mjs','marketplace/pool-service.mjs','marketplace/pool-sale.mjs','marketplace/pool-ledger.sql',
-                 'marketplace/pool-preflight.sql','marketplace/pool-postflight.sql','marketplace/pool-rollback.sql','src/primary-order.js','marketplace/checkout.mjs','public/marketplace/protocol.js',
+                 'marketplace/pool-preflight.sql','marketplace/pool-postflight.sql','marketplace/pool-rollback.sql','src/primary-order.js','marketplace/checkout.mjs','marketplace/enrollment.mjs','marketplace/dual-binding.mjs','public/marketplace/protocol.js',
                  'marketplace/order-service.mjs','marketplace/settlement.mjs','public/marketplace/payout-proof.js',
                  'public/marketplace/allocation.js','netlify/functions/grove-core.mjs',
                  'netlify/functions/nftree-partners.mjs'] + [
@@ -193,7 +194,8 @@ def run(work,recovery=False,transport=False):
                 if output.splitlines().count(line)!=1:
                     raise RuntimeError('Missing private signer evidence')
         print(output,flush=True)
-        for evidence in ('POOL PASS wrong pair rolled back before submission',
+        for evidence in ('DUAL PASS permanent root and linked imports, replay, conflict and unknown buyer',
+                         'POOL PASS wrong pair rolled back before submission',
                          'POOL PASS exhausted recovery remains visible for manual review',
                          'POOL PASS validator adapter recovery and rollback with synthetic evidence',
                          'POOL PASS single pilot consent and paused receipt recovery',
@@ -233,7 +235,7 @@ if __name__=='__main__':
         if 'NFTree read-only production checks passed and transaction rolled back' not in result.stdout.splitlines():
             raise RuntimeError('No confirmed read-only preflight result')
         print('NFTree read-only production checks passed and transaction rolled back',flush=True)
-    elif git('log','-1','--format=%s') in (marker,recovery_marker,transport_marker,
+    elif git('log','-1','--format=%s') in (marker,recovery_marker,transport_marker,dual_marker,
             'Simplify NFTree homepage and referral panels',
             'Load official NFTree inventory independently of TradePort',
             'Release NFTree creator names with payments disabled','Rehearse creator names and future referrals in isolation','Rehearse pool receipt capture with live tracking disabled',

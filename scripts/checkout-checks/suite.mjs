@@ -237,6 +237,16 @@ try {
   await api(await bindProof(secondary,other),409);
   assert.equal((await signed(buyer,'dashboard')).data.members.length,2);
   pass('Linked buyer shares one permanent referrer and cannot rebind');
+  {
+    const {planMembers}=await import('./marketplace/dual-binding.mjs');
+    const readEmpty=async()=>null;
+    const plan=await planMembers(pool,client,wallet,readEmpty);
+    assert.deepEqual(plan,[{buyer:root,root,recipient:ref.toSuiAddress()},{buyer:wallet,root,recipient:ref.toSuiAddress()}]);
+    assert.deepEqual(await planMembers(pool,client,wallet,async w=>plan.find(x=>x.buyer===w)),[]);
+    await assert.rejects(planMembers(pool,client,wallet,async w=>({buyer:w,root,recipient:id()})),/Hold referral/);
+    await assert.rejects(planMembers(pool,client,key().toSuiAddress(),readEmpty),/Hold referral/);
+    console.log('DUAL PASS permanent root and linked imports, replay, conflict and unknown buyer');
+  }
   const linkedReview=await review(secondary,0);
   assert.equal(linkedReview.permanent,true);
   assert.equal(linkedReview.until,null);

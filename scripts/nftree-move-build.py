@@ -12,8 +12,8 @@ import tarfile
 import tempfile
 
 MARKER = "Verify NFTree primary release bytecode on NFTree.net"
-DUAL_MARKER = "Verify paused NFTree dual marketplace with synthetic assets"
-DUAL_TREE = "1db95e67da8734e848faf79c01af686be4a5a845"
+DUAL_MARKER = "Verify paused NFTree permanent referrals and linked wallets"
+DUAL_TREE = "ef2a42881d227ec5feb3c0652024f4238a593668"
 SITE = "4d62f7a3-d5c0-4808-a01e-d00b6e232d88"
 TREE = "a5de1a5fad21dae9d64b79d070191b556bf7c5af"
 FRAMEWORK = "2177079a531428cdd05fc726d1fe539ea82ca34c"
@@ -96,7 +96,7 @@ def main():
     dual = marker == DUAL_MARKER
     module = "dual" if dual else "primary"
     tree = DUAL_TREE if dual else TREE
-    count = 43 if dual else 46
+    count = 50 if dual else 46
     root = "HEAD:contracts/" + module
     expected = {"NETLIFY": "true", "CONTEXT": "production", "BRANCH": "main",
                 "SITE_ID": SITE, "COMMIT_REF": git("rev-parse", "HEAD")}

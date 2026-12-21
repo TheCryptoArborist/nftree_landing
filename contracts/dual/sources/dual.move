@@ -126,7 +126,9 @@ public fun open(m: &mut Market, generation: u64, expiry: u64, clock: &Clock, ctx
 }
 
 // Only pre-reviewed, consenting pilot accounts. Direct is explicit. Linked
-// accounts inherit the root's recipient. Renewal cannot replace a binding.
+// accounts inherit the root's recipient. The approval deadline limits the
+// nomination. Confirmed permanent referrals never age out. Only explicitly
+// direct accounts have a short clearance and can transition to referred.
 public fun nominate(m: &mut Market, buyer: address, root: address, recipient: Option<address>,
     until: u64, clock: &Clock, ctx: &TxContext): u64 {
     owner(ctx);
@@ -140,11 +142,18 @@ public fun nominate(m: &mut Market, buyer: address, root: address, recipient: Op
     if (buyer != root) {
         assert!(m.members.contains(root), EBuyer);
         let r = m.members.borrow(root);
-        assert!(r.root == root && r.recipient == recipient && r.until >= until, EReferral);
+        assert!(recipient.is_some() && r.root == root && r.recipient == recipient, EReferral);
     };
     if (m.members.contains(buyer)) {
         let old = m.members.borrow(buyer);
-        assert!(old.root == root && old.recipient == recipient && old.until < until, EReferral);
+        assert!(old.recipient.is_none() && (recipient.is_some() || old.until < until), EReferral);
+    };
+    // Never clear a pending permanent registration by proposing a direct sale.
+    if (m.pending.contains(buyer)) {
+        let prev = m.pending.borrow(buyer);
+        if (prev.member.recipient.is_some()) {
+            assert!(prev.member.root == root && prev.member.recipient == recipient, EReferral);
+        };
     };
     let serial = next(m);
     if (m.pending.contains(buyer)) { m.pending.remove(buyer); };
@@ -258,7 +267,13 @@ public fun buy<T: key + store>(m: &mut Market, listing: Listing<T>, generation: 
     let member = *m.members.borrow(buyer);
     let root = *m.members.borrow(member.root);
     let now = clock.timestamp_ms();
-    assert!(member.until > now && root.until > now && root.root == member.root, EBuyer);
+    assert!(root.root == member.root, EBuyer);
+    if (member.recipient.is_none()) {
+        assert!(member.root == buyer && member.until > now, EBuyer);
+        if (m.pending.contains(buyer)) {
+            assert!(m.pending.borrow(buyer).member.recipient.is_none(), EReferral);
+        };
+    };
     let recipient = root.recipient;
     assert!(member.recipient == recipient && expected == recipient, EReferral);
     let sale = object::id(&listing);

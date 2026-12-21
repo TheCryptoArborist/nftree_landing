@@ -449,3 +449,84 @@ fun same_wallet() {
     dual::fixture<Tree>(ADMIN, s.ctx());
     s.end();
 }
+
+// Advance well beyond the maximum operator approval window.
+fun later(s: &mut Scenario) {
+    let context = ts::set_clock_timestamp(ts::ctx_builder_from_sender(ADMIN), 3024000000);
+    ts::next_with_context(s, context);
+}
+
+fun durable(linked: bool) {
+    let mut s = start();
+    let original = list(&mut s, PRICE, true);
+    enroll(&mut s, BUYER, BUYER, option::some(REF));
+    if (linked) { enroll(&mut s, LINK, BUYER, option::some(REF)) };
+    opening(&mut s, true, DEV);
+    later(&mut s);
+    let buyer = if (linked) LINK else BUYER;
+    checkout(&mut s, buyer, option::some(REF), PRICE, 1, 1);
+    delivered(&mut s, buyer, original);
+    received(&s, REF, 1000000000);
+    s.end();
+}
+#[test]
+fun permanent_after_35_days() { durable(false) }
+#[test]
+fun linked_after_35_days() { durable(true) }
+
+#[test, expected_failure(abort_code = 8, location = dual)]
+fun expired_direct_cannot_bypass() {
+    let mut s = start();
+    list(&mut s, PRICE, true);
+    enroll(&mut s, BUYER, BUYER, option::none());
+    opening(&mut s, true, DEV);
+    later(&mut s);
+    checkout(&mut s, BUYER, option::none(), PRICE, 1, 1);
+    s.end();
+}
+#[test]
+fun existing_direct_buyer_can_follow_referral() {
+    let mut s = start();
+    list(&mut s, PRICE, true);
+    enroll(&mut s, BUYER, BUYER, option::none());
+    enroll(&mut s, BUYER, BUYER, option::some(REF));
+    opening(&mut s, true, DEV);
+    checkout(&mut s, BUYER, option::some(REF), PRICE, 1, 1);
+    s.next_tx(BUYER);
+    received(&s, REF, 1000000000);
+    s.end();
+}
+#[test, expected_failure(abort_code = 9, location = dual)]
+fun permanent_to_direct_blocked() {
+    let mut s = start();
+    enroll(&mut s, BUYER, BUYER, option::some(REF));
+    enroll(&mut s, BUYER, BUYER, option::none());
+    s.end();
+}
+#[test, expected_failure(abort_code = 9, location = dual)]
+fun pending_transition_blocks_direct_purchase() {
+    let mut s = start();
+    list(&mut s, PRICE, true);
+    enroll(&mut s, BUYER, BUYER, option::none());
+    opening(&mut s, true, DEV);
+    s.next_tx(ADMIN);
+    let mut m = s.take_shared<Market>();
+    dual::nominate(&mut m, BUYER, BUYER, option::some(REF), END, clock::borrow(), s.ctx());
+    ts::return_shared(m);
+    checkout(&mut s, BUYER, option::none(), PRICE, 1, 1);
+    s.end();
+}
+#[test, expected_failure(abort_code = 4, location = dual)]
+fun late_confirmation_blocked() {
+    let mut s = start();
+    s.next_tx(ADMIN);
+    let mut m = s.take_shared<Market>();
+    let n = dual::nominate(&mut m, BUYER, BUYER, option::some(REF), END, clock::borrow(), s.ctx());
+    ts::return_shared(m);
+    later(&mut s);
+    s.next_tx(DEV);
+    let mut m = s.take_shared<Market>();
+    dual::confirm_member(&mut m, BUYER, BUYER, option::some(REF), END, n, clock::borrow(), s.ctx());
+    ts::return_shared(m);
+    s.end();
+}

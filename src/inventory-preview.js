@@ -1,4 +1,6 @@
-import {Transaction} from '@mysten/sui/transactions';
+import {bcs} from '@mysten/sui/bcs';
+import {fromBase64} from '@mysten/sui/utils';
+import {Transaction,TransactionDataBuilder} from '@mysten/sui/transactions';
 import {admin,priceMist,sui} from '../public/marketplace/admin/model.js';
 import {allocation} from '../public/marketplace/allocation.js';
 
@@ -27,61 +29,119 @@ const snapshot = `query InventorySnapshot($id:SuiAddress!,$market:SuiAddress!,$a
  chainIdentifier epoch{epochId referenceGasPrice}
  address(address:$admin){objects(first:50,filter:{type:"0x2::coin::Coin<0x2::sui::SUI>"}){nodes{address version digest contents{bcs}}}}
  checkpoint{sequenceNumber timestamp query{
-  market:object(address:$market){asMoveObject{contents{type{repr} json}}}
+  market:object(address:$market){previousTransaction{digest} asMoveObject{contents{type{repr} json}}}
   nft:object(address:$id){address version digest owner{...on AddressOwner{address{address}}}
    asMoveObject{contents{type{repr} json}} previousTransaction{digest effects{status}}}
  }}
 }`;
+const fields = `status effectsBcs events(first:3){nodes{contents{json type{repr}}}}
+ objectChanges(first:6){pageInfo{hasNextPage} nodes{address outputState{asMoveObject{contents{type{repr} json}}}}}`;
 const simulate = `query InventorySimulation($tx:JSON!){
  simulateTransaction(transaction:$tx,checksEnabled:true,doGasSelection:false){
-  effects{transaction{effects{status events(first:3){nodes{contents{json}}}}}}
+  effects{transaction{effects{${fields}}}}
  }
 }`;
 
-async function rehearse(item,price,signal) {
+const receipt = `query InventoryReceipt($digest:String!){
+ chainIdentifier transaction(digest:$digest){digest transactionBcs effects{checkpoint{sequenceNumber} ${fields}}}
+}`;
+const budget=10000000;
+const pilotPrice='25000000000';
+function audit(bytes,digest,effects,item,price) {
+  check(TransactionDataBuilder.getDigestFromBytes(bytes)===digest);
+  const tx=bcs.TransactionData.parse(bytes).V1;
+  const calls=tx.kind.ProgrammableTransaction.commands;
+  check(tx.sender===admin && tx.gasData.owner===admin && BigInt(tx.gasData.budget)<=BigInt(budget) &&
+    calls.length===2 && calls.every(({MoveCall:c},i)=>c?.package===pkg && c.module==='dual' &&
+      c.function===(i?'approve':'propose')));
+  const fx=bcs.TransactionEffects.parse(fromBase64(effects.effectsBcs)).V2;
+  check(fx.status.$kind==='Success' && fx.transactionDigest===digest && effects.status==='SUCCESS' &&
+    effects.events.nodes.length===2 && !effects.objectChanges.pageInfo.hasNextPage);
+  effects.events.nodes.forEach(({contents},index)=>{
+    const e=contents.json;
+    check(contents.type.repr===pkg+'::dual::Decision' && e.market===market && e.original===item.id &&
+      e.price===price && e.revision==='0' && e.serial==='1' && e.approved===(index===1));
+  });
+  const objects=effects.objectChanges.nodes;
+  check(objects.length===fx.changedObjects.length && objects.length===3 &&
+    objects.every(x=>fx.changedObjects.some(([id])=>id===x.address)));
+  const outputs=objects.map(x=>x.outputState.asMoveObject.contents);
+  const state=outputs.find(x=>x.type.repr===pkg+'::dual::Market').json;
+  check(state.id===market && state.paused===true && state.consents===15 &&
+    state.generation==='1' && state.serial==='1' && state.plans.size==='1' &&
+    state.resume_until==='0' && ['admitted','members','pending'].every(k=>state[k].size==='0'));
+  const field=outputs.find(x=>x.type.repr.endsWith(','+pkg+'::dual::Plan>')).json;
+  const plan=field.value;
+  check(field.name===item.id && plan.approved===true && plan.fixed===false &&
+    plan.generation==='1' && plan.serial==='1' && plan.revision==='0' && plan.price===price);
+  const gas=fx.gasUsed;
+  const net=BigInt(gas.computationCost)+BigInt(gas.storageCost)-BigInt(gas.storageRebate);
+  check(net>=0n && net<=BigInt(tx.gasData.budget));
+  return {gas:sui(String(net)),digest,plan};
+}
+
+async function recorded(shared,checkpoint,item,price,signal) {
+  check(item===pilot[0] && price===pilotPrice);
+  const digest=shared.previousTransaction.digest;
+  const data=await query(receipt,{digest},signal);
+  const tx=data.transaction;
+  check(data.chainIdentifier===chain && tx.digest===digest &&
+    BigInt(tx.effects.checkpoint.sequenceNumber)<=BigInt(checkpoint.sequenceNumber));
+  const result=audit(fromBase64(tx.transactionBcs),digest,tx.effects,item,price);
+  check(BigInt(result.plan.expiry)>BigInt(Date.parse(checkpoint.timestamp)));
+  return {...result,recorded:true,cp:checkpoint.sequenceNumber};
+}
+
+async function rehearse(item,price,signal,readOnly=false) {
   const data=await query(snapshot,{id:item.id,market,admin},signal);
   const {epoch,checkpoint}=data;
   const {nft,market:shared}=checkpoint.query;
   const contents=shared.asMoveObject.contents, state=contents.json;
   check(data.chainIdentifier===chain && contents.type.repr===pkg+'::dual::Market' &&
     state.id===market && state.paused===true && state.consents===15 &&
-    state.generation==='1' && state.resume_until==='0' && state.serial==='0' &&
-    ['admitted','plans','members','pending'].every(k=>state[k].size==='0'));
+    state.generation==='1' && state.resume_until==='0' &&
+    ['admitted','members','pending'].every(k=>state[k].size==='0'));
   const asset=nft.asMoveObject.contents;
   check(nft.address===item.id && nft.owner.address.address===admin &&
     nft.digest===item.digest && nft.previousTransaction.digest===item.mint &&
     nft.previousTransaction.effects.status==='SUCCESS' && asset.type.repr===collection &&
     String(asset.json.number)===item.number && asset.json.rarity===item.rarity);
+  if (state.serial==='1' && state.plans.size==='1') return recorded(shared,checkpoint,item,price,signal);
+  check(state.serial==='0' && state.plans.size==='0');
+  if (readOnly) return null;
   const evidence=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(
     JSON.stringify([chain,pkg,market,checkpoint.sequenceNumber,admin,item.id,nft.version,nft.digest,item.mint,price])));
   const hash='0x'+Array.from(new Uint8Array(evidence),b=>b.toString(16).padStart(2,'0')).join('');
   const t=new Transaction();
   t.setSender(admin);
-  t.setGasBudget(50000000);
+  t.setGasBudget(budget);
   t.setGasPrice(epoch.referenceGasPrice);
   const coin=data.address.objects.nodes.find(x=>{
     const bytes=Uint8Array.from(atob(x.contents.bcs),c=>c.charCodeAt(0));
-    return bytes.length===40 && new DataView(bytes.buffer).getBigUint64(32,true)>=50000000n;
+    return bytes.length===40 && new DataView(bytes.buffer).getBigUint64(32,true)>=BigInt(budget);
   });
-  t.setGasPayment(coin?[{objectId:coin.address,version:coin.version,digest:coin.digest}]:[]);
+  check(coin);
+  t.setGasPayment([{objectId:coin.address,version:coin.version,digest:coin.digest}]);
   t.setExpiration({ValidDuring:{minEpoch:epoch.epochId,maxEpoch:String(BigInt(epoch.epochId)+1n),
     minTimestamp:null,maxTimestamp:null,chain,nonce:crypto.getRandomValues(new Uint32Array(1))[0]}});
   const m=t.sharedObjectRef({objectId:market,initialSharedVersion:1,mutable:true});
   const id=t.pure.id(item.id);
+  const expiry=Date.parse(checkpoint.timestamp)+3600000;
   const terms=[t.pure.u64(0),t.pure.u64(price),t.pure.bool(false),t.pure.address(hash),
-    t.pure.u64(Date.parse(checkpoint.timestamp)+3600000),
+    t.pure.u64(expiry),
     t.sharedObjectRef({objectId:'0x6',initialSharedVersion:1,mutable:false})];
-  const serial=t.moveCall({target:pkg+'::dual::propose',arguments:[m,id,...terms]});
+  // Pin the first serial. Any competing proposal changes the serial and aborts the whole transaction.
+  const serial=t.pure.u64(1);
+  t.moveCall({target:pkg+'::dual::propose',arguments:[m,id,...terms]});
   t.moveCall({target:pkg+'::dual::approve',arguments:[m,id,serial,...terms]});
-  const value=btoa(String.fromCharCode(...await t.build()));
+  const bytes=await t.build();
+  const digest=TransactionDataBuilder.getDigestFromBytes(bytes);
+  const value=btoa(String.fromCharCode(...bytes));
   const result=await query(simulate,{tx:{bcs:{value}}},signal);
   const effects=result.simulateTransaction.effects.transaction.effects;
-  check(effects.status==='SUCCESS' && effects.events.nodes.length===2);
-  effects.events.nodes.forEach(({contents:{json:e}},index)=>{
-    check(e.market===market && e.original===item.id && e.price===price && e.revision==='0' &&
-      e.serial==='1' && e.approved===(index===1));
-  });
-  return checkpoint.sequenceNumber;
+  const checked=audit(bytes,digest,effects,item,price);
+  check(checked.plan.evidence===hash && checked.plan.expiry===String(expiry));
+  return {...checked,recorded:false,cp:checkpoint.sequenceNumber};
 }
 
 export function mount(panel,rows,drafts,save,valid,signal) {
@@ -121,12 +181,16 @@ export function mount(panel,rows,drafts,save,valid,signal) {
     const simulate=add(card,'button','Simulate approval');
     const status=add(card,'p');
     status.setAttribute('role','status');
+    const details=add(card,'div');
+    const first=item===pilot[0];
+    if (first) add(card,'small','First pilot · Saved 25 SUI draft required for review');
     let pending,timer;
     const clear=()=>{
       clearTimeout(timer);
       pending?.abort();
       pending=null;
       status.textContent='';
+      details.replaceChildren();
     };
     signal.addEventListener('abort',clear,{once:true});
     input.oninput=()=>{
@@ -154,7 +218,7 @@ export function mount(panel,rows,drafts,save,valid,signal) {
         status.textContent='Draft saved in this browser.';
       } catch { status.textContent='Save blocked. Refresh inventory and retry.'; }
     };
-    simulate.onclick=async()=>{
+    async function reviewPrice(readOnly) {
       clear();
       const run=pending=new AbortController();
       simulate.disabled=true;
@@ -162,17 +226,44 @@ export function mount(panel,rows,drafts,save,valid,signal) {
       try {
         check(valid());
         const price=priceMist(input.value);
-        const cp=await rehearse(item,price,run.signal);
+        const result=await rehearse(item,price,run.signal,readOnly);
         if (run.signal.aborted) return;
         check(valid() && priceMist(input.value)===price);
-        status.textContent='Passed at '+sui(price)+' SUI · Paused · 4/4 wallets · Checkpoint '+cp+'. No approval recorded.';
-        timer=setTimeout(()=>{status.textContent='Review expired. Simulate again.';},120000);
+        if (!result) {
+          status.textContent='No approval recorded. Ready to simulate.';
+          return;
+        }
+        const {cp,gas,digest,recorded}=result;
+        status.textContent=(recorded?'Approval verified':'Passed')+' at '+sui(price)+' SUI · Paused · 4/4 wallets · Checkpoint '+cp+
+          (recorded?'. Do not repeat.':'. No approval recorded.');
+        add(details,'p',(recorded?'Gas paid · ':'Estimated gas · ')+gas+' SUI');
+        const info=add(details,'details');
+        add(info,'summary',recorded?'Verified receipt':'Unsigned transaction');
+        add(info,'p','45C4 · Propose and approve #'+item.number+' only. Gas limit '+sui(String(budget))+' SUI. No deposit or sale.');
+        add(info,'code',digest);
+        if (!recorded && first && saved?.price===pilotPrice && price===pilotPrice) {
+          const confirm=add(details,'button','Confirm review only');
+          confirm.type='button';
+          confirm.onclick=()=>{
+            if (!valid() || run.signal.aborted || Date.now()>=deadline || priceMist(input.value)!==price) {
+              clear();
+              status.textContent='Review expired. Refresh inventory.';
+              return;
+            }
+            confirm.disabled=true;
+            add(details,'p','Reviewed in this tab. Nothing signed or sent.');
+          };
+        }
+        const deadline=Date.now()+120000;
+        timer=setTimeout(()=>{clear();status.textContent='Review expired. Check status again.';},120000);
       } catch {
-        if (!run.signal.aborted) status.textContent='Review blocked. Refresh and check custody, market status and wallet access.';
+        if (!run.signal.aborted) status.textContent='Review blocked. Check custody, existing approvals and market status. Do not resubmit.';
       } finally {
         if (!run.signal.aborted) simulate.disabled=false;
       }
-    };
+    }
+    simulate.onclick=()=>reviewPrice(false);
+    if (first && saved?.price===pilotPrice) reviewPrice(true);
   }
   add(panel,'p','Each simulation checks one proposed price against the paused market. No listing or NFT transfer.');
   add(panel,'button','Approve with Slush · Disabled').disabled=true;

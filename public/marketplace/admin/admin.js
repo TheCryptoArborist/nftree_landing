@@ -49,7 +49,7 @@ async function showPrices() {
   const valid=()=>!session.signal.aborted && !!review && !$('workspace').inert &&
     hasAdmin(activeWallet) && localStorage.getItem(storageKey)===stored;
   try {
-    const {mount}=await import('./inventory-preview.js?v=1');
+    const {mount}=await import('./inventory-preview.js?v=2');
     if (!valid()) return;
     mount(panel,rows,drafts,(row,price)=>{
       if (!valid() || row.locked || !rows.includes(row)) throw Error();

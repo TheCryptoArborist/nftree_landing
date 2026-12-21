@@ -1,3 +1,4 @@
+import {buyerReview} from '../../marketplace/buyer-review.mjs';
 import {nameMessage,nameIssue} from '../../public/marketplace/referral-name.js';
 import {poolReaders,capturePool} from '../../marketplace/pool-capture.mjs';
 import {canReadLedger,ledgerSnapshot} from '../../marketplace/pool-dashboard.mjs';
@@ -25,6 +26,17 @@ const adapters = new Map([[SUI_NETWORK, {
 const reply = (data,status=200) => Response.json(data,{status,headers:{
   'Cache-Control':'private, no-store','Netlify-CDN-Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
 }});
+// No persistent challenge, rate-limit writes or order creation for a read-only review.
+const reviews=new Map();
+function allowReview(ip){
+  const now=Date.now();
+  for(const [key,v] of reviews)if(v.until<=now)reviews.delete(key);
+  const key=hash(ip || 'unknown');
+  if(!reviews.has(key) && reviews.size>=2048)return false;
+  const bucket=reviews.get(key) || {count:0,until:now+60000};
+  reviews.set(key,bucket);
+  return ++bucket.count<=12;
+}
 const fail = (error,status=400) => reply({error},status);
 
 async function rateLimit(sql, ip) {
@@ -92,6 +104,12 @@ export default async function partners(request, context) {
     const { network = SUI_NETWORK, action, wallet, purpose, code=null, nonce, signature } = input;
     const adapter = adapters.get(network);
     if (!adapter) return fail('Unsupported referral network.');
+    if (action==='buyer2501'){
+      if(network!==SUI_NETWORK || !allowReview(context?.ip))return fail('Review unavailable.',429);
+      try {
+        return reply(await buyerReview(input,adapter.verify,()=>getDatabase().pool,client));
+      } catch {return fail('Unable to verify buyer eligibility.',403);}
+    }
     if (action === 'official') return reply({network,offers:await catalog(client),payments:false});
     if (action === 'authorizeOrder' && !orderSigners) return fail('Order authorization disabled.',403);
     const capture=action==='poolConsent'||action==='poolReceipt';

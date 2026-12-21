@@ -1,14 +1,15 @@
 // A separate, read-only view. Never add this record to the order service.
-const market='0x161a421c6a2a1abde5ebde045c9f9c57c7b63dcc715b36e9f7cf311485b6798d';
-const listing='0x8d020acd5a7f5893b39e84622e88df002e0071d3b5ce46578e88512f942014bf';
-const id='0xd9e8d79508193e4a1836171c40ca9a601a15101047fe5b1d041e3ed82d493f3e';
-const moduleName='0x32dbc1d663ebe44154a11109c10a906ffd4c27e07137ff70d515a7280a635db3::dual::';
+export const market='0x161a421c6a2a1abde5ebde045c9f9c57c7b63dcc715b36e9f7cf311485b6798d';
+export const listing='0x8d020acd5a7f5893b39e84622e88df002e0071d3b5ce46578e88512f942014bf';
+export const id='0xd9e8d79508193e4a1836171c40ca9a601a15101047fe5b1d041e3ed82d493f3e';
+export const moduleName='0x32dbc1d663ebe44154a11109c10a906ffd4c27e07137ff70d515a7280a635db3::dual::';
 const nft='0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT';
-const query=`query PausedListing($market:SuiAddress!,$listing:SuiAddress!){
- chainIdentifier checkpoint{timestamp query{
+export const listingFields=`
   market:object(address:$market){owner{__typename} asMoveObject{contents{type{repr} json}}}
   listing:object(address:$listing){owner{__typename} previousTransaction{digest} asMoveObject{contents{type{repr} json}}}
- }}
+`;
+const query=`query PausedListing($market:SuiAddress!,$listing:SuiAddress!){
+ chainIdentifier checkpoint{timestamp query{${listingFields}}}
 }`;
 
 export async function pausedListing(){
@@ -18,7 +19,10 @@ export async function pausedListing(){
     body:JSON.stringify({query,variables:{market,listing}})
   });
   if(!response.ok) throw Error('Listing unavailable');
-  const {data,errors}=await response.json();
+  return validateListing(await response.json());
+}
+
+export function validateListing({data,errors}){
   if(errors || data?.chainIdentifier!=='4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S' ||
      !(Math.abs(Date.now()-Date.parse(data.checkpoint.timestamp))<60000)) throw Error('Stale listing');
   const {market:m,listing:l}=data.checkpoint.query;

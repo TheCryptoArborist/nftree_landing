@@ -1,4 +1,5 @@
-import { pausedListing } from './paused-listing.js?v=1';
+import {reviewMessage,checkBuyerReview} from './buyer-review.js';
+import { pausedListing } from './paused-listing.js?v=2';
 import { catalogRows, checkChallenge, checkReview, selection } from './checkout.js?v=2';
 import { SUI_NETWORK, proofText, validWallet, orderConsent } from './protocol.js?v=5';
 import { allocation, poolPrice } from './allocation.js';
@@ -121,7 +122,107 @@ function breakdown(price,referred) {
   $('summary').append(ui('dt','Total before gas','total'),ui('dd',money(price),'total'));
 }
 
+// This dialog has its own wallet scope. Checking eligibility must never trigger
+// the referral panel's first-click registration or the legacy order flow.
+let stopBuyerReview=()=>{};
+function buyerPanel(item){
+  const version=++generation;
+  stopBuyerReview();
+  let off, timer, stopped=false;
+  const current=()=>!stopped && generation===version && $('detail').open;
+  stopBuyerReview=()=>{ stopped=true; off?.(); clearTimeout(timer); };
+  const actions=$('actions'), result=$('result'), summary=$('summary');
+  function clear(){
+    summary.replaceChildren();
+    row('Price before gas',money(item.price));
+    result.textContent='';
+    actions.replaceChildren();
+  }
+  function finish(text){
+    if(!current())return;
+    stopBuyerReview();
+    clear();
+    $('terms').textContent='Sales paused. No payment or registration.';
+    result.textContent=text;
+    const retry=ui('button','Check again');
+    retry.onclick=()=>buyerPanel(item);
+    actions.append(retry);
+    disabledPayment();
+  }
+  clear();
+  $('terms').textContent='Sales paused. Verify a personal message to check this wallet. No registration, payment or gas.';
+  const sdk=wallet();
+  async function select(walletName){
+    clear();
+    disabledPayment();
+    result.textContent='Choose your Sui mainnet account in your wallet.';
+    try {
+      const accounts=await sdk.inventoryAccounts(walletName);
+      if(!current())return;
+      const buyers=accounts.filter(a=>validWallet(a) && (!account || a===account.accountAddress));
+      if(!buyers.length)throw Error();
+      clear();
+      for(const buyer of buyers){
+        const button=ui('button','Verify '+short(buyer));
+        button.title=buyer;
+        button.onclick=()=>verify(walletName,buyer);
+        actions.append(button);
+      }
+      disabledPayment();
+    } catch {finish('No matching wallet shared. Check your Sui mainnet account.');}
+  }
+  async function verify(walletName,buyer){
+    if(!current())return;
+    clear();
+    disabledPayment();
+    row('Buyer',short(buyer));
+    result.textContent='Review the personal message in your wallet.';
+    try {
+      const connected={walletName,accountAddress:buyer};
+      off=sdk.onConnectedWalletChange(connected,state=>{
+        if(!state.connected || state.account!==buyer)finish('Wallet changed. Verify again.');
+      });
+      const nonce=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
+      const ticket={wallet:buyer,nonce,expires:Date.now()+120000};
+      timer=setTimeout(()=>finish('Review expired.'),120000);
+      const {signature}=await sdk.signInventoryReview({...connected,message:reviewMessage(ticket)});
+      if(!current())return;
+      result.textContent='Checking the listing and referral…';
+      const response=await official({action:'buyer2501',...ticket,signature});
+      if(!current())return;
+      const quote=checkBuyerReview(ticket,response);
+      $('terms').textContent='Read-only check at checkpoint '+quote.checkpoint+'. No payment or registration.';
+      clearTimeout(timer);
+      timer=setTimeout(()=>finish('Review expired.'),quote.expires-Date.now());
+      const referred=quote.status==='referred';
+      if(quote.split){
+        summary.replaceChildren();
+        row('Buyer',short(buyer));
+        if(referred)row('Referrer',short(quote.recipient));
+        breakdown(quote.price,referred);
+      }
+      result.textContent={
+        referred:'4% referral verified. Sales remain paused.',
+        direct:'Direct eligibility verified. No referral commission applies.',
+        referralPending:'Permanent referral verified. Marketplace enrollment is pending. Checkout is blocked.',
+        pending:'Marketplace enrollment is pending. No commission has been assigned.',
+        hold:'Referral needs review. Checkout is blocked.'
+      }[quote.status];
+    } catch {finish('Could not verify eligibility. No changes made.');}
+  }
+  if(account) return select(account.walletName);
+  const names=sdk?.availableWalletNames()??[];
+  if(!names.length)return finish('Open NFTree.net in a Sui wallet browser or enable a wallet extension.');
+  for(const name of names){
+    const connect=ui('button','Connect '+name);
+    connect.onclick=()=>select(name);
+    actions.append(connect);
+  }
+  disabledPayment();
+}
+
 function previewCheckout(item = null) {
+  stopBuyerReview();
   generation++;
   $('preview').replaceChildren(...(item ? [artwork(item,true)] : []));
   $('channel').textContent = item ? 'NFTree.net · Sales paused' : 'Example only · Sui';
@@ -132,8 +233,13 @@ function previewCheckout(item = null) {
   toggle.type = 'checkbox';
   toggle.checked = true;
   const label = ui('label');
-  label.append(toggle,'Include a confirmed referral');
+  label.append(toggle,'Example with a 4% referral');
   $('actions').replaceChildren(label);
+  if(item){
+    const check=ui('button','Check my eligibility');
+    check.onclick=()=>buyerPanel(item);
+    $('actions').append(check);
+  }
   disabledPayment();
   toggle.onchange = () => {
     $('summary').replaceChildren();
@@ -325,6 +431,7 @@ async function start() {
   window.addEventListener('pagehide',()=>{ generation++; $('detail').close(); $('picker').close(); });
   $('detail').onclose = () => {
     if ($('detail').open) return;
+    stopBuyerReview();
     generation++;
     clearTimeout(expiryTimer);
     for (const id of ['preview','summary','actions','result']) $(id).replaceChildren();

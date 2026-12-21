@@ -5,11 +5,11 @@ import {projectAdmin} from '../public/marketplace/payout-proof.js';
 import moduleBytes from './primary-release.b64?raw';
 
 export const checksum='f7ae25f2db736d4a2421756ea56841e607add145bd048aa60b5384c072d10ab1';
-const chain='4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
+import {chain,budget,audit,prepareSigning} from './primary-signing.js';
 const collection='f6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT';
 const read='query ReleaseNetwork {chainIdentifier epoch{epochId referenceGasPrice} checkpoint{sequenceNumber timestamp}}';
 const simulate=`query ReleaseCheck($tx: JSON!){
- simulateTransaction(transaction:$tx,checksEnabled:true,doGasSelection:true){
+ simulateTransaction(transaction:$tx,checksEnabled:true,doGasSelection:false){
   effects{transaction{effects{effectsBcs objectChanges(first:50){
     pageInfo{hasNextPage}
     nodes{address outputState{asMoveObject{contents{bcs type{repr}}}}}
@@ -27,8 +27,9 @@ async function query(query,variables,signal){
   check(data && !errors?.length);
   return data;
 }
-function verify(fx,epoch){
+function verify(fx,epoch,digest){
   const result=bcs.TransactionEffects.parse(fromBase64(fx.effectsBcs)).V2;
+  check(result.transactionDigest===digest && result.gasObjectIndex==null);
   check(result.status.$kind==='Success' && result.executedEpoch===String(epoch));
   const changes=result.changedObjects;
   const packages=changes.filter(([,x])=>x.outputState.PackageWrite);
@@ -57,10 +58,10 @@ function verify(fx,epoch){
   check(required.size===0);
   const g=result.gasUsed;
   const mist=BigInt(g.computationCost)+BigInt(g.storageCost)-BigInt(g.storageRebate);
-  check(mist>0n && mist<=2000000000n);
+  check(mist>0n && mist<=BigInt(budget));
   return mist;
 }
-// No wallet adapter, arbitrary transaction input, signing callback or execution endpoint.
+// Review builds a fixed transaction and simulates it without requesting wallet access.
 export async function reviewRelease(signal){
   check(location.origin==='https://admin.nftree.net' && window.top===window);
   check(toHex(new Uint8Array(await crypto.subtle.digest('SHA-256',fromBase64(moduleBytes))))===checksum);
@@ -70,13 +71,17 @@ export async function reviewRelease(signal){
   tx.setSender(projectAdmin);
   tx.setGasPayment([]);
   tx.setGasPrice(epoch.referenceGasPrice);
-  tx.setGasBudget(2000000000);
+  tx.setGasBudget(budget);
+  const nonce=crypto.getRandomValues(new Uint32Array(1))[0];
   tx.setExpiration({ValidDuring:{minEpoch:String(epoch.epochId),maxEpoch:String(BigInt(epoch.epochId)+1n),
-    minTimestamp:null,maxTimestamp:null,chain,nonce:crypto.getRandomValues(new Uint32Array(1))[0]}});
+    minTimestamp:null,maxTimestamp:null,chain,nonce}});
   const [cap]=tx.publish({modules:[moduleBytes],dependencies:['0x1','0x2']});
   tx.transferObjects([cap],projectAdmin);
   const bytes=await tx.build();
+  const digest=audit(bytes,moduleBytes,epoch,nonce);
   const data=await query(simulate,{tx:{bcs:{value:toBase64(bytes)}}},signal);
-  const mist=verify(data.simulateTransaction.effects.transaction.effects,epoch.epochId);
-  return {cost:(Number(mist)/1e9).toFixed(9).replace(/\.?0+$/,'')+' SUI',checkpoint:checkpoint.sequenceNumber};
+  const mist=verify(data.simulateTransaction.effects.transaction.effects,epoch.epochId,digest);
+  const validUntil=Math.min(Date.now(),Date.parse(checkpoint.timestamp))+120000;
+  check(Date.now()<validUntil && !signal.aborted);
+  return {digest,validUntil,sign:await prepareSigning(bytes,digest,validUntil),cost:(Number(mist)/1e9).toFixed(9).replace(/\.?0+$/,'')+' SUI',checkpoint:checkpoint.sequenceNumber};
 }

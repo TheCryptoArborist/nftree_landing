@@ -1,3 +1,4 @@
+import {compatible} from './primary-signing.js';
 import {checksum,reviewRelease} from './primary-review.js';
 import { getWallets } from '@mysten/wallet-standard';
 import { isValidPersonalMessageSignature } from '@mysten/sui/verify';
@@ -14,9 +15,15 @@ function start(){
   const match=list=>Array.from(list??[]).find(a=>a.address===projectAdmin && a.chains?.includes('sui:mainnet'));
   el('address').textContent=projectAdmin;
 
-  let expires=0, request, stale;
+  let expires=0, request, stale, proposal;
   function clearReview(){
     clearTimeout(stale);
+    proposal?.controller.abort();
+    proposal=null;
+    el('signing').hidden=true;
+    el('signRelease').disabled=true;
+    el('digest').textContent=el('walletCheck').textContent='';
+    el('estimate').textContent='Check release & estimate gas';
     request?.abort();
     request=null;
     el('estimate').disabled=false;
@@ -50,11 +57,18 @@ function start(){
     el('releaseState').textContent='Checking bytecode, ownership and gas…';
     try{
       const result=await reviewRelease(current.signal);
-      if(request!==current || !verified() || current.signal.aborted)return;
+      if(request!==current || !verified())return;
+      if(current.signal.aborted || Date.now()>=result.validUntil)throw Error();
       el('cost').textContent=result.cost;
       el('releaseState').textContent='Verified release, paused market and both owners. Network checkpoint '+result.checkpoint+' · '+new Date().toLocaleTimeString();
       el('estimate').textContent='Refresh estimate';
-      stale=setTimeout(clearReview,120000);
+      proposal={controller:current,result};
+      el('digest').textContent=result.digest;
+      el('walletCheck').textContent=compatible(active,account)
+        ? 'Wallet reports support for signing without submission.'
+        : 'Signing support for 45C4 could not be confirmed. Review only.';
+      el('signing').hidden=false;
+      stale=setTimeout(clearReview,result.validUntil-Date.now());
     }catch{
       if(current===request)el('releaseState').textContent='Could not verify the release and gas. Retry before proceeding. No transaction was sent.';
     }finally{
@@ -62,6 +76,23 @@ function start(){
       if(current===request){request=null;el('estimate').disabled=false}
     }
   };
+  el('signRelease').onclick=async()=>{
+    if(!proposal || !verified() || el('signRelease').disabled)return;
+    const pending=proposal;
+    el('signRelease').disabled=true;
+    try{
+      await pending.result.sign(active,account,()=>verified() && pending===proposal,pending.controller.signal);
+      if(proposal===pending)status('Signature checked and discarded. Nothing submitted.');
+    }catch{
+      if(proposal===pending)status('Signing unavailable or cancelled. Nothing submitted.');
+    }finally{
+      if(proposal===pending)closeReview();
+    }
+  };
+  window.addEventListener('focus',()=>{
+    if(expires && Date.now()>=expires)lock('Verification expired. Connect again.');
+    else if(proposal && Date.now()>=proposal.result.validUntil)clearReview();
+  });
   function discover(){
     if(active)return;
     const preferred=wallets[el('provider').selectedIndex];
@@ -138,6 +169,7 @@ function start(){
       status('Admin 45C4 verified. Choose a tool above. Inventory and reports require separate verification.');
     }catch{if(ticket===epoch)lock('Message cancelled, expired or unverifiable. Connect again.')}
   };
+  clearReview();
   registry.on('register',discover);
   registry.on('unregister',()=>lock('Wallet list changed. Connect again.'));
   window.addEventListener('pagehide',()=>lock('Locked.'));

@@ -4,8 +4,8 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src https://graphql.mainnet.sui.io; base-uri 'none'; form-action 'none'">
 <title>Admin wallet check · NFTree</title>
-<link rel="stylesheet" href="/access.css?v=3">
-<script defer src="/access.js?v=3"></script>
+<link rel="stylesheet" href="/access.css?v=4">
+<script defer src="/access.js?v=4"></script>
 </head><body>
 <header><strong>NFTree<span>.</span></strong><small>ADMIN &nbsp; / &nbsp; SUI MAINNET</small></header>
 <main>
@@ -24,6 +24,14 @@
 <p>One module, then send the new UpgradeCap to 45C4. The market starts paused with no inventory or signing keys.</p>
 <small>MODULE SHA-256</small><code id="checksum"></code>
 <p>Release 9523dee · Sui dependencies 0x1 and 0x2</p></details>
+<div id="signing" hidden>
+<h3>Slush signing review</h3>
+<p id="walletCheck"></p>
+<p>45C4 would pay gas and receive both controls. The only transfer command assigns the newly created upgrade capability to 45C4. No NFT or payment recipient is included.</p>
+<small>UNSIGNED TRANSACTION DIGEST</small><code id="digest"></code>
+<p>Refreshing creates a new transaction digest. Review expires within two minutes.</p>
+<button id="signRelease" disabled>Sign with Slush · Disabled</button>
+</div>
 <p class="hold">Publishing is disabled. Reject any Slush transaction prompt during this review.</p>
 <button id="closeReview">Back to admin</button>
 </section>

@@ -10,6 +10,13 @@ await build({configFile:false,publicDir:false,build:{
 }});
 if(process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='https://nftree.net'){
   const source=await readFile('public/admin-check/login.js','utf8');
+  const page=await readFile('public/admin-check/index.html','utf8');
+  assert.match(page,/<button id="signRelease" disabled>/);
+  for(const file of ['admin-access','primary-signing','primary-review']){
+    const code=await readFile('src/'+file+'.js','utf8');
+    assert.doesNotMatch(code,/signAndExecuteTransaction|executeTransaction|\bmutation\b/);
+    if(file==='primary-signing')assert.ok(code.includes('const signingApproved=false;'));
+  }
   const origin='https://admin.nftree.net';
   const key=Ed25519Keypair.generate();
   const other=key.getPublicKey().toSuiAddress();
@@ -65,6 +72,10 @@ if(process.env.CONTEXT==='production' && process.env.URL?.replace(/\/$/,'')==='h
   demo.controls.showReview.onclick({preventDefault(){}});
   assert.equal(demo.controls.deployment.hidden,false);
   assert.equal(demo.controls.owner.textContent,other);
+  assert.equal(demo.controls.signing.hidden,true);
+  assert.equal(demo.controls.signRelease.disabled,true);
+  await demo.controls.signRelease.onclick();
+  assert.equal(demo.signs(),1);
   demo.controls.lock.onclick();
   assert.equal(demo.controls.deployment.hidden,true);
   assert.equal(demo.controls.cost.textContent,'—');

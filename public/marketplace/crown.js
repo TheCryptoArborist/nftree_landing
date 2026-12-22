@@ -2,7 +2,6 @@
 const panel = document.getElementById('crown');
 const status = document.getElementById('crownStatus');
 const button = document.getElementById('crownCheck');
-const link = document.getElementById('crownPreview');
 const initial = status.textContent;
 let wallet = '', controller, expiry;
 
@@ -11,7 +10,6 @@ function reset() {
   controller = null;
   clearTimeout(expiry);
   panel.removeAttribute('data-ready');
-  link.textContent = 'View event preview ↗';
   button.hidden = !wallet;
   button.disabled = false;
   button.textContent = 'Check ownership';
@@ -34,8 +32,7 @@ async function check() {
     if (request.signal.aborted) return;
     if (found) {
       panel.setAttribute('data-ready', '');
-      status.textContent = 'Ownership confirmed for ' + short + '. Sign in to TREE Arcade with this same wallet and select “Check my NFTree eligibility.” Keep your NFTree for each ranked run.';
-      link.textContent = 'Check eligibility in Arcade ↗';
+      status.textContent = 'Ownership confirmed for ' + short + '. Keep your NFTree in this wallet for entry and each official run.';
       expiry = setTimeout(reset, 120000);
     } else {
       status.textContent = 'No original NFTree visible for ' + short + ' yet. If you just bought one, wait a moment and check again. Don’t buy again.';

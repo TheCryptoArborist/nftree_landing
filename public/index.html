@@ -275,9 +275,9 @@
           <aside class="acquisition-card listing-path-card" aria-label="NFTree listing path">
             <span>Marketplace</span>
             <h3>Choose your NFTree</h3>
-            <a href="/marketplace/" id="pausedArt" hidden>
+            <a href="/marketplace/?source=official" id="pausedArt" hidden>
               <img width="64" height="64" alt="" hidden>
-              <strong></strong><b>Sales paused</b>
+              <strong></strong><b>Opening soon</b>
             </a>
             <p id="listingAvailability">Checking official inventory…</p>
             <div class="stats-grid compact listing-market-stats" aria-label="NFTree listing stats">
@@ -295,14 +295,14 @@
         </div>
         <section id="crown" aria-labelledby="crownTitle">
           <div>
-            <div class="crown-label">TREE ARCADE <span>Registration closed</span></div>
+            <div class="crown-label">TREE ARCADE <span>5 USDC entry</span></div>
             <h3 id="crownTitle">Canopy Crown ’89</h3>
             <p id="crownStatus" role="status">Already own an NFTree? Connect your wallet to check ownership for free.</p>
-            <p>One original NFTree meets the ownership requirement. Buying one does not register you. Planned entry costs 5 USDC on Sui.</p>
+            <p>One original NFTree meets the ownership requirement. Use the same wallet on TREE Arcade to check registration and enter. Buying an NFTree does not register you.</p>
           </div>
           <div class="crown-actions">
             <button id="crownCheck" type="button" hidden>Check ownership</button>
-            <a id="crownPreview" href="https://tree-token.xyz/play/events/preview/#holder-check" target="_blank" rel="noopener noreferrer">View event preview ↗</a>
+            <a id="crownPreview" href="https://tree-token.xyz/play/canopy-crown-89/" target="_blank" rel="noopener noreferrer">View registration ↗</a>
           </div>
         </section>
         <details class="pool-rarities">
@@ -313,13 +313,14 @@
         <div id="collectionStats" hidden></div>
   <script type="module" src="/marketplace/stats-loader.js"></script>
         <div id="marketBrowse" class="market-sources" role="group" aria-label="Listing source">
-          <button type="button" data-source="official" aria-pressed="true">Official collection</button>
+          <button type="button" data-source="external" aria-pressed="true">TradePort listings</button>
+          <button type="button" data-source="official" aria-pressed="false">NFTree.net · Opening soon</button>
           <button type="button" data-source="community" aria-pressed="false">Community</button>
-          <button type="button" data-source="external" aria-pressed="false">TradePort listings</button>
           <a href="/marketplace/">Full marketplace ↗</a>
         </div>
         <p id="marketMessage" role="status">Checking official inventory…</p>
         <div id="marketResults" hidden>
+          <p>Check the latest price and availability on TradePort. TradePort purchases do not earn the 4% referral commission.</p>
             <a class="button button-secondary" id="tradeportCollection" href="https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items" rel="noreferrer" target="_blank">
               TradePort
             </a>

@@ -19,21 +19,12 @@ const money = value => suiPrice(String(value));
 const short = wallet => wallet.slice(0,6)+'…'+wallet.slice(-4);
 const origin = 'https://nftree.net';
 let unsubscribe, account;
-let view = 'official', limit = 16;
+let view = new URLSearchParams(location.search).get('source') === 'official' ? 'official' : 'external', limit = 16;
 const catalogs = {official:[],external:[]};
 const wallet = () => window.NFTreeWalletMint;
-// Restrict catalog media to content-addressed paths from approved hosts.
-function media(value) {
-  try {
-    const url = new URL(String(value).replace(/^ipfs:\/\//,'https://gateway.pinata.cloud/ipfs/'));
-    if (url.protocol !== 'https:' || url.username || url.password || url.port ||
-        !/^(?:gateway\.pinata\.cloud|ipfs\.io|dweb\.link|[a-z0-9-]+\.mypinata\.cloud)$/.test(url.hostname)
-        || !/^\/ipfs\/(?:Qm[1-9A-HJ-NP-Za-km-z]{44}|baf[a-z2-7]+)(?:\/|$)/.test(url.pathname)) return '';
-    return url.origin+url.pathname;
-  } catch { return ''; }
-}
-
-const availability = {official:'loading',external:'idle'};
+import {media,readTradePort,watchTradePort} from './port-feed.js';
+let lastCheck = '';
+const availability = {official:'idle',external:'idle'};
 const names = { official:'NFTree.net', external:'TradePort' };
 
 function presentAccount() {
@@ -143,7 +134,7 @@ function buyerPanel(item){
     if(!current())return;
     stopBuyerReview();
     clear();
-    $('terms').textContent='Sales paused. No payment or registration.';
+    $('terms').textContent='Opening soon. No payment or registration.';
     result.textContent=text;
     const retry=ui('button','Check again');
     retry.onclick=()=>buyerPanel(item);
@@ -151,7 +142,7 @@ function buyerPanel(item){
     disabledPayment();
   }
   clear();
-  $('terms').textContent='Sales paused. Verify a personal message to check this wallet. No registration, payment or gas.';
+  $('terms').textContent='Opening soon. Verify a personal message to check this wallet. No registration, payment or gas.';
   const sdk=wallet();
   async function select(walletName){
     clear();
@@ -203,7 +194,7 @@ function buyerPanel(item){
         breakdown(quote.price,referred);
       }
       result.textContent={
-        referred:'4% referral verified. Sales remain paused.',
+        referred:'4% referral verified. NFTree.net sales are opening soon.',
         direct:'Direct eligibility verified. No referral commission applies.',
         referralPending:'Permanent referral verified. Marketplace enrollment is pending. Checkout is blocked.',
         pending:'Marketplace enrollment is pending. No commission has been assigned.',
@@ -265,7 +256,7 @@ function previewCheckout(item = null) {
   stopBuyerReview();
   generation++;
   $('preview').replaceChildren(...(item ? [artwork(item,true)] : []));
-  $('channel').textContent = item ? 'NFTree.net · Sales paused' : 'Example only · Sui';
+  $('channel').textContent = item ? 'NFTree.net · Opening soon' : 'Example only · Sui';
   $('title').textContent = item ? item.name : 'Official checkout';
   $('result').textContent = '';
   $('terms').textContent = item ? 'Preview only. An eligible referral comes out of the price. No funds or NFTs will move.' : 'The referral comes out of the sale price. Network gas is separate. This example uses no wallet or listing.';
@@ -398,9 +389,11 @@ function review(item) {
     row('Listed by',item.owner || 'Unavailable');
     row('Asking price',money(item.price));
     $('terms').textContent = 'External sale • no referral. Confirm ownership, royalties, fees and availability on TradePort.';
-    const link = ui('a','View on TradePort ↗','action');
+    const link = ui('a','Buy on TradePort ↗','action');
+    link.dataset.price = item.price;
     link.href = tradeportLink({ nftree:true,id:item.id });
     link.rel = 'noopener noreferrer';
+    link.target = '_blank';
     $('actions').append(link);
     return;
   }
@@ -416,7 +409,7 @@ function card(item) {
   const bottom = ui('div',null,'row');
   bottom.append(ui('strong',money(item.price)),ui('span',item.previewOnly ? 'Preview →' : item.source === 'external' ? 'Details ↗' : 'Checkout →'));
   meta.append(top,ui('b',item.name),bottom);
-  if (item.previewOnly) meta.append(ui('small','Sales paused'));
+  if (item.previewOnly) meta.append(ui('small','Opening soon'));
   button.append(artwork(item),meta);
   button.onclick = () => { $('detail').dataset.id = item.id; review(item); };
   return button;
@@ -442,7 +435,7 @@ function render() {
     filtered.length.toLocaleString()+' listing'+(filtered.length===1?'':'s');
   $('source').hidden = view !== 'official';
   $('externalInfo').hidden = view !== 'external';
-  $('feedStatus').textContent = !failed ? '' : view === 'external'
+  $('feedStatus').textContent = !failed ? (view === 'external' ? lastCheck : '') : view === 'external'
     ? 'The TradePort feed is unavailable. Use the collection link above to browse directly.'
     : 'NFTree.net listings are temporarily unavailable.';
   $('retryFeed').hidden = !failed;
@@ -491,7 +484,7 @@ async function start() {
     for (const other of tabs) other.setAttribute('aria-pressed',String(other === tab));
     refreshOptions();
     $('clear').click();
-    if (availability[view] === 'idle') load(view);
+    if (availability[view] === 'idle' || (view === 'external' && Date.now()-lastRead >= 300000)) load(view);
   };
   $('clear').onclick = () => {
     for (const id of ['search','max','rarity']) $(id).value = '';
@@ -507,7 +500,9 @@ async function start() {
   get('sale-pools').then(pool => {
     $('stock').textContent = pool.totalAvailable.toLocaleString()+' available · '+money(pool.mintPriceMist);
   }).catch(()=>{ $('stock').textContent = 'Pool inventory unavailable'; });
+  let lastRead = 0;
   async function load(source) {
+    if (availability[source] === 'loading') return;
     availability[source] = 'loading';
     render();
     try {
@@ -517,7 +512,9 @@ async function start() {
         catalogs.official = offers.map(x=>({...x,source,name:'NFTree #'+x.number,
           image:media(x.image),rarity:x.rarity || 'Unranked'}));
       } else {
-        const feed = await get('listings');
+        const feed = await readTradePort();
+        lastRead = Date.now();
+        lastCheck = 'Checked on Sui · '+new Date(feed.fetchedAt).toLocaleString();
         if (!Array.isArray(feed.listings)) throw Error('Invalid listings');
         catalogs.external = feed.listings.filter(x => /^0x[a-f0-9]{64}$/.test(x?.nftObjectId)
           && /^\d+$/.test(x.priceMist)).map(x => ({source,id:x.nftObjectId,
@@ -525,7 +522,19 @@ async function start() {
           owner:x.owner,image:media(x.imageUrl),rarity:x.rarity || 'Unranked',price:x.priceMist}));
       }
       availability[source] = 'ready';
-    } catch { availability[source] = 'failed'; }
+    } catch {
+      availability[source] = 'failed';
+      catalogs[source] = [];
+      if (source === 'external') lastCheck = '';
+    }
+    if (source === 'external' && $('detail').open) {
+      const selected = $('detail').dataset.id;
+      const old = $('actions').querySelector('a');
+      if (old && !catalogs.external.some(x=>x.id===selected && x.price===old.dataset.price)) {
+        $('actions').replaceChildren();
+        $('result').textContent = 'This listing changed or could not be verified. Close and refresh before continuing.';
+      }
+    }
     if (view === source) {
       refreshOptions();
       render();
@@ -541,7 +550,9 @@ async function start() {
   $('retryFeed').onclick = () => {
     if (availability[view] === 'failed') load(view);
   };
-  load('official');
+  for (const tab of tabs) tab.setAttribute('aria-pressed',String(tab.dataset.source === view));
+  load(view);
+  watchTradePort(()=>view==='external' && !$('market').hidden && Date.now()-lastRead>30000,()=>load('external'));
   presentAccount();
 }
 

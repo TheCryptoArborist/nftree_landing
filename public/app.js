@@ -7,7 +7,7 @@ import { ALLOWED_REFERRAL_CODE, readStoredReferral } from "/referral-storage.js"
 import { clearPreparedReferralClaim, prepareReferralClaim } from "/referral-preflight.js";
 import { nextPendingClaim, ReferralRequestError, shouldRetryReferral } from "/referral-retry.js";
 
-const API_URL = "/api/nftree-listings";
+import { readTradePort, watchTradePort } from "/marketplace/port-feed.js";
 const SALE_POOL_API_URL = "/api/nftree-sale-pools";
 const COLLECTION_URL =
   "https://www.tradeport.xyz/sui/collection/0xf6c6d439ea0da2f3e9ba79e4992a7a4c113215fbf54c442ac9020c315f953705::collection::NFT?tab=items";
@@ -599,7 +599,7 @@ function renderListingCard(listing) {
           <p>Object ID · ${escapeHtml(listing.nftObjectId || "Unavailable")}</p>
           <p>External sale · No referral. Verify price and fees on TradePort.</p>
         </details>` : '<p class="art-label">Featured artwork</p>'}
-        <a class="button button-secondary" href="${link}" rel="noreferrer" target="_blank">${listing.priceMist ? "View on TradePort" : "View collection"}</a>
+        <a class="button button-secondary" href="${link}" rel="noreferrer" target="_blank">${listing.priceMist ? "Buy on TradePort" : "View collection"}</a>
       </div>
     </article>
   `;
@@ -697,7 +697,7 @@ function applyListings(payload) {
 
   if (listings.length) {
     const when = payload.fetchedAt ? new Date(payload.fetchedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
-    setStatus(`Showing ${listings.length} active TradePort listing${listings.length === 1 ? "" : "s"}${when ? ` refreshed at ${when}` : ""}.`);
+    setStatus(`Showing ${listings.length} TradePort listing${listings.length === 1 ? "" : "s"}${when ? ` checked at ${when}` : ""}.`);
   } else {
     setStatus(payload.unavailable
       ? "Live prices unavailable. These are artwork previews. Check availability on TradePort."
@@ -713,9 +713,8 @@ async function loadListings() {
   elements.refreshListings.setAttribute("aria-busy", "true");
 
   try {
-    const response = await fetch(`${API_URL}?t=${Date.now()}`, { headers: { accept: "application/json" } });
-    const payload = await response.json();
-    if (!response.ok || payload.error) throw new Error(payload.error || "Listing lookup failed.");
+    const payload = await readTradePort();
+    for (const item of payload.listings) item.priceLabel = suiPrice(item.priceMist);
     applyListings(payload);
   } catch (error) {
     applyListings({ listings: [], unavailable: true });
@@ -838,7 +837,7 @@ async function loadOfficial() {
         image.src = src;
       }
       preview.hidden = false;
-      officialStatus = "Sales paused. View NFTree #2501 in the marketplace.";
+      officialStatus = "Opening soon. Preview NFTree #2501 in the marketplace.";
     }
   } catch {
     if (request !== catalogRequest) return;
@@ -2019,6 +2018,20 @@ if (document.readyState === "loading") {
 
 loadSalePools();
 loadOfficial();
+let inView = false;
+function refreshVisible() {
+  if (sourceSelected()==='external' && !elements.refreshListings.disabled) loadListings();
+}
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([entry])=>{
+    inView = entry.isIntersecting;
+    if (inView && !state.listings.length) refreshVisible();
+  },{rootMargin:'300px'}).observe(document.getElementById('marketResults'));
+} else {
+  inView = true;
+  refreshVisible();
+}
+watchTradePort(()=>inView,refreshVisible);
 
 // Collector saves only sign an explicit profile message with the active account.
 window.NFTreeSignCollectorProfile = async (owner, message) => {

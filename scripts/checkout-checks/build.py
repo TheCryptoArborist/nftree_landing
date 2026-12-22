@@ -264,3 +264,34 @@ if __name__=='__main__':
             if os.path.lexists(tmp):
                 raise RuntimeError('Temporary database cleanup incomplete')
             print('NFTree logical recovery, row comparisons, install, rollback and cleanup passed')
+    elif git('log','-1','--format=%s')=='Check Release 2 compatibility on NFTree.net read only':
+        # Reviewed public, function and migration trees. This branch cannot install anything or publish a route.
+        expected={'NETLIFY':'true','CONTEXT':'production','BRANCH':'main','SITE_ID':site,
+                  'COMMIT_REF':git('rev-parse','HEAD')}
+        if os.getenv('URL','').rstrip('/')!='https://nftree.net' or any(
+                os.getenv(k)!=v for k,v in expected.items()):
+            raise SystemExit('NFTree production builder required')
+        pins={'public':'b5ca03a43174010434c30cbd096630d5071a07ca',
+              'netlify/functions':'8d36a3ed216810da169c3f6fa28618c66a7ed0c7',
+              'netlify/database/migrations':'d641a0ab4519c65a4e6c75785d7fa738112e6d29'}
+        if any(git('rev-parse','HEAD:'+path)!=tree for path,tree in pins.items()):
+            raise SystemExit('Production baseline changed')
+        sql=root/'marketplace'/'release2-preflight.sql'
+        if hashlib.sha256(sql.read_bytes()).hexdigest()!='51710f43b1ea490608633e2af24e80bb41624e502d0f91f04f7bfcd63bfe14d2':
+            raise SystemExit('Check file changed')
+        result=subprocess.run(['node','--input-type=module','-e',"""
+            import {productionRead} from './scripts/checkout-checks/release2-read.mjs';
+            try{
+              const holds=await productionRead();
+              console.log(JSON.stringify(holds));
+            }catch{process.exitCode=1}
+        """],cwd=root,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+           text=True,timeout=35)
+        if result.returncode:
+            raise SystemExit('R2 production read incomplete')
+        holds=json.loads(result.stdout)
+        if type(holds)!=list or any(type(k)!=str or not k.replace('_','').isalpha() or len(k)>48 for k in holds):
+            raise SystemExit('Unexpected preflight output')
+        if holds:
+            raise SystemExit('R2 held on '+', '.join(holds))
+        print('R2 production read-only PASS, transaction rolled back',flush=True)

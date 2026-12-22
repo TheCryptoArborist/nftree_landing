@@ -202,6 +202,32 @@ FROM checks ORDER BY digest;
 -- Private candidate only. Run after queue and ledger in the same change.
 -- No passwords, membership assignment, login or public endpoints.
 
+-- Only the eight relations and two trigger functions just created in this transaction.
+-- Remove non-owner defaults before granting service access. Never change global defaults.
+DECLARE
+ entry record;
+BEGIN
+ FOR entry IN
+  SELECT DISTINCT c.relname, r.rolname
+  FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a
+  JOIN pg_roles r ON r.oid=a.grantee
+  WHERE c.relnamespace='public'::regnamespace
+    AND c.relname IN ('nftree_login_challenges','nftree_service_limits','nftree_referral_sessions',
+     'nftree_distribution_queue','nftree_treasury_approvals','nftree_verified_sales','nftree_official_quotes','nftree_r2_status')
+    AND c.relowner=current_user::regrole AND a.grantor=c.relowner AND a.grantee<>c.relowner
+ LOOP
+  EXECUTE format('REVOKE ALL PRIVILEGES ON TABLE public.%I FROM %I RESTRICT',entry.relname,entry.rolname);
+ END LOOP;
+ FOR entry IN
+  SELECT DISTINCT p.proname,r.rolname
+  FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) a
+  JOIN pg_roles r ON r.oid=a.grantee
+  WHERE p.oid IN ('public.nftree_queue_guard()'::regprocedure,'public.nftree_release2_guard()'::regprocedure)
+    AND p.proowner=current_user::regrole AND a.grantor=p.proowner AND a.grantee<>p.proowner
+ LOOP
+  EXECUTE format('REVOKE EXECUTE ON FUNCTION public.%I() FROM %I RESTRICT',entry.proname,entry.rolname);
+ END LOOP;
+END;
 CREATE ROLE nftree_r2_gateway NOLOGIN NOINHERIT;
 CREATE ROLE nftree_r2_worker NOLOGIN NOINHERIT;
 CREATE ROLE nftree_r2_report NOLOGIN NOINHERIT;
@@ -248,6 +274,17 @@ WITH roles AS (
  'nftree_distribution_queue','nftree_treasury_approvals','nftree_verified_sales','nftree_official_quotes','nftree_r2_status')
 ), checks AS (
  SELECT
+  NOT EXISTS (
+   SELECT FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+   WHERE p.oid IN ('public.nftree_queue_guard()'::regprocedure,'public.nftree_release2_guard()'::regprocedure)
+    AND a.grantee<>p.proowner
+  ) AS isolated_functions,
+  NOT EXISTS (
+   SELECT FROM protected p JOIN pg_attribute col ON col.attrelid=p.oid
+   CROSS JOIN LATERAL aclexplode(col.attacl) a
+   WHERE a.grantee<>p.relowner AND (a.is_grantable OR a.grantee NOT IN
+    (SELECT rolname::regrole::oid FROM roles))
+  ) AS isolated_columns,
   (SELECT count(*)=8 FROM protected) AND NOT EXISTS (
     SELECT FROM protected p CROSS JOIN LATERAL aclexplode(p.relacl) a
     WHERE a.grantee<>p.relowner AND (a.is_grantable OR a.grantee NOT IN

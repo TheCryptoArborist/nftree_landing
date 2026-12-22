@@ -12,9 +12,27 @@ document.addEventListener('keydown', event => {
   }
 });
 
-// Preserve entry from an invitation, including links without a fragment.
-if (new URLSearchParams(location.search).has('via') && !location.hash) {
-  const panel = document.getElementById('referrals');
-  panel.classList.add('invite-open');
-  window.addEventListener('hashchange', () => panel.classList.remove('invite-open'), {once:true});
+const guide = document.getElementById('refGuide');
+const help = document.querySelector('.invite-help');
+const start = document.getElementById('guideStart');
+const create = document.getElementById('createReferral');
+const quickBar = document.getElementById('quickReferral');
+if (guide?.showModal && help && start && create && quickBar) {
+  help.addEventListener('click', event => {
+    event.preventDefault();
+    start.textContent = quickBar.hidden ? 'Create my referral link' : 'View my referral tools';
+    guide.showModal();
+  });
+  start.addEventListener('click', () => {
+    guide.close();
+    if (!quickBar.hidden) {
+      const action = document.getElementById('quickAction');
+      quickBar.scrollIntoView({block:'center'});
+      if (!action.hidden && !action.disabled) action.focus({preventScroll:true});
+    } else if (!create.hidden) {
+      create.click();
+    } else {
+      location.hash = 'referrals';
+    }
+  });
 }

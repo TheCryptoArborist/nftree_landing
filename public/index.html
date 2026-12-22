@@ -3,6 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      // Keep the invitation through a fast tap while the wallet bundle is loading.
+      // Only forward to the two internal checkout pages, never to external sites.
+      document.addEventListener('click', event => {
+        const link = event.target.closest?.('a[href]');
+        const via = new URLSearchParams(location.search).get('via');
+        if (!link || !/^[a-f0-9]{64}$/.test(via)) return;
+        const target = new URL(link.href);
+        if (target.origin !== location.origin || !['/mint','/marketplace/'].includes(target.pathname)) return;
+        target.searchParams.set('via',via);
+        link.href = target.href;
+      }, true);
+    </script>
     <title>NFTree | Sui NFT Collection</title>
     <meta
       name="description"
@@ -15,8 +28,8 @@
     <script>if (/^\/grove\/[^/]+\/?$/.test(location.pathname)) document.documentElement.classList.add("public-gallery-route"); if (/^\/holders\/?$/.test(location.pathname)) { document.documentElement.classList.add("holders-route"); document.title = "Top 10 NFTree Holders | NFTree"; } if (/^\/grove(?:\/[^/]+)?\/?$/.test(location.pathname)) { document.documentElement.classList.add("grove-route"); document.title = "My NFTrees | NFTree"; }</script>
   <link rel="stylesheet" href="/marketplace/referral-panel.css?v=8">
 <link rel="stylesheet" href="/marketplace/pool-mint.css">
-  <link rel="stylesheet" href="/home-nav.css">
-    <script defer src="/home-nav.js"></script>
+  <link rel="stylesheet" href="/home-nav.css?v=10">
+    <script defer src="/home-nav.js?v=10"></script>
   </head>
   <body>
     <a class="skip-link" href="#nfts">Skip to NFTree shop</a>
@@ -68,14 +81,16 @@
     </header>
 
     <div class="invite-strip">
-      <a class="invite-offer" href="#referrals">
+      <div class="invite-offer">
         <strong>4%</strong>
         <span class="invite-copy">Referral commission
           <small><b>1 SUI</b> per eligible 25 SUI sale</small>
+          <small>Register now · Commissions coming soon</small>
         </span>
-        <span class="invite-status">Tracking and payouts off</span>
-        <span class="invite-details">How it works <span aria-hidden="true">→</span></span>
-      </a>
+        <button class="invite-details" id="createReferral" type="button" hidden>Create my referral link</button>
+        <a class="invite-help" href="#referrals" aria-haspopup="dialog" aria-controls="refGuide">How it works</a>
+      </div>
+      <p id="shopInvite" role="status" hidden></p>
     <aside id="quickReferral" hidden aria-label="Your referral link">
       <span><strong>My referral link</strong> <small id="quickWallet"></small></span>
       <input id="quickUrl" readonly hidden aria-label="Personal referral link">
@@ -84,6 +99,18 @@
       <button type="button" id="quickShare" hidden>Share</button>
     </aside>
     </div>
+    <dialog id="refGuide" aria-labelledby="refGuideTitle">
+      <form method="dialog"><button aria-label="Close referral guide" autofocus>×</button></form>
+      <h2 id="refGuideTitle">How referrals work</h2>
+      <p class="refExample"><strong>4%</strong> · 1 SUI per eligible 25 SUI sale</p>
+      <ol>
+        <li>Connect your Sui wallet and sign a free personal message to create your link. No gas required.</li>
+        <li>Customize your link, then share it or download your QR code.</li>
+        <li>Once commissions launch, earn 4% on eligible sales pool and official NFTree Market purchases.</li>
+      </ol>
+      <p>Registration is open. Purchases made today earn no commission. TradePort and resales are excluded.</p>
+      <button type="button" id="guideStart">Create my referral link</button>
+    </dialog>
     <main>
       <section id="myGrove" class="grove" aria-labelledby="groveTitle">
         <div class="grove-intro">
@@ -151,11 +178,17 @@
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
           <h1 id="hero-title">Choose your NFTree</h1>
-          <p class="hero-text">Browse the artwork or get a surprise NFTree from the original sales pool.</p>
-          <div class="hero-actions" aria-label="Primary actions">
-            <a class="button button-primary" href="/marketplace/">Browse NFTrees</a>
-            <a class="button button-secondary" id="heroMintNowButton" href="/mint#mint" data-mint-route-link>Surprise mint · 25 SUI</a>
-          </div>
+          <nav class="shop-doors" aria-label="Shop NFTrees">
+            <a id="heroMintNowButton" href="/mint#mint" data-mint-route-link>
+              <span>Sales pool<small>Surprise NFTree · 25 SUI</small></span><b>Review mint →</b>
+            </a>
+            <a href="/marketplace/?source=external">
+              <span>TradePort<small>Choose your artwork · External checkout</small></span><b>Shop now →</b>
+            </a>
+            <a href="/marketplace/?source=official">
+              <span>NFTree Market<small>Official listings · Opening soon</small></span><b>Preview →</b>
+            </a>
+          </nav>
           <div class="game-links">
             <a href="/battle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V10M12 15C5 15 3 11 3 7c6 0 9 3 9 8Zm0-5c0-5 4-8 9-8 0 5-3 8-9 8ZM6 21h12"/></svg>Garden Battles</a>
             <a href="https://tree-token.xyz/play/" target="_blank" rel="noreferrer"> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6h10c3 0 4 4 5 11 0 3-3 3-6-1H8c-3 4-6 4-6 1C3 10 4 6 7 6ZM6 11h4m-2-2v4m7-1h.3m2-2h.3"/></svg>TREE Arcade</a>
@@ -181,7 +214,7 @@
     <a class="back-shop" href="#nfts">Back to marketplace ↓</a>
     <h3 class="commissionTitle"><strong>4%</strong> referral commission</h3>
     <p class="commissionExample">25 SUI purchase <span>=</span> <strong>1 SUI commission</strong></p>
-    <p class="refMode">Registration is open. Tracking and payouts are off.</p>
+    <p class="refMode">Registration is open. Purchases made today do not earn commissions.</p>
     <details class="ref-terms">
       <summary>Who qualifies?</summary>
     <p class="refRules">Only future eligible official NFTree purchases qualify. Past purchases, TradePort sales and resales are excluded.</p>
@@ -290,7 +323,7 @@
                 <strong id="floorPrice">Loading</strong>
               </div>
             </div>
-            <a class="button button-secondary" href="/marketplace/">Browse marketplace</a>
+            <a class="button button-secondary" href="/marketplace/?source=official">Preview NFTree Market</a>
           </aside>
         </div>
         <section id="crown" aria-labelledby="crownTitle">
@@ -458,7 +491,7 @@
       <button type="button" id="poolContinue">Continue without commission</button>
     </dialog>
     <script src="/assets/nftree-wallet-mint.js"></script>
-    <script type="module" src="/marketplace/referral-panel.js?v=8"></script>
+    <script type="module" src="/marketplace/referral-panel.js?v=10"></script>
     <script type="module" src="/marketplace/crown.js"></script>
     <script type="module" src="/app.js"></script>
   <script type="module" src="/holders.js?v=2"></script>

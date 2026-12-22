@@ -147,7 +147,7 @@ export function linkTools(api,account,showUrl){
     use(code){
       if(!validCode(code)||!account())return;
       if(active?.code===code){update();return}
-      active={code,url:'https://nftree.net/marketplace/?via='+code+'#referrals'};
+      active={code,url:'https://nftree.net/?via='+code};
       refresh(active);
     }
   };

@@ -31,7 +31,7 @@ def gate(r):
    };
    """
    return r.fulfill(body=Path('public/app.js').read_text()+fixture,content_type='text/javascript')
-  if path in ['/marketplace/port-feed.js','/marketplace/crown.js','/marketplace/crown-reader.js','/marketplace/pool-mint.css']:
+  if path in ['/home-nav.js','/home-nav.css','/marketplace/referral-panel.js','/marketplace/link-tools.js','/marketplace/port-feed.js','/marketplace/crown.js','/marketplace/crown-reader.js','/marketplace/pool-mint.css']:
    return r.fulfill(path='public'+path,content_type='text/css' if path.endswith('.css') else 'text/javascript')
   return r.continue_()
  if q.url=='https://graphql.mainnet.sui.io/graphql' and q.method=='POST':
@@ -64,6 +64,7 @@ with sync_playwright() as pw:
  button=p.locator('#crownCheck')
  assert not button.is_visible()
  p.wait_for_function('!!window.reviewFixture')
+ p.wait_for_function("()=>document.querySelector('#mintContractStatus').textContent.includes('Pool 1 ready')")
  p.evaluate('buyer=>window.reviewFixture(buyer)',wallet)
  p.locator('#poolContinue').click()
  p.evaluate('window.completedFixture')

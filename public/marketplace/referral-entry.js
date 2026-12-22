@@ -11,6 +11,6 @@ else try{
   const data=await response.json();
   if(response.status===404)notice.textContent=invalid;
   else if(response.ok&&validCode(data.code)&&data.network===SUI_NETWORK&&data.name?.toLowerCase()===name.toLowerCase())
-    location.replace('/marketplace/?via='+data.code+'#referrals');
+    location.replace('/?via='+data.code);
   else throw Error();
 }catch{notice.textContent='Could not check the invitation. Refresh to try again.'}

@@ -1,13 +1,18 @@
 {
-  "snapshotTime": "2026-12-20T19:40:04.982Z",
-  "checkpoint": "358122375",
-  "generatedAt": "2026-12-20T19:40:52.587Z",
-  "totalHolders": 46,
-  "totalNFTrees": 1421,
-  "excludedCount": 1287,
+  "snapshotTime": "2026-12-21T23:41:49.490Z",
+  "checkpoint": "358541891",
+  "generatedAt": "2026-12-21T23:51:59.128Z",
+  "circulating": 125,
+  "totalHolders": 43,
+  "totalNFTrees": 1420,
+  "excludedCount": 1295,
   "unresolvedCount": 0,
   "excludedWallets": [
-    "0x485953e2eadf4aa02af950cf8e914fbd2b67523385e73c36118341459d8d45c4"
+    "0x485953e2eadf4aa02af950cf8e914fbd2b67523385e73c36118341459d8d45c4",
+    "0x6f1020c2fd6c91129f7cb5e0d651295e87f7245f96b7d090715c89b38197e77f",
+    "0x956624f2fbbdf16bb5e334b550efd975ff7677e34bbd4e18cb6f485756af6c08",
+    "0x18d72fc2a3df6d92d0806da3b04d92be056e2d6d35882a56c16ddb25f48d35d6",
+    "0x0de00c55730739622b2f7acc92ca571d3c344b219e7c0d63a3660d58774c83f1"
   ],
   "holders": [
     {
@@ -34,8 +39,8 @@
           "rarity": "Legendary"
         }
       ],
-      "suinsName": "growingbig.sui",
-      "nameStatus": "verified"
+      "nameStatus": "verified",
+      "suinsName": "growingbig.sui"
     },
     {
       "owner": "0x8d565899c0e35b064fedbdc6fa696fa5ccd58eb8e934efe8f67e22755ab6f616",
@@ -61,8 +66,8 @@
           "rarity": "Legendary"
         }
       ],
-      "suinsName": "elongmusky.sui",
-      "nameStatus": "verified"
+      "nameStatus": "verified",
+      "suinsName": "elongmusky.sui"
     },
     {
       "owner": "0x69d613f0f56f3d4f2238e40c202f837a19bbb1b125bed2b22ed7c04ed4dbf738",
@@ -88,8 +93,8 @@
           "rarity": "Rare"
         }
       ],
-      "suinsName": null,
-      "nameStatus": "none"
+      "nameStatus": "none",
+      "suinsName": null
     },
     {
       "owner": "0xdf48f3932b4d8f51eb8c445cc33b44cdc6ca801e62f986d27d44a4445c7f54cd",
@@ -115,8 +120,8 @@
           "rarity": "Rare"
         }
       ],
-      "suinsName": null,
-      "nameStatus": "none"
+      "nameStatus": "none",
+      "suinsName": null
     },
     {
       "owner": "0xb39300fde796d04c5353a4d44f52a76b95c1d7cc6328b1a5ee061eb5aa442deb",
@@ -142,35 +147,8 @@
           "rarity": "Mythic"
         }
       ],
-      "suinsName": "brettprintz.sui",
-      "nameStatus": "verified"
-    },
-    {
-      "owner": "0x18d72fc2a3df6d92d0806da3b04d92be056e2d6d35882a56c16ddb25f48d35d6",
-      "count": 6,
-      "rank": 6,
-      "previews": [
-        {
-          "id": "0x183204fa165853f239187b8e257ac42145eded198368241033ab30f70a436a22",
-          "name": "Tree NFT #3432",
-          "image": "https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafybeifx2rr4e6litqkggvggzhmnjpaotee7rgakjvoav2w6ohhwgqr2mm/3432.jpg",
-          "rarity": "Mythic"
-        },
-        {
-          "id": "0xd1ed9ab78eb4d1e6a97f504aabf050b42f4e9437802ef09d6e1330299f7a074b",
-          "name": "Tree NFT #4990",
-          "image": "https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafybeibmjduxklh7hgdmxjihqrghqxzokp4mzevdej53ytmxehojiftezm/4990.jpg",
-          "rarity": "Mythic"
-        },
-        {
-          "id": "0xd73c8bb5a9fa4a86394ea5771a121c5768529acc1aeae5bb47f329f476694de7",
-          "name": "Tree Nft #218",
-          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/218.jpg",
-          "rarity": "Legendary"
-        }
-      ],
-      "suinsName": "crypto-arborist.sui",
-      "nameStatus": "verified"
+      "nameStatus": "verified",
+      "suinsName": "brettprintz.sui"
     },
     {
       "owner": "0x22d7f75d65a0c2ac8c96cf5a5f739ae53135fa23d3fdfa85c87af20ce6eac32f",
@@ -196,13 +174,13 @@
           "rarity": "Common"
         }
       ],
-      "suinsName": null,
-      "nameStatus": "none"
+      "nameStatus": "none",
+      "suinsName": null
     },
     {
       "owner": "0x1463b391f2c31f724e0b3cd3385bf79ceb2ef97458a392217906103ed9eed195",
       "count": 5,
-      "rank": 8,
+      "rank": 7,
       "previews": [
         {
           "id": "0x31c889bda5b2c23611885ef8167529b33c092efffa4a0fc15447fa758c4d30f7",
@@ -223,13 +201,13 @@
           "rarity": "Common"
         }
       ],
-      "suinsName": null,
-      "nameStatus": "none"
+      "nameStatus": "none",
+      "suinsName": null
     },
     {
       "owner": "0x8a5270527fe5ea46e883934758636c51a13636c87066f597bfbe50b527f16016",
       "count": 3,
-      "rank": 9,
+      "rank": 8,
       "previews": [
         {
           "id": "0x9dc3fe8f32f266e284349c497783a9baaa7b6567837f3cf77cb46efbbb9c89b5",
@@ -250,13 +228,13 @@
           "rarity": "Rare"
         }
       ],
-      "suinsName": null,
-      "nameStatus": "none"
+      "nameStatus": "none",
+      "suinsName": null
     },
     {
       "owner": "0xd27e48a5973c33e70504393e97fe1a935780c8f780dfb8dcd1b12f7a0a8a6946",
       "count": 3,
-      "rank": 9,
+      "rank": 8,
       "previews": [
         {
           "id": "0x6fca3934b88c6354aa06ff6fb31287527812c09b9912701db437bdef27d79f1e",
@@ -277,9 +255,30 @@
           "rarity": "Rare"
         }
       ],
-      "suinsName": null,
-      "nameStatus": "none"
+      "nameStatus": "none",
+      "suinsName": null
+    },
+    {
+      "owner": "0x39ee291682e829771ad0c3ed46ebc69a962b7c2f9e6477409b22616bcf21ac34",
+      "count": 2,
+      "rank": 10,
+      "previews": [
+        {
+          "id": "0x04ea108469023cd9ac5a226d5b3b9ac69f5835e9d3dfb58c0b4313031e2b9ac8",
+          "name": "Tree NFT #4999",
+          "image": "https://black-persistent-capybara-279.mypinata.cloud/ipfs/bafybeib3izwiq43yfhynldebnjpw2w4jc7mqlkvrkymk3lkwrpvajqaney",
+          "rarity": "One of One"
+        },
+        {
+          "id": "0x6f3a4c5ec5d92d9e56ad65b38645ac015075f8627529870624f15ba1e92335d9",
+          "name": "Tree Nft #223",
+          "image": "https://gateway.pinata.cloud/ipfs/bafybeifjez2v5nf4i3trjf3xelx2rhgy3ggybqrsd6bsswpv2mesifasyi/223.jpg",
+          "rarity": "Common"
+        }
+      ],
+      "nameStatus": "verified",
+      "suinsName": "cryptomischief.sui"
     }
   ],
-  "namesFetchedAt": "2026-12-20T19:40:55.243Z"
+  "namesFetchedAt": "2026-12-21T23:52:24.379Z"
 }

@@ -142,11 +142,11 @@
         </dialog>
       </section>
       <section id="nftreeHolders" class="grove" aria-labelledby="holdersTitle">
-        <div class="grove-intro"><p class="grove-eyebrow">THE COLLECTOR CANOPY</p><h1 id="holdersTitle">Top 10 <em>NFTree holders</em></h1><p>Explore the artwork collected by the top NFTree holders.</p><div class="grove-actions"><a href="/grove" class="button button-primary">My NFTrees</a><a href="/#nfts" class="button button-secondary">Explore NFTrees</a></div></div>
+        <div class="grove-intro"><p class="grove-eyebrow">THE COLLECTOR CANOPY</p><h1 id="holdersTitle">Top 10 <em>NFTree holders</em></h1><p>Ranked by verified holdings. The administrator and four payout wallets are excluded.</p><div class="grove-actions"><a href="/grove" class="button button-primary">My NFTrees</a><a href="/#nfts" class="button button-secondary">Explore NFTrees</a></div></div>
         <p id="holdersStatus" role="status">Loading the latest verified ownership snapshot…</p><p id="holdersWarning" class="grove-public-notice" hidden></p>
         <div id="holdersList" class="holders-list"></div>
         <button id="holdersRetry" type="button" class="button button-secondary" hidden>Try again</button>
-        <details class="holders-method"><summary>How this leaderboard works</summary><p>Ranked by verified NFTree count, including supported kiosk ownership, at one Sui mainnet checkpoint. The known project treasury is excluded. Unknown shared custody is not assigned to a wallet. Default SuiNS names are shown when their forward lookup matches the wallet. Names refresh with the snapshot and can change. Wallet addresses are not proof of a person’s identity.</p><p>We refresh the rankings manually. The date above shows when we checked ownership. Ties share a rank, and wallet addresses determine which tied holders appear in the top ten. Galleries load current holdings, so counts can change after the snapshot.</p><p id="holdersCoverage"></p><p id="holdersExclusions"></p></details>
+        <details class="holders-method"><summary>How this leaderboard works</summary><p>Ranked by verified NFTree count, including supported kiosk ownership, at one Sui mainnet checkpoint. The administrator, Tree Treasury, Tree Fund and both developer wallets are excluded. Unknown shared custody is not assigned to a wallet. Default SuiNS names are shown when their forward lookup matches the wallet. Names refresh with the snapshot and can change. Wallet addresses are not proof of a person’s identity.</p><p>We refresh the rankings manually. The date above shows when we checked ownership. Ties share a rank, and wallet addresses determine which tied holders appear in the top ten. Galleries load current holdings, so counts can change after the snapshot.</p><p id="holdersCoverage"></p><p id="holdersExclusions"></p></details>
       </section>
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
@@ -298,6 +298,8 @@
             <div class="sale-pool-grid sale-pool-rarity-grid" id="salePoolGrid" aria-label="Rarity breakdown across all NFTree sales inventory" aria-live="polite"></div>
         </details>
 
+        <div id="collectionStats" hidden></div>
+  <script type="module" src="/marketplace/stats-loader.js"></script>
         <div id="marketBrowse" class="market-sources" role="group" aria-label="Listing source">
           <button type="button" data-source="official" aria-pressed="true">Official collection</button>
           <button type="button" data-source="community" aria-pressed="false">Community</button>
@@ -445,6 +447,6 @@
     <script src="/assets/nftree-wallet-mint.js"></script>
     <script type="module" src="/marketplace/referral-panel.js?v=8"></script>
     <script type="module" src="/app.js"></script>
-  <script type="module" src="/holders.js"></script>
+  <script type="module" src="/holders.js?v=2"></script>
   </body>
 </html>

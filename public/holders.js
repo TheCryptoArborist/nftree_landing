@@ -1,3 +1,4 @@
+import {validRanking} from '/marketplace/holder-policy.js';
 import { artwork } from '/grove-media.js';
 import { galleryLink } from '/grove-sharing.js';
 const $=id=>document.getElementById(id);
@@ -8,7 +9,7 @@ async function load(){
   const response=await fetch('/data/nftree-holders.json',{cache:'no-cache'});
   if(!response.ok)throw Error();
   const data=await response.json();
-  if(!Array.isArray(data.holders)||!Number.isFinite(Date.parse(data.snapshotTime)))throw Error();
+  if(!validRanking(data))throw Error();
   const cards=data.holders.map(holder=>{
    const link=el('a','','holder-card');link.href=galleryLink(holder.owner);link.setAttribute('aria-label',`View NFTree collection for ${holder.suinsName || holder.owner}`);
    const identity=el('div','','holder-identity');
@@ -42,13 +43,14 @@ async function load(){
     if(name)card.querySelector('.holder-identity').append(el('small','✓ '+name,'grove-community'));
    });
   }).catch(()=>{});
-  $('holdersStatus').textContent=`Snapshot: ${new Date(data.snapshotTime).toLocaleString()} · ${data.totalHolders.toLocaleString()} ranked wallets · Sui mainnet`;
+  $('holdersStatus').textContent=`${data.circulating.toLocaleString()} NFTrees · ${data.totalHolders.toLocaleString()} community wallets · ${new Date(data.snapshotTime).toLocaleString()}`;
   const namesUnavailable=data.holders.some(h=>h.nameStatus==='unavailable');
   const stale=Date.now()-Date.parse(data.snapshotTime)>3*60*60*1000;
   $('holdersWarning').hidden=!stale&&!data.unresolvedCount&&!namesUnavailable;
   $('holdersWarning').textContent=[stale?'These rankings reflect the last ownership check. Open a collection to see its current holdings.':'',namesUnavailable?'Some SuiNS names could not be checked; wallet addresses are shown instead.':'',data.unresolvedCount?`${data.unresolvedCount.toLocaleString()} NFTrees have unresolved custody and are not included in ranked counts.`:''].filter(Boolean).join(' ');
-  $('holdersCoverage').textContent=`Scanned ${data.totalNFTrees.toLocaleString()} NFTrees at checkpoint ${data.checkpoint}. Excluded ${data.excludedCount.toLocaleString()} project-owned NFTrees.`;
-  $('holdersExclusions').textContent=`Excluded project wallet: ${(data.excludedWallets||[]).join(', ')}`;
+  $('holdersCoverage').textContent=`At Sui checkpoint ${data.checkpoint}, ${data.totalNFTrees.toLocaleString()} individually held NFTrees included ${data.excludedCount.toLocaleString()} in excluded wallets. Pool inventory and wrapped marketplace listings are counted separately.`;
+  $('holdersExclusions').style.overflowWrap='anywhere';
+ $('holdersExclusions').textContent=`Excluded addresses · ${(data.excludedWallets||[]).join(', ')}`;
  }catch{$('holdersStatus').textContent='The holders snapshot is temporarily unavailable. Please try again.';$('holdersRetry').hidden=false;}
 }
 if(document.documentElement.classList.contains('holders-route')){

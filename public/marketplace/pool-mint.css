@@ -12,3 +12,18 @@
 #poolReview button:disabled{opacity:.45;cursor:default}
 #poolReview #poolClose{float:right;margin:0;width:40px;padding:7px;font-size:19px}
 #poolReview a{display:inline-block;margin-top:14px;text-decoration:underline}
+
+#crown{margin:16px 0;padding:clamp(16px,3vw,26px);background:linear-gradient(112deg,#102d2c,#09151e 85%);border:1px solid #30615f;border-radius:16px;display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap;text-align:left}
+#crown>div:first-child{flex:2 1 440px;min-width:0}
+#crown .crown-label{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#69eed3;font:800 12px/1.4 system-ui;letter-spacing:.1em}
+#crown .crown-label span{background:#372e1c;color:#ffda82;border-radius:6px;letter-spacing:normal;padding:4px 8px}
+#crown h3{margin:10px 0 6px;color:#f1fbff;font:800 clamp(23px,3vw,30px)/1.15 system-ui;letter-spacing:-.03em}
+#crown p{max-width:68ch;color:#c2d5db;margin:6px 0 0;font:14px/1.5 system-ui}
+#crown #crownStatus{color:#f1fbff;font-size:16px}
+#crown[data-ready] #crownStatus{color:#72f2cf}
+#crown .crown-actions{display:grid;gap:8px;flex:1 1 208px;min-width:0}
+#crown button,#crown a{box-sizing:border-box;cursor:pointer;border-radius:10px;text-align:center;font:700 14px/1.4 system-ui;padding:12px;border:1px solid #40887d;color:#84ffde;background:#08191e;text-decoration:none}
+#crown button:not(:disabled),#crown[data-ready] a{background:#64eacd;color:#061d1c}
+#crown button[hidden]{display:none}
+#crown button:disabled{cursor:wait}
+#crown a:focus-visible,#crown button:focus-visible{outline:3px solid #ffe090;outline-offset:2px}

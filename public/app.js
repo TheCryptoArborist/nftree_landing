@@ -1901,6 +1901,7 @@ async function mintConnectedWallet() {
     refreshConnectedBalance();
     setWalletStatus(`Mint succeeded through ${result.walletName}.`, "ready");
     elements.mintContractStatus.innerHTML = successMessage;
+    window.dispatchEvent(new CustomEvent('nftree:mint-complete', { detail: { buyer } }));
     debugMint("Mint transaction succeeded", {
       digest,
       explorerUrl,

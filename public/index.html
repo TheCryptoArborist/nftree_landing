@@ -293,6 +293,18 @@
             <a class="button button-secondary" href="/marketplace/">Browse marketplace</a>
           </aside>
         </div>
+        <section id="crown" aria-labelledby="crownTitle">
+          <div>
+            <div class="crown-label">TREE ARCADE <span>Registration closed</span></div>
+            <h3 id="crownTitle">Canopy Crown ’89</h3>
+            <p id="crownStatus" role="status">Already own an NFTree? Connect your wallet to check ownership for free.</p>
+            <p>One original NFTree meets the ownership requirement. Buying one does not register you. Planned entry costs 5 USDC on Sui.</p>
+          </div>
+          <div class="crown-actions">
+            <button id="crownCheck" type="button" hidden>Check ownership</button>
+            <a id="crownPreview" href="https://tree-token.xyz/play/events/preview/#holder-check" target="_blank" rel="noopener noreferrer">View event preview ↗</a>
+          </div>
+        </section>
         <details class="pool-rarities">
           <summary>Available in the sales pool by rarity</summary>
             <div class="sale-pool-grid sale-pool-rarity-grid" id="salePoolGrid" aria-label="Rarity breakdown across all NFTree sales inventory" aria-live="polite"></div>
@@ -446,6 +458,7 @@
     </dialog>
     <script src="/assets/nftree-wallet-mint.js"></script>
     <script type="module" src="/marketplace/referral-panel.js?v=8"></script>
+    <script type="module" src="/marketplace/crown.js"></script>
     <script type="module" src="/app.js"></script>
   <script type="module" src="/holders.js?v=2"></script>
   </body>

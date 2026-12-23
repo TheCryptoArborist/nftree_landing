@@ -471,16 +471,30 @@ async function start() {
   };
   const update = () => { limit = 16; render(); };
   for (const id of ['search','max','order','rarity']) $(id).oninput = update;
-  for (const tab of document.querySelectorAll('[data-view]')) tab.onclick = () => {
-    const peer = tab.dataset.view === 'community';
+  const showPeer = peer => {
     $('market').hidden = peer;
     $('peerSales').hidden = !peer;
-    for (const other of document.querySelectorAll('[data-view]')) other.setAttribute('aria-pressed',String(other === tab));
+    $('activity').hidden = peer;
+  };
+  for (const button of document.querySelectorAll('[data-view]')) button.onclick = () => {
+    showPeer(button.dataset.view === 'community');
+    window.scrollTo(0,0);
   };
   const tabs = document.querySelectorAll('button[data-source]');
+  for (const button of document.querySelectorAll('[data-browse]')) button.onclick = () => {
+    showPeer(false);
+    const tab = [...tabs].find(t=>t.dataset.source===button.dataset.browse);
+    tab.click();
+    tab.focus({preventScroll:true});
+    tab.parentElement.scrollIntoView({block:'start'});
+  };
   for (const tab of tabs) tab.onclick = () => {
     if (view === tab.dataset.source) return;
     view = tab.dataset.source;
+    const route = new URL(location.href);
+    route.searchParams.set('source',view);
+    route.hash = '';
+    history.replaceState(history.state,'',route);
     for (const other of tabs) other.setAttribute('aria-pressed',String(other === tab));
     refreshOptions();
     $('clear').click();

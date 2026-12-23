@@ -100,3 +100,14 @@ header .shopping{flex-wrap:wrap;gap:.25rem 1rem}
 #actions input[readonly]{width:100%;min-width:0;font-family:monospace}
 #actions .consent-address{font-family:monospace;overflow-wrap:anywhere;color:var(--text);font-size:.84rem}
 #actions details p{white-space:pre-line}
+
+.shopping .earnLink{color:var(--gold);font-weight:800}
+#activity,#referrals,.tabs{scroll-margin-top:1rem}
+#activity a{display:block;padding:.85rem 0;border-top:1px solid var(--line);color:var(--mint)}
+#activity button{margin-top:.65rem;white-space:normal}
+@media(max-width:1050px){
+ header .row{flex-wrap:wrap;padding:.8rem 0;gap:.6rem}
+ header .shopping{order:3;width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ header .shopping>*{justify-content:center;text-align:center;background:#10252e;border-radius:8px;font-size:clamp(12px,3vw,15px);line-height:1.25}
+}
+@media(max-width:440px){.tabs{gap:12px}.tabs button{font-size:13px;white-space:normal}}

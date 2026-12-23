@@ -5,16 +5,19 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="same-origin">
   <title>Marketplace · NFTree</title>
-  <link rel="stylesheet" href="/marketplace/market.css?v=8">
+  <link rel="stylesheet" href="/marketplace/market.css?v=9">
 <link rel="stylesheet" href="/marketplace/referral-panel.css?v=8">
 </head>
 <body>
 <header><div class="wrap row">
   <a href="/" class="brand"><img src="/assets/thickquidity-token-logo.jpg" alt="">NFTree</a>
   <nav class="shopping" aria-label="Marketplace">
-    <a href="/#mint">Sales Pool</a>
-    <button data-view="official" aria-pressed="true" aria-controls="market">Market</button>
-    <button data-view="community" aria-pressed="false" aria-controls="peerSales">Peer-to-Peer Sales</button>
+    <button data-browse="official" aria-controls="market">Shop NFTrees</button>
+    <a href="/mint#mint">Surprise Mint</a>
+    <a href="/grove">My NFTrees</a>
+    <a href="#activity">Activity</a>
+    <a class="earnLink" href="#referrals">Earn 4%</a>
+    <button data-browse="external" aria-controls="market">TradePort</button>
   </nav>
   <button id="wallet">Connect wallet</button>
 </div></header>
@@ -22,6 +25,7 @@
   <p id="shopInvite" role="status" hidden></p>
   <div id="notice" role="status"></div>
   <section id="peerSales" class="panel" hidden>
+    <button data-view="official" class="ghost" aria-controls="market">← Return to listings</button>
     <h1>Peer-to-Peer Sales<span>.</span></h1>
     <p>Coming soon. Holders will be able to list NFTrees here. Sales will include a 2.5% creator royalty with no additional marketplace fee or referral commission.</p>
   </section>
@@ -35,8 +39,8 @@
     <article class="mint">
       <small>Original sales pools</small><h2>Surprise artwork</h2>
       <p id="stock">Checking availability…</p>
-      <a class="action" href="/#mint">Open Sales Pool →</a>
-      <p>No 4% referral on legacy checkout.</p>
+      <a class="action" href="/mint#mint">Surprise Mint →</a>
+      <p>Sales pool purchases currently earn no commission.</p>
     </article>
   </section>
   <div id="collectionStats" hidden></div>
@@ -61,11 +65,18 @@
   <button id="retryFeed" class="ghost" hidden>Retry unavailable listings</button>
   <div id="grid"></div><button id="more" class="ghost" hidden>Show more</button>
   </div>
+  <section id="activity" class="panel" tabindex="-1">
+    <h2>Collection activity</h2>
+    <p>Selected Sui records · Historical examples</p>
+    <a href="https://suiscan.xyz/mainnet/tx/3mz53BLNFpjUepWZSwEuxyigEgDAqJqd1XUxSVxav1sA" target="_blank" rel="noopener noreferrer">#2501 · Listed for 25 SUI · View deposit ↗</a>
+    <a href="https://suiscan.xyz/mainnet/tx/Da64RXmgZQDzdUqyi7PD2nJhKTeB3KgHJj9VxZn8q8y4" target="_blank" rel="noopener noreferrer">#1213 · Sales pool purchase · 25 SUI ↗</a>
+    <button data-view="community" class="ghost" aria-controls="peerSales">Peer-to-peer sales · Coming soon</button>
+  </section>
   <section id="referrals" class="panel">
     <h2 class="commissionTitle"><strong>4%</strong> referral commission</h2>
-    <p class="commissionExample">25 SUI purchase <span>=</span> <strong>1 SUI commission</strong></p>
+    <p class="commissionExample">When enabled, an eligible 25 SUI sale earns <strong>1 SUI</strong>.</p>
+    <p class="refMode">Register now. Tracking and payouts are off. TradePort purchases never qualify.</p>
     <div id="affiliate" hidden>
-    <p class="refMode">Registration is open. Tracking and payouts are off.</p>
     <p id="affiliateAccount"></p>
     <p id="affiliateInvite" hidden></p>
     <p id="inviteTerms" hidden>Check the address above. Signing makes this referrer permanent across your linked wallets. You cannot change or remove it. No payment or gas.</p>
@@ -122,5 +133,5 @@
   <dl id="summary"></dl><p id="terms"></p><div id="actions"></div><p id="result" role="status"></p>
 </dialog>
 <script type="module" src="/marketplace/referral-panel.js?v=10"></script>
-<script type="module" src="/marketplace/market.js?v=15"></script>
+<script type="module" src="/marketplace/market.js?v=16"></script>
 </body></html>

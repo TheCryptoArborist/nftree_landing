@@ -89,7 +89,7 @@ export async function buyerReview(input,verify,getPool,client,offer){
     expires=Math.min(expires,Number(member.until));
   }
   requireValid(expires>Date.now());
-  return {network:SUI_NETWORK,market,listing,id:item.id,price:item.price,revision:'1',generation:'1',
-    buyer:wallet,nonce,expires,checkpoint,offer:status==="referralPending"?offer?.(wallet,proof,view):null,paused:true,payments:false,status,recipient,
+  return {network:SUI_NETWORK,market,listing,id:item.id,price:item.price,revision:'1',generation:view.state.generation,
+    buyer:wallet,nonce,expires,checkpoint,offer:view.state.generation==="1" && status==="referralPending"?offer?.(wallet,proof,view):null,paused:true,payments:false,status,recipient,
     split:['direct','referred'].includes(status)?allocation(item.price,status==='referred'):null};
 }

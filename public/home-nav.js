@@ -36,3 +36,37 @@ if (guide?.showModal && help && start && create && quickBar) {
     }
   });
 }
+
+// Hidden shared-page sections must not start media downloads.
+;(() => {
+  const video = document.querySelector('.hero-video-frame video');
+  const play = document.getElementById('heroPlayback');
+  if (!video || !play) return;
+  const wide = matchMedia('(min-width: 761px)');
+  function sync() {
+    if (!wide.matches || !video.getClientRects().length || document.hidden) {
+      video.pause();
+      return;
+    }
+    if (!video.hasAttribute('poster')) video.poster = '/assets/ring-v1.webp';
+    play.hidden = false;
+  }
+  function label() {
+    play.textContent = video.ended ? '▶︎ Replay' : video.paused ? '▶︎ Play preview' : 'Ⅱ Pause';
+  }
+  play.addEventListener('click', async () => {
+    if (!video.paused) return video.pause();
+    if (!video.hasAttribute('src') || video.error) video.src = '/assets/ring-preview-v1.mp4';
+    try { await video.play(); }
+    catch (error) {
+      if (error.name !== 'AbortError') play.textContent = 'Retry preview';
+    }
+  });
+  for (const event of ['play','pause','ended']) video.addEventListener(event,label);
+  wide.addEventListener('change',sync);
+  document.addEventListener('visibilitychange',sync);
+  window.addEventListener('pagehide',() => video.pause());
+  window.addEventListener('pageshow',sync);
+  if ('ResizeObserver' in window) new ResizeObserver(sync).observe(video);
+  sync();
+})();

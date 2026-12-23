@@ -1,3 +1,4 @@
+import {preview} from './preview-release.js';
 import {market,listing,id} from './paused-listing.js?v=2';
 import {validWallet,validCode,SUI_NETWORK} from './protocol.js';
 import {allocation} from './allocation.js';
@@ -11,7 +12,7 @@ export function reviewMessage({wallet,nonce,expires}){
     'Check my existing referral and marketplace eligibility only.',
     'No payment, transfer, registration or referral change.',
     'Buyer '+wallet,'Market '+market,'Listing '+listing,'NFT '+id,
-    'Revision 1 · Generation 1','Request '+nonce,'Expires '+new Date(expires).toISOString()].join('\n');
+    'Revision 1 · Generation '+preview.generation,'Request '+nonce,'Expires '+new Date(expires).toISOString()].join('\n');
 }
 
 export function checkBuyerReview(ticket,result){
@@ -20,7 +21,7 @@ export function checkBuyerReview(ticket,result){
     !Number.isSafeInteger(result.checkpoint) || result.checkpoint<=0 ||
     result.buyer!==ticket.wallet || result.nonce!==ticket.nonce || result.market!==market ||
     result.listing!==listing || result.id!==id || result.price!=='25000000000' ||
-    result.revision!=='1' || result.generation!=='1' || !Number.isSafeInteger(result.expires) ||
+    result.revision!=='1' || result.generation!==preview.generation || !Number.isSafeInteger(result.expires) ||
     result.expires<=Date.now() || result.expires>ticket.expires ||
     !['referred','direct','pending','referralPending','hold'].includes(result.status)) throw Error('Review unavailable');
   const referred=result.status==='referred';

@@ -85,6 +85,27 @@ function hasSigningFeature(wallet) {
   return Boolean(wallet?.features?.[SuiSignAndExecuteTransaction] || wallet?.features?.[SuiSignAndExecuteTransactionBlock]);
 }
 
+function activeSlushAccount({walletName,accountAddress}) {
+  const wallet = findWallet(walletName);
+  const account = Array.from(wallet?.accounts || []).find(a =>
+    a.address === accountAddress && a.chains?.includes(MAINNET_CHAIN));
+  if (!account || !/^Slush( Wallet)?$/i.test(wallet.name) ||
+      activeConnection.accountAddress !== accountAddress ||
+      normalizedName(activeConnection.walletName) !== normalizedName(wallet.name))
+    throw Error("Reconnect Slush on Sui mainnet.");
+  return {wallet,account};
+}
+
+async function signCheckoutLogin(input) {
+  const {wallet,account} = activeSlushAccount(input);
+  const feature = wallet.features?.[SUI_SIGN_PERSONAL_MESSAGE];
+  if (!feature?.signPersonalMessage) throw Error("Personal messages unavailable.");
+  const result = await feature.signPersonalMessage({account,message:new TextEncoder().encode(input.message)});
+  activeSlushAccount(input);
+  if (!result?.signature) throw Error("Sign-in declined.");
+  return {signature:result.signature};
+}
+
 async function signReferralClaim({ walletName, accountAddress, message }) {
   const wallet = findWallet(walletName);
   const account = wallet && getConnectedAccount(wallet, accountAddress);
@@ -710,6 +731,7 @@ window.NFTreeWalletMint = {
   onWalletsChanged,
   restoreWalletConnection,
   signReferralClaim,
+  // Checkout authentication stays private until activation is approved.
   canReviewOrder,
   preparePrimaryOrder,
   signCollectorProfile,

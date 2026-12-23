@@ -203,3 +203,13 @@
 #refGuide p {color:#c6d9e2;margin:16px 0}
 #refGuide #guideStart {width:100%;background:#ffda57;color:#092127;font-weight:800;padding:10px}
 html:has(#refGuide[open]) {overflow:hidden}
+
+.hero-video-frame::after { pointer-events:none }
+#heroPlayback {
+  position:absolute; z-index:1; left:50%; transform:translateX(-50%); bottom:16px;
+  border:1px solid #63efd0; border-radius:999px; padding:10px 18px; min-height:44px;
+  background:rgba(4,18,25,.93); color:#edfffa; white-space:nowrap;
+  font:inherit; font-weight:700; cursor:pointer;
+}
+#heroPlayback:hover { background:#12403b }
+#heroPlayback:focus-visible { outline:3px solid #ffdc67; outline-offset:3px }

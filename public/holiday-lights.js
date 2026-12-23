@@ -1,9 +1,9 @@
 // One-time 2026 season: December 31, 11:59 p.m. America/Chicago (UTC-06:00).
 const endsAt = Date.parse('2026-12-31T23:59:00-06:00');
 let timer;
-const wordmark = document.querySelector('.grove-title-art');
-const regularWordmark = '/assets/nftrees-wordmark.png';
-const christmasWordmark = '/assets/nftrees-wordmark-christmas.png';
+const wordmark = document.querySelector('.grove-route .grove-title-art');
+const regularWordmark = '/assets/grove-v1.webp';
+const christmasWordmark = '/assets/grove-season-v1.webp';
 let seasonalImageUnavailable = false;
 wordmark?.addEventListener('error', () => {
   if (wordmark.getAttribute('src') === christmasWordmark) {

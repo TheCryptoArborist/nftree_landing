@@ -1,0 +1,13 @@
+<header>NFTREE / SUI &nbsp; · &nbsp; WALLET CHECK</header>
+<h1>Slush signature check</h1>
+<p>Stop if Slush shows any security warning. Use only a separate test account with no SUI, tokens or NFTs. Never enter recovery words. This page verifies locally and cannot broadcast. Slush may contact its own services.</p>
+<section><h2>1. Connect one test account</h2>
+<p>Choose only the empty account in the official Slush prompt. Compare its address in Slush before continuing.</p>
+<button disabled id="connect">Connect Slush</button><output id="state">Checking wallet availability…</output>
+<label><input disabled type="checkbox" id="empty"> I confirmed in Slush that this test account is empty. The page cannot check its balance.</label></section>
+<section><h2>2. Sign this exact message</h2><blockquote id="text">NFTree compatibility test only. No login, purchase, transfer or payout approval.</blockquote>
+<button disabled id="personal">Check message signature</button><output id="msg">Waiting for account confirmation</output></section>
+<section><h2>3. Optional expired transaction</h2>
+<p>Empty transaction with zero commands, epoch 1 expiry and a fictitious gas object. Slush may refuse it. Cancel if details are unclear, you see a warning, or the wallet asks to send, transfer, fund or execute anything.</p>
+<button disabled id="test">Check test signature</button><output id="tx">Waiting for message verification</output></section>
+<small>Share only the result lines. Disconnect this site in Slush when finished. A refusal is inconclusive. Neither check verifies a purchase.</small>

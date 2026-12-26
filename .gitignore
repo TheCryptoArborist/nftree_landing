@@ -9,3 +9,4 @@ dist/
 !public/
 !public/assets/
 !public/assets/nftree-wallet-mint.js
+/public/wallet-check/

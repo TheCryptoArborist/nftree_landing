@@ -271,3 +271,13 @@
     X-Robots-Tag = "noindex, nofollow"
     X-Content-Type-Options = "nosniff"
     Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://graphql.mainnet.sui.io; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+
+[[headers]]
+  for = "/wallet-check/*"
+  [headers.values]
+    Cache-Control = "private, no-store"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"
+    X-Robots-Tag = "noindex, nofollow"
+    X-Content-Type-Options = "nosniff"
+    Content-Security-Policy = "frame-ancestors 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"

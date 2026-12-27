@@ -154,7 +154,7 @@
         </dialog>
         <dialog id="nftreeSendDialog" class="collector-dialog" aria-labelledby="nftreeSendTitle"><h2 id="nftreeSendTitle">Send NFTree</h2><div id="nftreeSendArt" class="transfer-art"></div><p id="nftreeSendName"></p><p id="nftreeSendRarity"></p><form id="nftreeSendForm"><label>Recipient wallet address or SuiNS name<input id="nftreeSendRecipient" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="0x… or collector.sui" required maxlength="235" /></label><button id="nftreeSendReview" class="button button-secondary" type="submit">Review recipient</button></form><section id="nftreeSendReviewPanel" hidden><p>Sending on <strong>Sui mainnet</strong> to:</p><p id="nftreeSendRecipientName"></p><code id="nftreeSendAddress"></code><p>This transfer is irreversible. Check the full address. A SUI network gas fee applies; review it in your wallet.</p><label class="transfer-confirm"><input id="nftreeSendCheck" type="checkbox" /> I checked the recipient and understand this NFTree will leave my wallet.</label><button id="nftreeSendConfirm" class="button button-primary" type="button" disabled>Approve transfer in wallet</button></section><p id="nftreeSendStatus" role="status"></p><a id="nftreeSendReceipt" target="_blank" rel="noopener noreferrer" hidden>View transaction ↗</a><button id="nftreeSendClose" class="button button-secondary" type="button">Close</button></dialog>
         <dialog id="collectorEditor" class="collector-dialog" aria-labelledby="collectorEditorTitle">
-          <form id="collectorForm"><h2 id="collectorEditorTitle">Your collector profile</h2><p>Your bio and selections appear on your public gallery. Choose artwork you currently own.</p>
+          <form id="collectorForm"><h2 id="collectorEditorTitle">Your collector profile</h2><p>Your bio and selections appear on your public gallery. Choose artwork you currently own. <a style="color:inherit;text-decoration:underline" target="_blank" rel="noopener" href="https://tree-token.xyz/privacy/">Privacy policy</a></p>
           <label>Collector bio<textarea id="collectorBioInput" maxlength="240" rows="3" placeholder="What draws you to your NFTrees?"></textarea></label>
           <label>NFTree avatar<select id="collectorAvatarInput"></select></label>
           <details class="collector-suins"><summary>Use this NFTree as your SuiNS avatar</summary><p>Show your NFTree in apps that display SuiNS avatars. This is a separate on-chain update with a gas fee. Your NFTree stays in your wallet or kiosk.</p><label>SuiNS name you own<input id="collectorSuinsName" placeholder="your-name.sui" maxlength="235" autocapitalize="none" spellcheck="false" /></label><button id="collectorSuinsSave" class="button button-secondary" type="button">Review avatar update in wallet</button><p id="collectorSuinsStatus" role="status"></p><a id="collectorSuinsTx" target="_blank" rel="noopener noreferrer" hidden>View transaction ↗</a></details>
@@ -432,7 +432,7 @@
     <footer class="site-footer">
       <div class="footer-bottom">
         <span>NFTree</span>
-        <nav class="footer-links" aria-label="Footer links">
+        <nav class="footer-links" aria-label="Footer links"><a target="_blank" rel="noopener" href="https://tree-token.xyz/privacy/">Privacy policy</a>
           <a href="https://www.tree-token.xyz">TREE Home</a>
           <a href="#tree-fund">Tree Fund</a>
           <a href="https://tree-token.xyz/play/" rel="noreferrer" target="_blank">TREE Arcade</a>
